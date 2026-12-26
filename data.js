@@ -30,7 +30,8 @@ const arenas = [
   {id:'archive', name:'Ледяной архив', art:'a2'},
   {id:'core', name:'Сердце кольца', art:'a3'},
   {id:'dock', name:'Орбитальный док', art:'a4'},
-  {id:'garden', name:'Лунный сад', art:'a5'}
+  {id:'garden', name:'Лунный сад', art:'a5'},
+  {id:'wharf', name:'Верфь фонарей', art:'a6'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);

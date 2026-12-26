@@ -61,7 +61,7 @@ function syncMusic() {
     } else track.pause();
   }
 }
-function tone(type,start,end,duration,volume,delay=0,pan=0) {
+function tone(type,start,end,duration,volume,delay=0,pan=0,attack=.012) {
   if (!mixer?.fx.gain.value) return;
   const at=audio.currentTime+delay;
   const gain=audio.createGain();
@@ -82,7 +82,7 @@ function tone(type,start,end,duration,volume,delay=0,pan=0) {
     source.connect(gain);
   }
   gain.gain.setValueAtTime(.0001,at);
-  gain.gain.exponentialRampToValueAtTime(volume,at+.012);
+  gain.gain.exponentialRampToValueAtTime(volume,at+attack);
   gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
   if (pan && audio.createStereoPanner) {
     const spread=audio.createStereoPanner();
@@ -95,6 +95,21 @@ function tone(type,start,end,duration,volume,delay=0,pan=0) {
   source.onended=()=>voices.delete(source);
   source.start(at);
   source.stop(at+duration);
+}
+function wharfAmbience(previous,now) {
+  // Trigger on crossings of the match clock. Pausing stops the clock, with
+  // no independent timer to restart on resume or to leak into the menu.
+  const n=Math.floor(now/3.7);
+  if (n===Math.floor(previous/3.7)) return;
+  const pan=n%2 ? -.6:.6;
+  if (n%3===2) {
+    tone('noise',1750,540,.085,.038,0,pan);
+    tone('triangle',480,220,.13,.027,0,pan);
+    tone('noise',950,315,.11,.026,.14,pan);
+  } else {
+    tone('noise',480,1100,.89,.08,0,pan,.21);
+    tone('noise',820,260,.74,.07,.16,pan,.23);
+  }
 }
 function sound(name) {
   switch (name) {

@@ -648,6 +648,7 @@ function animate(now) {
   const elapsed=Math.min(.075,(now-last)/1000);
   last=now;
   if (view==='fight' && !dialog) {
+    const previousClock=match.clock;
     acc+=elapsed;
     while (acc>=1/120) {
       if (match.freeze>0 || match.intro>0 || match.outro>0) match.step(1/120,inputs);
@@ -658,6 +659,8 @@ function animate(now) {
       }
       acc-=1/120;
     }
+    if (arenas[match.arena].id==='wharf' && !match.done && match.outro<=0 && match.intro<=0 &&
+        !match.f.some(p=>moves[p.action])) wharfAmbience(previousClock,match.clock);
     drawFight();
     if (mode==='training') showLesson();
     if (match.done) results();

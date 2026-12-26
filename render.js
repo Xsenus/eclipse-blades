@@ -297,6 +297,112 @@ function particles(effect) {
   }
   ctx.restore();
 }
+const reduceWharfMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const wharfOpenings=new WeakMap();
+function wharfPhase(match) {
+  // Survival numbers bouts across different maps, not rounds on this one.
+  if (match.mode==='survival' || match.practice || match.round===1) return 0;
+  if (!wharfOpenings.has(match)) wharfOpenings.set(match,match.clock);
+  return reduceWharfMotion.matches ? 8 : match.clock-wharfOpenings.get(match);
+}
+function cabin(x,y,slant,open) {
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.transform(1,slant,0,1,0,0);
+  ctx.fillStyle='#251623';
+  ctx.fillRect(-13,-6,26,13);
+  ctx.fillStyle='#ffda80';
+  ctx.fillRect(-12,-5,24,11);
+  for (const i of [-6,0,6]) line(i,-6,i,6,1.3,'#7a3e24');
+  for (const side of [-1,1]) {
+    ctx.save();
+    ctx.scale(side,1);
+    const edge=12*open;
+    ctx.fillStyle='#221f32';
+    ctx.fillRect(edge,-6,12-edge*.68,13);
+    for (let j=-4;j<7;j+=3) line(edge,j,12+edge*.32,j,1,'#684235');
+    line(edge,-6,edge,7,1.2,'#bb7946');
+    ctx.restore();
+  }
+  if (open) {
+    ctx.globalAlpha=open;
+    glow(0,1,49,'#ff852c99');
+    glow(0,2,18,'#fff1929e');
+  }
+  ctx.restore();
+}
+function skyLantern(x,y,scale,tilt,alpha) {
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(tilt);
+  ctx.scale(scale,scale);
+  ctx.globalAlpha=alpha;
+  glow(0,1,44,'#ff6f2385');
+  const paper=ctx.createLinearGradient(0,-14,0,12);
+  paper.addColorStop(0,'#ea5a39');
+  paper.addColorStop(.48,'#ff9f43');
+  paper.addColorStop(1,'#fff2a2');
+  ctx.fillStyle=paper;
+  ctx.beginPath();
+  ctx.moveTo(-7,10);
+  ctx.quadraticCurveTo(-13,-11,-8,-13);
+  ctx.quadraticCurveTo(0,-16,8,-13);
+  ctx.quadraticCurveTo(13,-11,7,10);
+  ctx.quadraticCurveTo(0,14,-7,10);
+  ctx.fill();
+  line(-5,-13,-3,10,1,'#ffeba370');
+  line(6,-13,4,10,1,'#bc4a3070');
+  ctx.beginPath();
+  ctx.ellipse(0,10,7,2,0,0,TAU);
+  ctx.fillStyle='#ffde87';
+  ctx.fill();
+  ctx.strokeStyle='#a9422f';
+  ctx.lineWidth=1.5;
+  ctx.stroke();
+  glow(0,6,10,'#fff8c0ee');
+  ctx.restore();
+}
+function wharfBackdrop(bg,match,dx) {
+  const still=reduceWharfMotion.matches;
+  const t=still ? 0:match.clock;
+  const age=wharfPhase(match);
+  const open=clamp(age/.95,0,1);
+  ctx.save();
+  if (still) ctx.setTransform(canvas.width/1280,0,0,canvas.height/720,0,0);
+  else ctx.translate(-dx,0);
+  // Frame both boats. Split at the waterline and quay to keep the skyline
+  // proportional while bringing the deck up behind the fighters' feet.
+  ctx.drawImage(bg,0,0,1912,386,-247,-8,1660,366);
+  ctx.drawImage(bg,0,386,1912,99,-247,358,1660,162);
+  ctx.drawImage(bg,0,485,1912,152,-247,520,1660,208);
+  // Mist softens the dark pilings behind fighters at the edges of the quay.
+  glow(61,461,188,'#a0ceff40');
+  glow(1227,461,188,'#a0ceff40');
+  cabin(143,225,.19,open);
+  cabin(1138,253,-.21,open);
+  for (let i=0;i<84;i++) {
+    const wave=t*(1.1+i%6*.13)+i*7.17;
+    const x=202+(i*263)%899+9*Math.cos(wave);
+    ctx.fillStyle=i%4 ? '#76dcfc':'#ffb461';
+    ctx.globalAlpha=.08+.08*Math.sin(wave*1.3);
+    ctx.fillRect(x,362+(i*137)%151,6+4*Math.sin(wave),1.4);
+  }
+  ctx.globalAlpha=1;
+  if (age>0) for (let i=0;i<18;i++) {
+    const side=i%2 ? -1:1;
+    const start=age-.46-i*.58;
+    if (start<0) break;
+    const u=(start%(10+i%4))/(10+i%4);
+    const lift=u*(.65+.35*u);
+    const spread=74+(i*89)%244;
+    const x=side>0?202:1081;
+    const y=side>0?231:256;
+    skyLantern(x+side*spread*u+15*Math.sin(i+u*6),y-240*lift,
+      (.38+(i*17)%11*.065)*(1-.42*u),.15*Math.sin(i*5+u*8),
+      Math.min(1,u*14,(1-u)*6));
+  }
+  ctx.restore();
+}
 function weather(stage,t) {
   const rain=stage==='roofs';
   if (stage==='dock') {
@@ -454,13 +560,15 @@ function drawMatch(match,shake,portrait=false) {
   ctx.translate(match.focus,floorY);
   ctx.scale(match.zoom,match.zoom);
   ctx.translate(-match.focus,-floorY);
-  const bg=art[arenas[match.arena].art];
+  const stage=arenas[match.arena];
+  const bg=art[stage.art];
   const dx=(match.focus-640)*.21;
-  ctx.drawImage(bg,-457-dx,-8,2194,736);
+  if (stage.id==='wharf') wharfBackdrop(bg,match,dx);
+  else ctx.drawImage(bg,-457-dx,-8,2194,736);
   const charging=match.f.some(p=>p.action==='special' && p.time<moves.special.wind);
   ctx.fillStyle=charging?'#04071294':'#04071238';
   ctx.fillRect(-10,-10,1300,740);
-  weather(arenas[match.arena].id,match.clock);
+  if (stage.id!=='wharf') weather(stage.id,match.clock);
   for (const p of match.f) {
     if (p.hero.ability==='quake' && p.action==='special' && !p.struck)
       frostLine(p.x,clamp(p.time/moves.special.wind,0,1));
