@@ -121,6 +121,18 @@ const {chromium}=require('playwright');
     await frames();
     assert.equal(await p.evaluate(()=>movesSeen.filter(m=>m==='dash').length),1);
     await touch('touchEnd');
+    // Cross the boundary before covering the full flick distance. The second
+    // outside sample can still complete a quick swipe from the edge.
+    await touch('touchStart',inside);
+    await touch('touchMove',outside);
+    await frames();
+    assert.equal(await p.evaluate(()=>movesSeen.filter(m=>m==='dash').length),1);
+    await touch('touchMove',{...outside,x:outside.x+22});
+    await touch('touchEnd');
+    await frames();
+    await p.waitForFunction(()=>movesSeen.filter(m=>m==='dash').length===2,null,{timeout:900});
+    assert.equal(await p.evaluate(()=>match.f[0].heading),1);
+    await p.waitForFunction(()=>!match.f[0].cooldown);
     assert.deepEqual(await buzz(),[],'Ordinary movement should be silent');
 
     await released();

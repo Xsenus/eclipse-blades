@@ -961,8 +961,10 @@ function dashFlick(swipe,x,y,time) {
   while (points.length>1 && time-points[0].time>220) points.shift();
   const last=points.at(-1);
   if (last && time-last.time>220) last.time=time;
-  const crossing=last && Math.abs(last.x)<swipe.edge && Math.abs(x)>=swipe.edge;
-  const flick=crossing && points.some(point=>{
+  // A short first step across the edge may be followed by the rest of
+  // the same flick. Measure from recent points inside the stick only.
+  const flick=Math.abs(x)>=swipe.edge && points.some(point=>{
+    if (Math.abs(point.x)>=swipe.edge) return false;
     const dx=x-point.x,distance=Math.abs(dx);
     return dx*x>0 && Math.abs(y-point.y)<distance*.5 &&
       distance>=Math.max(swipe.travel,(time-point.time)*.33);
