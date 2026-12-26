@@ -36,6 +36,7 @@ const icons={
   back:'<path d="M21 12H3m7-7-7 7 7 7"/>',
   controls:'<path d="M6 6h12q3 0 4 11 .2 5-6-1H8q-6 6-6 1Q3 6 6 6zM6 11h4m-2-2v4m7-1h.2M18 10h.2"/>',
   close:'<path d="m5 5 14 14M5 19 19 5"/>',
+  shuffle:'<path d="M3 6h3c5 0 6 12 11 12h4m-3-3 3 3-3 3M3 18h3c2 0 3-2 4-4m4-5c1-2 2-3 4-3h3m-3-3 3 3-3 3"/>',
   star:'<path d="m12 2 3.1 6.5 7 1-5.1 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5.1-5 7-1Z"/>',
   lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/>',
   health:'<path fill="currentColor" stroke="none" d="M12 22 3 13Q-3 4 6 2q3 0 6 3 3-3 6-3 9 2 3 11Z"/>',
@@ -286,8 +287,19 @@ function playTrial(i) {
   arena=arenaIndex(t.stage);
   launch();
 }
+const gridRows=items=>items.length>8 ? 3:2;
+function shuffleSlot(items,kind) {
+  const rows=gridRows(items);
+  if (Math.ceil(items.length/rows)*rows===items.length) return '';
+  const hero=kind==='hero';
+  return `<button class="shuffle ${hero?'face':''}" data-do="shuffle:${kind}"
+    aria-label="${hero?'Случайный боец':'Случайная арена'}">${icon('shuffle')}<span>Случайно</span></button>`;
+}
+function randomOther(items,current) {
+  return (current+1+Math.floor(Math.random()*(items.length-1)))%items.length;
+}
 function gridStyle(items) {
-  const rows=items.length>8 ? 3:2;
+  const rows=gridRows(items);
   return `--cols:${Math.ceil(items.length/rows)};--rows:${rows}`;
 }
 function select() {
@@ -299,7 +311,7 @@ function select() {
       ${survival ? `<div class="rules">Один раунд на соперника. После победы +18 здоровья. <strong>Рекорд · ${save.records[save.level]}</strong></div>`:
       `<div class="tabs">${ids.map((id,i)=>`<button class="${i===selecting?'active':''}" data-do="player:${i}">${mode==='versus'?'Игрок '+(i+1):i?'Соперник':'Ваш боец'} <b>${heroes[id].name}</b></button>`).join('')}</div>`}
       <div class="faces" style="${gridStyle(heroes)}">${heroes.map((h,i)=>`<button class="face ${ids[selecting]===i?'picked':''}" data-do="hero:${i}">
-        <img alt="" src="assets/thumbs/${h.portrait}.webp"><span>${h.name}</span>${ids.map((id,j)=>id===i && (!survival || !j)?'<b class="mark m'+j+'">'+(j+1)+'</b>':'').join('')}</button>`).join('')}</div>
+        <img alt="" src="assets/thumbs/${h.portrait}.webp"><span>${h.name}</span>${ids.map((id,j)=>id===i && (!survival || !j)?'<b class="mark m'+j+'">'+(j+1)+'</b>':'').join('')}</button>`).join('')}${shuffleSlot(heroes,'hero')}</div>
     </div>
     <div class="profile" style="--hero:${hero.color}">
       <img src="assets/${hero.portrait}.webp">
@@ -310,7 +322,7 @@ function select() {
 }
 function stages() {
   change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${toolset()}</header>
-    <div class="maps" style="${gridStyle(arenas)}">${arenas.map(({name,art,thumb=art},i)=>`<button class="${i===arena?'picked':''}" data-do="stage:${i}"><img src="assets/${thumb}.webp"><span>${name}</span></button>`).join('')}</div>
+    <div class="maps" style="${gridStyle(arenas)}">${arenas.map(({name,art,thumb=art},i)=>`<button class="${i===arena?'picked':''}" data-do="stage:${i}"><img src="assets/${thumb}.webp"><span>${name}</span></button>`).join('')}${shuffleSlot(arenas,'stage')}</div>
     <footer><h3>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</h3>${btn('battle','Начать бой',true,'duel')}</footer>`, arenas[arena].art);
 }
 function pad(i) {
@@ -587,6 +599,15 @@ function activate(command) {
       select();
       break;
     case 'player': selecting=n; select(); break;
+    case 'shuffle':
+      if (index==='hero') {
+        ids[selecting]=randomOther(heroes,ids[selecting]);
+        select();
+      } else {
+        arena=randomOther(arenas,arena);
+        stages();
+      }
+      break;
     case 'hero':
       ids[selecting]=n;
       select();
