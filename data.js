@@ -60,6 +60,20 @@ const railSpec={aim:.25, wind:.5, end:.93, near:450, far:620, range:1080, y:125,
   damage:15, boostDamage:26, push:280};
 const grappleSpec={wind:.5, end:1.25, range:238, height:42, duration:.4, peak:160, landing:260,
   breaker:true, damage:25, push:225, stun:.32};
+const wyrmSpec={wind:.35, end:.95, interval:.2, offsets:[255,505,755], radius:120, height:105, damages:[16,21,27]};
+function wyrmCenters(x,dir) {
+  // Keep the first column usable in a corner. Never stack distant ones
+  // against the same wall once their entire footprint is off the stage.
+  const xs=[];
+  for (const offset of wyrmSpec.offsets) {
+    const center=x+dir*offset;
+    if (xs.length && (center<70-wyrmSpec.radius || center>1210+wyrmSpec.radius)) break;
+    xs.push(Math.max(70,Math.min(1210,center)));
+  }
+  return xs;
+}
+const roarSpec={guard:.075, close:.425, wind:.55, end:1, range:300, boostRange:385, height:132,
+  damage:21, boostDamage:29, push:420, launch:250};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -171,7 +185,13 @@ const heroes = [
     special:'Точный луч', skill:'Луч наносит 26 урона в зоне прицела и 15 за её пределами. Перепрыгни луч или поставь блок.' },
   { id:'atlas', portrait:'p36', sheet:'f36', ability:'grapple', aiRange:grappleSpec.range,
     name:'Атлас', title:'Тяжёлый робот', color:'#ff983d', speed:308, power:1,
-    special:'Захват', skill:'Поднимает соперника и бросает на землю даже сквозь блок. Отойди, подпрыгни или парируй на вспышке.' }
+    special:'Захват', skill:'Поднимает соперника и бросает на землю даже сквозь блок. Отойди, подпрыгни или парируй на вспышке.' },
+  { id:'lin', portrait:'p37', sheet:'f37', ability:'wyrm', aiRange:wyrmSpec.offsets[2]+wyrmSpec.radius,
+    name:'Линь', title:'Повелительница драконов', color:'#4dffd1', speed:348, power:1,
+    special:'Змей', skill:'Три столба огня бьют по очереди. Попадает только один, дальний сильнее всех. Прыгни или поставь блок.' },
+  { id:'shen', portrait:'p38', sheet:'f38', ability:'roar', aiRange:roarSpec.range,
+    name:'Шэнь', title:'Белый лев', color:'#ff9b44', speed:338, power:1,
+    special:'Рык', skill:'Во время замаха поглощает один обычный удар и усиливает волну. Подожди в блоке или сбей замах спецприёмом.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -210,7 +230,9 @@ const arenas = [
   {id:'reef', name:'Коралловый риф', art:'a33', thumb:'thumbs/a33'},
   {id:'abyss', name:'Врата бездны', art:'a34', thumb:'thumbs/a34'},
   {id:'launch', name:'Космодром', art:'a35', thumb:'thumbs/a35'},
-  {id:'lunar', name:'Лунная база', art:'a36', thumb:'thumbs/a36'}
+  {id:'lunar', name:'Лунная база', art:'a36', thumb:'thumbs/a36'},
+  {id:'bamboo', name:'Бамбуковая роща', art:'a37', thumb:'thumbs/a37'},
+  {id:'palace', name:'Дворец дракона', art:'a38', thumb:'thumbs/a38'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
@@ -382,6 +404,17 @@ const orbitLevels=[
     hint:'Стреляй до того, как Атлас войдёт в зону прицела.',
     goal:'Попади дальше прицела',report:m=>'Дальние попадания · '+m.stats[0].longShots,earned:m=>m.stats[0].longShots>0}
 ];
+const dragonLevels=[
+  {id:'jade',title:'Нефритовый огонь',player:'lin',enemy:'golem',stage:'bamboo',startGap:350,
+    hint:'Призови Змея, пока Гран у первой метки.',
+    goal:'Попади столбом огня',report:m=>'Попадания Змеем · '+m.stats[0].wyrms,earned:m=>m.stats[0].wyrms>0},
+  {id:'lion',title:'Голос льва',player:'shen',enemy:'tar',stage:'palace',startGap:210,
+    hint:'Нажми молнию, пока Тар рядом.',
+    goal:'Попади Рыком',report:m=>'Попадания Рыком · '+m.stats[0].roars,earned:m=>m.stats[0].roars>0},
+  {id:'spire',title:'Третья печать',player:'lin',enemy:'atlas',stage:'bamboo',startGap:870,
+    hint:'Вызови Змея издали, пока Атлас у третьей метки.',
+    goal:'Попади третьим столбом',report:m=>'Дальние попадания · '+m.stats[0].spires,earned:m=>m.stats[0].spires>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
@@ -397,7 +430,8 @@ const trialRoutes=[
   {id:'fleet',title:'Небесный флот',short:'Флот',stages:fleetLevels},
   {id:'hunt',title:'Дикая охота',short:'Охота',stages:huntLevels},
   {id:'depths',title:'Тайны глубин',short:'Бездна',stages:depthsLevels},
-  {id:'orbit',title:'Звёздный рубеж',short:'Орбита',stages:orbitLevels}
+  {id:'orbit',title:'Звёздный рубеж',short:'Орбита',stages:orbitLevels},
+  {id:'dragon',title:'Сердце дракона',short:'Дракон',stages:dragonLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},

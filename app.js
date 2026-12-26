@@ -69,7 +69,7 @@ let sceneLine=0,ending=-1,previousDialog='',loadToken=0;
 let run=null;
 const inputs=[{},{}], fingers=new Map();
 const heldKeys=new Set();
-let stick=null;
+let stick=null,arrowTap=null;
 const taps=[{},{}];
 let cancelledOpening=false;
 function clearInput() {
@@ -79,6 +79,7 @@ function clearInput() {
   taps[0]={};
   taps[1]={};
   resetStick();
+  clearArrowTap();
   fingers.clear();
   heldKeys.clear();
   for (const p of match?.f||[]) {
@@ -412,7 +413,10 @@ for (const type of ['pointerup','pointercancel','lostpointercapture']) game.addE
 window.addEventListener('blur',()=>endDrag());
 displayLayout();
 function padTools() {
-  return btn('layout','Раскладка',false,'controls')+(save.padStick===true ? btn('stickOptions','Отклик'):'');
+  const layout=btn('layout','Раскладка',false,'controls');
+  if (save.padStick===true) return layout+btn('stickOptions','Отклик');
+  return `<label class="doubleTapOption"><span>Рывок двойным тапом<small>Дважды нажми одну стрелку</small></span>
+    <input type="checkbox" data-option="doubleTap" ${save.doubleTap===true?'checked':''}></label>`+layout;
 }
 function settings() {
   const returnFromAttacks=dialog==='attackBuffer';
@@ -946,7 +950,7 @@ function select() {
 const portraitSizes=new Map([
   ...['p0','p1','p2','p3','p4','p5','p6','p7','p8','p9','p10'].map(key=>[key,216]),
   ...['p11','p12','p13','p14','p15','p16'].map(key=>[key,184]),
-  ...['p17','p18','p19','p20','p21','p22','p23','p24','p25','p26','p27','p28','p29','p30'].map(key=>[key,208])
+  ...Array.from({length:22},(_,i)=>['p'+(17+i),208]) // p17–p38
 ]);
 function fighterArtKeys() {
   // Allow for a rotation, the 16px canvas grid and the 500/504 portrait crop.
@@ -1116,18 +1120,31 @@ function updatePadCues(pad,i) {
     pad.el.classList.toggle('reeled',follow);
     pad.follow=follow;
   }
-  if (p.hero.ability==='rail' || p.hero.ability==='grapple') {
-    // Show range before the player commits. The hit still checks the target
-    // at the end of the wind-up, so an opponent can move out or defend.
-    const o=match.f[1-i],gap=Math.abs(o.x-p.x),rail=p.hero.ability==='rail';
-    const spec=rail?railSpec:grappleSpec;
-    const lock=!match.outro && p.energy>=60 && !p.y && !p.stun &&
-      (p.action==='idle' || p.action==='walk') && o.y<=spec.height &&
-      (rail ? gap>=spec.near && gap<=spec.far:gap<=spec.range);
-    if (pad.lock!==lock) {
-      pad.special.classList.toggle('inRange',lock);
-      pad.special.setAttribute('aria-label',p.hero.special+(lock ? (rail?' · в прицеле':' · в зоне захвата'):''));
-      pad.lock=lock;
+  const ability=p.hero.ability;
+  if (ability==='rail' || ability==='grapple' || ability==='wyrm' || ability==='roar') {
+    // These hints use the current positions. The enemy can still dodge or defend.
+    const o=match.f[1-i],gap=Math.abs(o.x-p.x);
+    let cue='';
+    if (!match.outro && p.energy>=60 && !p.y && !p.stun &&
+        (p.action==='idle' || p.action==='walk')) {
+      if (ability==='rail' && o.y<=railSpec.height && gap>=railSpec.near && gap<=railSpec.far)
+        cue=' · в прицеле';
+      if (ability==='grapple' && o.y<=grappleSpec.height && gap<=grappleSpec.range)
+        cue=' · в зоне захвата';
+      if (ability==='roar' && o.y<=roarSpec.height && gap<=roarSpec.range)
+        cue=' · в зоне рыка';
+      if (ability==='wyrm' && !p.wyrm && o.y<=wyrmSpec.height) {
+        const xs=wyrmCenters(p.x,p.dir);
+        for (let j=0;j<xs.length;j++) if (Math.abs(o.x-xs[j])<=wyrmSpec.radius) {
+          cue=' · столб '+(j+1);
+          break;
+        }
+      }
+    }
+    if (pad.lock!==cue) {
+      pad.special.classList.toggle('inRange',!!cue);
+      pad.special.setAttribute('aria-label',p.hero.special+cue);
+      pad.lock=cue;
     }
   }
   if (p.hero.ability==='pearl') {
@@ -1465,7 +1482,7 @@ game.addEventListener('input',event=>{
   } else if (key==='padRepeat') {
     $('.stickDemo .joystick').onresize();
     persist();
-  } else if (['eco','shake','vibration','padSlide','padEdge','dashBuffer'].includes(key)) persist();
+  } else if (['eco','shake','vibration','padSlide','padEdge','dashBuffer','doubleTap'].includes(key)) persist();
   else refreshSound();
 });
 // A tap during the visible “БОЙ!” cue starts the trial on the first active tick.
@@ -1481,6 +1498,8 @@ function cancelPrime() {
   cancelledOpening=!!inputs[0].special;
 }
 function keyState(side,action,down,pointerId) {
+  if (arrowTap && !side && down && (['dash','jump','block'].includes(action) ||
+      (pointerId==null && (action==='left' || action==='right')))) clearArrowTap();
   if (!down && (heldKeys.has(mappings[side][actions.indexOf(action)]) ||
       Array.from(fingers.values()).some(pair=>pair[0]===side && pair.includes(action)))) return;
   // A release and the next press can fall between two simulation ticks.
@@ -1743,6 +1762,49 @@ function steerStick(keys,x) {
     keyState(0,direction,true);
   }
 }
+// Commit on the second release. Both presses must be deliberate short taps,
+// so holding an arrow to walk or sliding to another control never dashes.
+function clearArrowTap() {
+  arrowTap?.button.classList.remove('tapReady');
+  arrowTap=null;
+}
+function arrowAvailable(p) {
+  const input=inputs[0];
+  return !match.done && match.intro<=0 && match.outro<=0 && p.hp>0 && !p.rootTime && !p.stun &&
+    !input.block && !input.jump && !input.dash && !taps[0].block && !taps[0].jump && !taps[0].dash;
+}
+function startArrowTap(event,button) {
+  const last=arrowTap;
+  clearArrowTap();
+  const p=match.f[0];
+  if (event.pointerType!=='touch' || inputs[0].left || inputs[0].right || !arrowAvailable(p) ||
+      !button.contains(document.elementFromPoint(event.clientX,event.clientY))) return;
+  const repeat=last?.end!=null && last.button===button && last.fighter===p &&
+    event.timeStamp>=last.end && event.timeStamp-last.end<=240;
+  arrowTap={button,fighter:p,repeat,id:event.pointerId,start:event.timeStamp,x:event.clientX,y:event.clientY};
+}
+function arrowMoved(event) {
+  return Math.hypot(arrowTap.x-event.clientX,arrowTap.y-event.clientY)>12;
+}
+function endArrowTap(event) {
+  const tap=arrowTap;
+  if (event.type!=='pointerup' || event.timeStamp<tap.start || event.timeStamp-tap.start>170 || arrowMoved(event) ||
+      tap.fighter!==match.f[0] || !arrowAvailable(tap.fighter) ||
+      !tap.button.contains(document.elementFromPoint(event.clientX,event.clientY))) return clearArrowTap();
+  if (!tap.repeat) {
+    tap.id=null;
+    tap.end=event.timeStamp;
+    tap.button.classList.add('tapReady');
+    return;
+  }
+  clearArrowTap();
+  const heading=tap.button.dataset.control==='left'?-1:1;
+  if (dashBufferOn()) requestDash(heading,null);
+  else {
+    taps[0].dash=true;
+    taps[0].dashDirection=heading;
+  }
+}
 game.addEventListener('pointerdown',event=>{
   // Browsers do not emit a click for the second finger while the first holds a pad.
   if (event.pointerType==='touch' && !event.isPrimary && !dialog && event.target.closest('[data-do="pause"]')) {
@@ -1769,6 +1831,8 @@ game.addEventListener('pointerdown',event=>{
   enableSound();
   button.setPointerCapture(event.pointerId);
   const pair=[Number(button.dataset.side),button.dataset.control];
+  if (save.doubleTap===true && save.padStick!==true && mode!=='versus' &&
+      (pair[1]==='left' || pair[1]==='right')) startArrowTap(event,button);
   fingers.set(event.pointerId,pair);
   keyState(...pair,true,event.pointerId);
 });
@@ -1840,6 +1904,7 @@ game.addEventListener('pointermove',event=>{
     return slideAttack(event,pair);
   }
   if (!['left','right'].includes(pair[1])) return;
+  if (arrowTap?.id===event.pointerId && arrowMoved(event)) clearArrowTap();
   const el=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-control]');
   if (!el || Number(el.dataset.side)!==pair[0]) return;
   const action=el.dataset.control;
@@ -1870,6 +1935,7 @@ function releaseControl([side,...keys],discardTap) {
 function release(event) {
   const pair=fingers.get(event.pointerId);
   fingers.delete(event.pointerId);
+  if (arrowTap?.id===event.pointerId) endArrowTap(event);
   // Sliding back to movement releases the virtual dash key, not the command.
   // Keep its owner through direction changes until that pointer ends or cancels.
   if (pair && match.f[0].dashPointer===event.pointerId) {
@@ -1942,7 +2008,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    const powers={rail:'Поймай цель в прицел',grapple:'Схвати соперника вблизи',
+    const powers={wyrm:'Наведи одну из трёх печатей',roar:'Подойди ближе и прими удар',
+      rail:'Поймай цель в прицел',grapple:'Схвати соперника вблизи',
       pearl:'Вблизи нажми молнию дважды',surge:'Начни Прибой с близкой дистанции',
       tempo:'Нажми ещё раз на ×2',harpoon:'Подтяни соперника гарпуном',icebreaker:'Попади Ледоколом',
       slide:'Попади подкатом',mine:'Подорви мину под соперником'};
@@ -1979,7 +2046,7 @@ let last=null,acc=0,pendingDraw=null,nextPaint=null;
 function paintDue(now,firstStep=false) {
   if (save.eco!==true) return true;
   const interval=1000/30;
-  // Let the first stride use the next slot up to half a frame early. Keep
+  // Let the first stride or dash use the next slot up to half a frame early. Keep
   // the regular deadline below, so repeated presses cannot add extra paints.
   if (nextPaint!==null && now+.5<nextPaint-(firstStep?interval/2:0)) return false;
   if (nextPaint===null || now-nextPaint>=interval) nextPaint=now;
@@ -2115,6 +2182,7 @@ function animate(now) {
   if (document.hidden) return;
   if (view==='fight' && !dialog) {
     const previousClock=match.clock;
+    const firstDashing=match.f[0].action==='dash',secondDashing=match.f[1].action==='dash';
     // Keep the 120 Hz simulation in sync even when rendering misses frames.
     const elapsed=last===null ? 0:Math.min(1,(now-last)/1000);
     last=now;
@@ -2138,7 +2206,10 @@ function animate(now) {
         !match.f.some(p=>moves[p.action])) wharfAmbience(previousClock,match.clock);
     combatFeedback();
     const firstStep=stick?.firstStep && match.f[0].action==='walk';
-    if (paintDue(now,firstStep) || resized || match.done) {
+    // Give a new dash the same early slot as the first stick movement.
+    const dashStarted=(!firstDashing && match.f[0].action==='dash') ||
+      (mode==='versus' && !secondDashing && match.f[1].action==='dash');
+    if (paintDue(now,firstStep || dashStarted) || resized || match.done) {
       if (firstStep) stick.firstStep=false;
       drawFight();
     }

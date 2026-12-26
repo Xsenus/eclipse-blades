@@ -120,6 +120,83 @@ function sound(name) {
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
       break;
+    case 'wyrmWind':
+      // A jade seal rattles, followed by a flame drawing breath.
+      for (const [delay,pan] of [[0,-.28],[.038,.25]]) {
+        tone('noise',4830,1320,.067,.167,delay,pan,.003);
+        tone('sine',1776,1580,.14,.116,delay,pan,.004);
+      }
+      tone('triangle',118,329,.29,.139,.038,0,.124);
+      tone('noise',357,3710,.286,.304,.043,0,.133);
+      break;
+    case 'wyrmFirst':
+      // The first jet hisses out of a narrow fissure.
+      tone('noise',5660,839,.114,.287,0,0,.003);
+      tone('sine',243,78,.148,.193,.002,0,.006);
+      tone('noise',601,4650,.156,.271,.014,-.19,.04);
+      tone('triangle',515,1726,.139,.094,.017,.19,.047);
+      break;
+    case 'wyrmSecond':
+      // Two tongues of fire split around a more forceful pressure wave.
+      tone('sine',198,55,.196,.228,0,0,.006);
+      tone('noise',2620,438,.165,.28,.003,0,.007);
+      tone('noise',796,5110,.164,.237,.023,-.37,.041);
+      tone('noise',1116,4620,.152,.226,.045,.37,.04);
+      tone('sine',1060,2360,.134,.089,.032,0,.031);
+      break;
+    case 'wyrmThird':
+      // A longer, low eruption breaks into scattered sparks.
+      tone('sine',173,38,.336,.254,0,0,.008);
+      tone('triangle',381,116,.193,.137,.011,0,.007);
+      tone('noise',1140,4270,.218,.289,.007,0,.064);
+      tone('noise',3940,481,.281,.232,.045,-.33,.031);
+      for (const [t,pan] of [[.081,.49],[.134,-.41],[.191,.17]])
+        tone('noise',7330,1780,.089,.211,t,pan,.003);
+      break;
+    case 'wyrmHit':
+      // Glassy fragments above the normal impact and the active jet.
+      tone('sine',2437,2170,.19,.118,.019,-.21,.003);
+      tone('sine',3910,3473,.139,.077,.024,.24,.004);
+      tone('noise',6300,793,.125,.237,.031,0,.004);
+      tone('triangle',741,223,.133,.094,.051,0,.006);
+      break;
+    case 'roarWind':
+      // Paired, slightly detuned sweeps under a short intake of air.
+      tone('triangle',152,84,.263,.159,0,0,.039);
+      tone('triangle',164,93,.232,.138,.006,0,.042);
+      tone('noise',408,1920,.292,.237,.018,-.21,.122);
+      break;
+    case 'roarGuard':
+      tone('sine',834,713,.23,.131,0,-.25,.008);
+      tone('sine',1421,1326,.173,.084,.004,.25,.004);
+      tone('noise',2480,690,.159,.187,0,0,.008);
+      break;
+    case 'roarCatch':
+      // The incoming blow collapses into a narrow, rising resonance.
+      tone('noise',4980,318,.112,.237,0,0,.003);
+      tone('sine',290,52,.186,.229,.007,0,.006);
+      tone('triangle',158,690,.212,.161,.036,0,.091);
+      tone('noise',478,3510,.183,.226,.068,.27,.087);
+      break;
+    case 'roarWave':
+    case 'roarBoost':
+      tone('triangle',234,74,.333,.167,0,0,.017);
+      tone('triangle',252,81,.309,.145,.008,0,.013);
+      tone('noise',1380,303,.274,.296,.009,-.21,.026);
+      tone('noise',2651,870,.228,.191,.019,.29,.038);
+      if (name==='roarBoost') {
+        // An absorbed blow adds a second, much wider growl.
+        tone('sine',143,39,.389,.221,.082,0,.011);
+        tone('triangle',328,97,.244,.143,.093,0,.023);
+        for (const pan of [-.56,.56])
+          tone('noise',3200,340,.298,.214,pan<0?.094:.119,pan,.021);
+      }
+      break;
+    case 'roarHit':
+      tone('sine',464,91,.233,.179,.013,0,.005);
+      tone('noise',3720,541,.165,.269,.022,.26,.004);
+      tone('noise',1530,273,.211,.237,.056,-.27,.011);
+      break;
     case 'railWind':
       // Cock the slide before the capacitor rises into the sight lock.
       tone('noise',4860,930,.063,.265,0,-.23,.003);
