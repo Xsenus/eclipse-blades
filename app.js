@@ -1316,12 +1316,19 @@ function updatePadCues(pad,i) {
   const ability=p.hero.ability;
   if (ability==='rail' || ability==='grapple' || ability==='wyrm' || ability==='roar' || ability==='ram' ||
       ability==='javelin' || ability==='stomp' || ability==='scarab' || ability==='jaws' ||
-      ability==='graffiti' || ability==='uppercut' || ability==='flock' || ability==='vaultFall') {
+      ability==='graffiti' || ability==='uppercut' || ability==='flock' || ability==='vaultFall' ||
+      ability==='bunny' || ability==='spring') {
     // These hints use the current positions. The enemy can still dodge or defend.
     const o=match.f[1-i],gap=Math.abs(o.x-p.x);
     let cue='';
     if (!match.outro && p.energy>=60 && !p.y && !p.stun &&
         (p.action==='idle' || p.action==='walk')) {
+      if (ability==='bunny' && !p.bunny) {
+        const first=bunnySpec.offset+bunnySpec.first+bunnySpec.radius;
+        if (gap<=first+bunnySpec.second) cue=gap>first ? ' · второй прыжок':' · первый прыжок';
+      }
+      if (ability==='spring' && gap<=springSpec.reach+springSpec.radius && o.y<=springSpec.height)
+        cue=gap>=springSpec.boostAt+springSpec.radius ? ' · на кончике':' · в зоне удара';
       if (ability==='flock' && !p.flock && gap<=flockSpec.reach+flockSpec.radius && o.y<=flockSpec.height)
         cue=p.hp<100 ? ' · лечение':' · в зоне роя';
       if (ability==='vaultFall' && !p.rock) {
@@ -1363,6 +1370,8 @@ function updatePadCues(pad,i) {
       else if (p.tempoQueued && !p.struck) cue=' · волна готова';
     }
     if (pad.lock!==cue) {
+      if (ability==='bunny' || ability==='spring')
+        pad.special.classList.toggle('direct',cue===' · второй прыжок' || cue===' · на кончике');
       if (ability==='flock') pad.special.classList.toggle('healing',cue===' · лечение');
       if (ability==='vaultFall') pad.special.classList.toggle('direct',cue===' · прямой удар');
       if (ability==='scarab') pad.special.classList.toggle('sunrise',cue===' · на взлёте');
@@ -2318,7 +2327,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    const powers={flock:'Попади роем летучих мышей',vaultFall:'Брось глыбу с расстояния',
+    const powers={bunny:'Запусти зайца издали',spring:'Достань цель перчаткой',
+      flock:'Попади роем летучих мышей',vaultFall:'Брось глыбу с расстояния',
       graffiti:'Накрой соперника краской',uppercut:'Подбрось соперника вблизи',
       scarab:'Брось скарабея издали',jaws:'Подойди на дистанцию наскока',
       javelin:'Попади молнией по метке',stomp:'Нажми ещё раз на ×2',

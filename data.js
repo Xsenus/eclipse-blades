@@ -95,6 +95,10 @@ const flockSpec={wind:.3, end:.75, offset:80, reach:800, radius:54, speed:960,
   y:108, height:125, damage:18, heal:8, push:210};
 const vaultSpec={wind:.425, end:.95, offset:80, reach:510, duration:.55, radius:46,
   ground:145, height:62, damage:25, splashDamage:14, push:410, launch:300};
+const bunnySpec={wind:.30, end:.8, offset:70, first:270, second:460, hop:.30, leap:.45,
+  low:85, high:155, radius:44, damage:16, boostDamage:29, push:225, launch:210};
+const springSpec={wind:.325, end:1, offset:85, reach:640, radius:45, speed:1800, back:2400,
+  boostAt:520, y:110, height:125, damage:18, boostDamage:28, push:310, launch:145};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -242,7 +246,13 @@ const heroes = [
     special:'Ночной рой', skill:'Летучие мыши наносят 16 урона и возвращают до 8 здоровья. Перепрыгни рой или поставь блок, чтобы не дать Элизе исцелиться.' },
   { id:'grim', portrait:'p48', sheet:'f48', ability:'vaultFall', aiRange:vaultSpec.reach+vaultSpec.ground,
     name:'Грим', title:'Горгулья', color:'#53f5e2', speed:325, power:1,
-    special:'Каменный свод', skill:'Прямое попадание глыбой наносит 25 урона. При промахе по полу разлетаются осколки на 14 урона. Подойди ближе или блокируй.' }
+    special:'Каменный свод', skill:'Прямое попадание глыбой наносит 25 урона. При промахе по полу разлетаются осколки на 14 урона. Подойди ближе или блокируй.' },
+  { id:'nina', portrait:'p49', sheet:'f49', ability:'bunny', aiRange:bunnySpec.offset+bunnySpec.first+bunnySpec.second+bunnySpec.radius,
+    name:'Нина', title:'Мастерица игрушек', color:'#ff899f', speed:350, power:.91,
+    special:'Заводной заяц', skill:'Заяц прыгает дважды. На первом прыжке он наносит 15 урона, на втором 26. Заблокируй его или проскочи рывком.' },
+  { id:'otto', portrait:'p50', sheet:'f50', ability:'spring', aiRange:springSpec.reach+springSpec.radius,
+    name:'Отто', title:'Механический медведь', color:'#5befff', speed:330, power:.96,
+    special:'Пружинный кулак', skill:'Перчатка на пружине наносит 17 урона вблизи и 27 на пределе хода. Перепрыгни её или парируй, чтобы оглушить Отто.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -293,7 +303,9 @@ const arenas = [
   {id:'yard', name:'Двор граффити', art:'a45', thumb:'thumbs/a45'},
   {id:'rooftop', name:'Ринг на крыше', art:'a46', thumb:'thumbs/a46'},
   {id:'castle', name:'Мост над бездной', art:'a47', thumb:'thumbs/a47'},
-  {id:'chapel', name:'Зал витражей', art:'a48', thumb:'thumbs/a48'}
+  {id:'chapel', name:'Зал витражей', art:'a48', thumb:'thumbs/a48'},
+  {id:'workshop', name:'Часовая мастерская', art:'a49', thumb:'thumbs/a49'},
+  {id:'railway', name:'Игрушечный экспресс', art:'a50', thumb:'thumbs/a50'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
@@ -531,6 +543,17 @@ const nocturneLevels=[
     hint:'Начни с 75 здоровья. Верни часть сил роем.',
     goal:'Вылечись роем',report:m=>'Возвращено здоровья · '+m.stats[0].drained,earned:m=>m.stats[0].drained>0}
 ];
+const toyboxLevels=[
+  {id:'windup',title:'Ключ на старт',player:'nina',enemy:'golem',stage:'workshop',startGap:240,
+    hint:'Нажми молнию на сигнале «БОЙ!».',
+    goal:'Попади зайцем',report:m=>'Попадания зайцем · '+m.stats[0].bunnies,earned:m=>m.stats[0].bunnies>0},
+  {id:'punch',title:'Предел хода',player:'otto',enemy:'shen',stage:'railway',startGap:600,openingCast:true,
+    hint:'Жми молнию с места. Издали удар сильнее.',
+    goal:'Попади перчаткой',report:m=>'Удары перчаткой · '+m.stats[0].springs,earned:m=>m.stats[0].springs>0},
+  {id:'leap',title:'Большой скачок',player:'nina',enemy:'atlas',stage:'workshop',startGap:650,openingCast:true,
+    hint:'Запусти зайца издали на сигнале «БОЙ!».',
+    goal:'Попади вторым прыжком',report:m=>'Второй прыжок · '+m.stats[0].longHops,earned:m=>m.stats[0].longHops>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
@@ -552,7 +575,8 @@ const trialRoutes=[
   {id:'olympus',title:'Гроза Олимпа',short:'Олимп',stages:olympusLevels},
   {id:'nile',title:'Тайны Нила',short:'Нил',stages:nileLevels},
   {id:'street',title:'Ритм улиц',short:'Улицы',stages:streetLevels},
-  {id:'nocturne',title:'Полуночный замок',short:'Замок',stages:nocturneLevels}
+  {id:'nocturne',title:'Полуночный замок',short:'Замок',stages:nocturneLevels},
+  {id:'toybox',title:'Мастерская чудес',short:'Игрушки',stages:toyboxLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},
