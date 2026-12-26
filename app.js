@@ -5,6 +5,12 @@ const screenEl=$('#screen'), overlay=$('#overlay'), game=$('#game'), backdrop=$(
 const save={music:54,fx:75,muted:false,shake:true,chapter:0,started:false,finals:[],level:1,records:[0,0,0]};
 const slot='eclipse-v1';
 try { Object.assign(save,JSON.parse(localStorage.getItem(slot))); } catch {}
+// Persist catalog IDs. A missing or malformed list is harmless to the other one.
+function favoriteIds(kind,items,source=save) {
+  const saved=source.favorites?.[kind];
+  return Array.isArray(saved) ? items.filter(item=>saved.includes(item.id)).map(item=>item.id) : [];
+}
+save.favorites={hero:favoriteIds('hero',heroes),stage:favoriteIds('stage',arenas)};
 const bufferChoices=new Map([[0,'Выкл.'],[120,'Короткий'],[190,'Обычный']]);
 if (!bufferChoices.has(save.attackBuffer)) save.attackBuffer=190;
 // Older eclipse-v1 slots used only chapter numbers. Keep writing both forms.
@@ -884,7 +890,10 @@ function centerTrialRoute() {
   const item=rail.querySelector('[aria-pressed=true]');
   // Use whole tiles, including after rotation. Avoid a clipped label at either edge.
   const count=rail.children.length, width=rail.clientWidth;
-  const shown=Math.min(count,Math.max(1,Math.floor((width+5)/(innerWidth<=520?68:79))));
+  // Full series names need more space than compact labels. Keep paging
+  // available on large screens as the route count grows.
+  const tile=innerWidth>=1580 ? clamp(innerWidth*.075,130,164):innerWidth<=520?68:79;
+  const shown=Math.min(count,Math.max(1,Math.floor((width+5)/tile)));
   rail.style.setProperty('--shown',shown);
   const index=[...rail.children].indexOf(item);
   rail.scrollLeft=Math.round(clamp(index-Math.floor(shown/2),0,count-shown)*(width+5)/shown);
@@ -903,8 +912,35 @@ function playTrial(i) {
 // Keep every button in order but fetch previews only when its page comes into view.
 function catalogTools(kind) {
   const hero=kind==='hero';
-  return roundBtn('find:'+kind,hero?'Найти бойца':'Найти арену','find')+
+  const item=hero?heroes[ids[selecting]]:arenas[arena];
+  const marked=save.favorites[kind].includes(item.id);
+  const label='Избранное · '+item.name;
+  return `<button class="round favoriteKey" data-do="favorite:${kind}" aria-label="${label}"
+    aria-pressed="${marked}" title="${label}. Список в поиске">${icon('star')}</button>`+
+    roundBtn('find:'+kind,hero?'Найти бойца':'Найти арену','find')+
     roundBtn('shuffle:'+kind,hero?'Случайный боец':'Случайная арена','shuffle');
+}
+function toggleFavorite(kind) {
+  const item=kind==='hero'?heroes[ids[selecting]]:arenas[arena];
+  const active=!save.favorites[kind].includes(item.id);
+  // A second tab may have reached a new checkpoint or starred another card.
+  // Apply just this button's intended state to the latest stored lists.
+  let current=save;
+  try {
+    const stored=JSON.parse(localStorage.getItem(slot));
+    if (stored && typeof stored==='object' && !Array.isArray(stored)) current=stored;
+  } catch {}
+  const favorites={hero:favoriteIds('hero',heroes,current),stage:favoriteIds('stage',arenas,current)};
+  const list=favorites[kind],pos=list.indexOf(item.id);
+  if (active && pos<0) list.push(item.id);
+  if (!active && pos>=0) list.splice(pos,1);
+  save.favorites=favorites;
+  try { localStorage.setItem(slot,JSON.stringify({...current,favorites})); } catch {}
+  // Keep focus, in-flight previews and the current swipe intact.
+  $('.favoriteKey').setAttribute('aria-pressed',active);
+  const items=kind==='hero'?heroes:arenas;
+  const cards=document.querySelectorAll('#catalog [data-preview]');
+  cards.forEach((card,i)=>card.classList.toggle('favorite',list.includes(items[i].id)));
 }
 // The on-screen keyboard can shrink and pan the visual viewport without
 // resizing the game. Keep the search field and the results in that viewport.
@@ -927,8 +963,9 @@ function openFinder(kind) {
   const hint=hero?'Имя, звание, приём или ID':'Название или ID арены';
   const selected=hero?ids[selecting]:arena;
   const normalize=text=>text.toLowerCase().replaceAll('ё','е');
+  const favorites=save.favorites[kind];
   const items=(hero?heroes:arenas).map((item,index)=>({
-    item,index,terms:normalize([item.name,item.id,item.title,item.special].join(' '))
+    item,index,marked:favorites.includes(item.id),terms:normalize([item.name,item.id,item.title,item.special].join(' '))
   })).sort((a,b)=>a.item.name.localeCompare(b.item.name,'ru'));
   panel('finder',title,`
     <span role="status" aria-live="polite"></span>
@@ -936,15 +973,24 @@ function openFinder(kind) {
       autocomplete="off" autocapitalize="off" spellcheck="false" aria-controls="matches">
     <div id="matches" class="finderResults" role="group" aria-label="Результаты поиска"></div>`);
   const input=$('.finder input'),status=$('.finder [role=status]'),list=$('.finderResults');
+  function result({item,index,marked}) {
+    return `<button data-do="pick:${index}" aria-pressed="${index===selected}" style="--tint:${item.color||'var(--blue)'}">
+      ${marked?icon('star'):''}
+      <span>${item.name}${hero?`<small>${item.title} · ${item.special}</small>`:''}</span>
+      ${index===selected?'<b aria-label="Выбрано">✓</b>':icon('arrow')}
+    </button>`;
+  }
   function filter() {
-    const terms=normalize(input.value.trim()).split(/\s+/);
+    const query=normalize(input.value.trim()),terms=query.split(/\s+/);
     const found=items.filter(entry=>terms.every(term=>entry.terms.includes(term)));
     status.textContent=found.length+' / '+items.length;
-    list.innerHTML=found.map(({item,index})=>`
-      <button data-do="pick:${index}" aria-pressed="${index===selected}" style="--tint:${item.color||'var(--blue)'}">
-        <span>${item.name}${hero?`<small>${item.title} · ${item.special}</small>`:''}</span>
-        ${index===selected?'<b aria-label="Выбрано">✓</b>':icon('arrow')}
-      </button>`).join('') || '<p>Ничего не найдено. Попробуй другой запрос.</p>';
+    if (!query && favorites.length) {
+      const rest=found.filter(entry=>!entry.marked);
+      list.innerHTML=`<h3>Избранное · ${favorites.length}</h3>`+found.filter(entry=>entry.marked).map(result).join('')+
+        (rest.length?`<h3>${hero?'Другие бойцы':'Другие арены'}</h3>`+rest.map(result).join(''):'');
+    } else {
+      list.innerHTML=found.map(result).join('') || '<p>Ничего не найдено. Попробуй другой запрос.</p>';
+    }
     list.scrollTop=0;
   }
   input.addEventListener('input',filter);
@@ -969,7 +1015,8 @@ function catalog(items,kind,selected) {
       const preview=hero?'thumbs/'+item.portrait:arenaPreview(item);
       const marks=hero?ids.map((id,j)=>id===i && (!j || mode!=='survival') ?
         `<b class="mark m${j}" aria-hidden="true">${j+1}</b>`:'').join(''):'';
-      return `<button class="${hero?'face':''} ${picked?'picked':''}" data-do="${kind}:${i}"
+      const favorite=save.favorites[kind].includes(item.id);
+      return `<button class="${hero?'face':''} ${picked?'picked':''} ${favorite?'favorite':''}" data-do="${kind}:${i}"
         aria-pressed="${picked}" data-preview="${preview}"><span>${item.name}</span>${marks}</button>`;
     }).join('');
     pages.push(`<div class="catalogPage" role="group" aria-label="${start+1}–${start+count} из ${items.length}"
@@ -1085,7 +1132,7 @@ function select() {
 const portraitSizes=new Map([
   ...['p0','p1','p2','p3','p4','p5','p6','p7','p8','p9','p10'].map(key=>[key,216]),
   ...['p11','p12','p13','p14','p15','p16'].map(key=>[key,184]),
-  ...Array.from({length:30},(_,i)=>['p'+(17+i),208]) // p17–p46
+  ...Array.from({length:32},(_,i)=>['p'+(17+i),208]) // p17–p48
 ]);
 function fighterArtKeys() {
   // Allow for a rotation, the 16px canvas grid and the 500/504 portrait crop.
@@ -1269,12 +1316,18 @@ function updatePadCues(pad,i) {
   const ability=p.hero.ability;
   if (ability==='rail' || ability==='grapple' || ability==='wyrm' || ability==='roar' || ability==='ram' ||
       ability==='javelin' || ability==='stomp' || ability==='scarab' || ability==='jaws' ||
-      ability==='graffiti' || ability==='uppercut') {
+      ability==='graffiti' || ability==='uppercut' || ability==='flock' || ability==='vaultFall') {
     // These hints use the current positions. The enemy can still dodge or defend.
     const o=match.f[1-i],gap=Math.abs(o.x-p.x);
     let cue='';
     if (!match.outro && p.energy>=60 && !p.y && !p.stun &&
         (p.action==='idle' || p.action==='walk')) {
+      if (ability==='flock' && !p.flock && gap<=flockSpec.reach+flockSpec.radius && o.y<=flockSpec.height)
+        cue=p.hp<100 ? ' · лечение':' · в зоне роя';
+      if (ability==='vaultFall' && !p.rock) {
+        const aim=vaultForecast(vaultPath(p.x,Math.sign(o.x-p.x)||p.dir),o);
+        if (aim) cue=aim.direct ? ' · прямой удар':' · осколки';
+      }
       if (ability==='graffiti' && !p.paint && gap<=graffitiSpec.reach && o.y<=graffitiSpec.height)
         cue=' · в зоне краски';
       if (ability==='uppercut' && !p.rootTime && gap<=uppercutSpec.advance+uppercutSpec.range && o.y<=uppercutSpec.height)
@@ -1310,6 +1363,8 @@ function updatePadCues(pad,i) {
       else if (p.tempoQueued && !p.struck) cue=' · волна готова';
     }
     if (pad.lock!==cue) {
+      if (ability==='flock') pad.special.classList.toggle('healing',cue===' · лечение');
+      if (ability==='vaultFall') pad.special.classList.toggle('direct',cue===' · прямой удар');
       if (ability==='scarab') pad.special.classList.toggle('sunrise',cue===' · на взлёте');
       pad.special.classList.toggle('inRange',!!cue && p.action!=='special');
       pad.special.setAttribute('aria-label',p.hero.special+cue);
@@ -1646,6 +1701,7 @@ function activate(command) {
       if (page) strip.scrollLeft=page.offsetLeft;
       break;
     }
+    case 'favorite': toggleFavorite(index); break;
     case 'find': openFinder(index); break;
     case 'pick':
       if (dialog==='finder' && (view==='select'?heroes:arenas)[n]) {
@@ -2262,7 +2318,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    const powers={graffiti:'Накрой соперника краской',uppercut:'Подбрось соперника вблизи',
+    const powers={flock:'Попади роем летучих мышей',vaultFall:'Брось глыбу с расстояния',
+      graffiti:'Накрой соперника краской',uppercut:'Подбрось соперника вблизи',
       scarab:'Брось скарабея издали',jaws:'Подойди на дистанцию наскока',
       javelin:'Попади молнией по метке',stomp:'Нажми ещё раз на ×2',
       draw:'Отпусти молнию на золотой вспышке',ram:'Начни разбег издалека',
