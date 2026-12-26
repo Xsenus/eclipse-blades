@@ -15,9 +15,10 @@ const useWebKit=process.env.WEBKIT==='1';
     p.on('pageerror',e=>errors.push(e.message));
     p.on('response',r=>{if (r.status()>=400 && r.url().includes('/assets/')) errors.push(r.url());});
     const tap=id=>p.locator('[data-do="'+id+'"]').first().tap();
+    let prefix='';
     const shot=async name=>{
       if (process.env.SHOTS) await p.screenshot({path:process.env.SHOTS+'/nile-'+
-        (useWebKit?'webkit-':'chromium-')+name+'-'+p.viewportSize().width+'.jpg',quality:92});
+        (useWebKit?'webkit-':'chromium-')+prefix+name+'-'+p.viewportSize().width+'.jpg',quality:92});
     };
     await p.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
     const [nefra,sebek,delta,crypt]=await p.evaluate(()=>{
@@ -29,6 +30,7 @@ const useWebKit=process.env.WEBKIT==='1';
       [390,844,false,delta],[844,390,true,crypt],[320,568,true,delta],
       [568,320,false,crypt],[1280,720,false,delta],[390,844,true,crypt,true],[390,844,false,delta,true]
     ]) {
+      prefix=solo?'solo-':'';
       await p.setViewportSize({width,height});
       await tap(solo?'training':'versus');
       const ids=reverse?[sebek,nefra]:[nefra,sebek];
@@ -157,6 +159,17 @@ const useWebKit=process.env.WEBKIT==='1';
       if (!solo || ids[0]===nefra) {
         await start(nefra,490);
         await inspect(8,16,100,'scarabWind');
+        const track=await p.evaluate(()=>{
+          const original=line;
+          let bounds;
+          line=(...args)=>{
+            if (args[5]==='#ffce48') bounds=[args[0],args[2]];
+            original(...args);
+          };
+          try { drawFight(); } finally { line=original; }
+          return bounds;
+        });
+        assert.deepEqual(track,[348,528],'Floor strip marks target distance');
         await inspect(18,17,100);
         await shot('aim');
         const launch=await inspect(30,18,100,'scarabLaunch');

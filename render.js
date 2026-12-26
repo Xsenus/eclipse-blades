@@ -1865,7 +1865,10 @@ function nileTell(p,c) {
       const up=x>=s.rise && x<=s.peak;
       line(x,y,x+8,-scarabHeight(x+8),up?7:4,up?'#ffe781':c+'c6');
     }
-    line(s.rise,0,s.peak,0,6,'#ffce48');
+    // The projectile touches a standing target one radius before its centre.
+    const near=s.rise+s.radius,far=s.peak+s.radius;
+    line(near,0,far,0,6,'#ffce48');
+    for (const x of [near,far]) line(x,0,x,-16,5,'#fff09f');
   } else {
     const s=jawsSpec;
     const remaining=clamp((s.wind-p.time)/(s.wind-s.start),0,1);
