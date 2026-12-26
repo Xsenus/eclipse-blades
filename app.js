@@ -473,7 +473,10 @@ function fighterArtKeys() {
   });
 }
 function keepArt(keys) {
-  for (const key in art) if (!keys.has(key)) delete art[key];
+  for (const key in art) if (!keys.has(key)) {
+    art[key].close?.();
+    delete art[key];
+  }
 }
 function stages() {
   // Remember only the sizes of loaded thumbnails. No extra fetch or retained DOM.
@@ -592,6 +595,12 @@ let combatPads=[];
 function updatePadCues(pad,i) {
   const p=match.f[i];
   const rooted=p.rootTime>0;
+  const beat=p.tempoReady?1:p.tempoQueued && !p.struck?2:0;
+  if (beat!==pad.beat) {
+    pad.special.classList.toggle('repeat',beat===1);
+    pad.special.classList.toggle('confirmed',beat===2);
+    pad.beat=beat;
+  }
   const charge=p.hammerCharged && !p.struck ? 12:
     p.hammerHold ? Math.min(11,Math.floor(12*p.time/hammerSpec.hold)):0;
   if (rooted!==pad.rooted) {
@@ -648,7 +657,7 @@ async function launch() {
     await Promise.all(Array.from(sprites,key=>loadArt(key).decode()));
   } catch {
     if (token===loadToken) {
-      for (const key in art) if (!ready(art[key])) delete art[key];
+      keepArt(new Set(Object.keys(art).filter(key=>ready(art[key]))));
       panel('error','Ошибка загрузки',btn('battle','Повторить',true)+btn('home','Главное меню'),false);
     }
     return;
@@ -662,7 +671,7 @@ async function launch() {
     ${mode==='storm'?`<div class="trialGoal"><span>${icon('star')}${match.trial.goal}</span><p>${match.trial.hint}</p></div>`:''}
     <div id="pads" class="${mode==='versus'?'double':''}">${pad(0)}${mode==='versus'?pad(1):''}</div>`,arenas[arena].art);
   combatPads=Array.from(screenEl.querySelectorAll('.pad'),el=>({
-    el,special:el.querySelector('.special'),charge:0,rooted:false
+    el,special:el.querySelector('.special'),charge:0,rooted:false,beat:0
   }));
   adjustResolution(0);
   drawFight();

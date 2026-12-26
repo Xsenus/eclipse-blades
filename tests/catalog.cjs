@@ -53,7 +53,7 @@ const assert=require('node:assert/strict');
           assert(box.width>32 && box.height>32 && box.y+box.height<=height && box.x+box.width<=width);
           const rows=n>18?4:n>8?3:2;
           const vertical=type==='stage' && width<height;
-          await get(n-1-(vertical?rows:Math.ceil(n/rows))).focus();
+          await get(n-1-(vertical?Math.min(rows,3):Math.ceil(n/rows))).focus();
           await p.keyboard.press('ArrowDown');
           assert(await last.evaluate(el=>el===document.activeElement));
           await last.tap();

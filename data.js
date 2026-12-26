@@ -12,6 +12,10 @@ const phantomSpec={wind:.3, end:.56, retreat:165, delay:.4, range:540, height:13
 const hammerSpec={wind:.4, end:.86, hold:.3, radius:260, height:100, damage:18, push:340, launch:250};
 const hotHammerSpec={wind:.7, end:1.16, radius:335, height:125, damage:29, push:580, launch:480, breaker:true};
 const thornSpec={wind:.275, end:.68, offset:84, speed:1200, reach:900, radius:36, y:94, height:106, damage:16, push:0, stun:0, root:1.05};
+const tempoSpec={wind:.3, open:.4, close:.85, end:.95, range:300, height:152, damage:12, push:95, stun:.16};
+const tempoFinish={wind:1, end:1.35, range:500, height:152, damage:18, push:430, launch:250};
+const hourglassSpec={wind:.4, end:.85, range:440, height:168, damage:12, push:80, stun:.19, delay:1.35};
+const sandBurst={damage:16, push:240, launch:210};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -63,7 +67,13 @@ const heroes = [
     special:'Горн', skill:'Касание — удар вокруг себя. Удерживай 0,3 с, чтобы пробить блок. От раскалённого молота спасут прыжок или парирование.' },
   { id:'iva', portrait:'p16', sheet:'f16', ability:'thorn', aiRange:thornSpec.reach+thornSpec.radius,
     name:'Ива', title:'Лесная лучница', color:'#83ff9c', speed:363, power:.94,
-    special:'Шиповник', skill:'Перепрыгни стрелу или поставь блок. При попадании лозы удержат на месте, но можно бить и защищаться.' }
+    special:'Шиповник', skill:'Перепрыгни стрелу или поставь блок. При попадании лозы удержат на месте, но можно бить и защищаться.' },
+  { id:'zar', portrait:'p17', sheet:'f17', ability:'tempo', aiRange:tempoFinish.range,
+    name:'Зар', title:'Клинок пустыни', color:'#ffbe45', speed:345, power:1,
+    special:'Второй такт', skill:'Отпусти молнию и нажми ещё раз на вспышке. Второй удар достаёт дальше. От обоих спасает блок.' },
+  { id:'veya', portrait:'p18', sheet:'f18', ability:'hourglass', aiRange:hourglassSpec.range,
+    name:'Вея', title:'Хранительница часов', color:'#cb94ff', speed:321, power:1,
+    special:'Пески времени', skill:'Блок защищает от метки. Если она появилась, ударь Вею за 1,35 с или сделай рывок в миг взрыва.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
