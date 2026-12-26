@@ -100,7 +100,7 @@ function clearInput() {
     if (!p.side || match.mode==='versus') {
       p.tempoDown=false;
       p.pearlDown=false;
-      p.pepperDown=p.prismDown=false;
+      p.pepperDown=p.prismDown=p.pollenDown=false;
     }
   }
   combatPads.forEach(pad=>queueCue(pad,''));
@@ -1217,15 +1217,9 @@ function openRoutePicker() {
     const terms=normalize([names,...players,...details].join(' '));
     const rank=r===route?0:wins && wins<total?1:2;
     return {r,wins,stars,total,players,details,names,terms,rank};
-  }).sort((a,b)=>a.rank-b.rank);
+  });
   const hint='Серия, боец или арена';
-  panel('finder','Все серии',`
-    <span role="status" aria-live="polite"></span>
-    <input type="search" aria-label="${hint}" placeholder="${hint}" enterkeyhint="go"
-      autocapitalize="off" autocomplete="off" spellcheck="false" aria-controls="routeMatches">
-    <div id="routeMatches" class="finderResults" role="group" aria-label="Серии испытаний"></div>`);
-  $('.finder').classList.add('routePicker');
-  const field=$('.routePicker input'),status=$('.routePicker [role=status]'),list=$('#routeMatches');
+  const {input:field,status,list,recent}=finderPanel('Все серии',hint,'routeMatches','Серии испытаний');
   function result({r,wins,stars,total,players,details,names},words) {
     // If a level or an opponent matched, show why this series was found.
     const visible=names+' '+normalize(players.join(' '));
@@ -1242,8 +1236,9 @@ function openRoutePicker() {
     const words=normalize(field.value.trim()).split(/\s+/);
     // Enter should prefer the route name to a match inside another route.
     const byName=item=>words.every(word=>item.names.includes(word));
+    const newest=recent();
     const found=items.filter(item=>words.every(word=>item.terms.includes(word)))
-      .sort((a,b)=>byName(b)-byName(a));
+      .sort((a,b)=>byName(b)-byName(a) || (newest?0:a.rank-b.rank));
     status.textContent=found.length+' / '+items.length;
     list.innerHTML=found.map(item=>result(item,words)).join('') || '<p>Серии не найдены. Попробуй другое название.</p>';
     list.scrollTop=0;
@@ -1311,6 +1306,43 @@ function fitFinder() {
 }
 window.visualViewport?.addEventListener('resize',fitFinder);
 window.visualViewport?.addEventListener('scroll',fitFinder);
+// Keep all results searchable. The order belongs to this picker only, so
+// reopening it always brings the player's favourites or progress back.
+function finderPanel(title,hint,id,label) {
+  panel('finder',title,`
+    <span role="status" aria-live="polite"></span>
+    <button class="recentSort" data-do="sortRecent" aria-controls="${id}" aria-pressed="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 5h9M4 11h6M4 17h3m10-12v15m-4-4 4 4 4-4"/>
+      </svg>Сначала новые
+    </button>
+    <input type="search" aria-label="${hint}" placeholder="${hint}" enterkeyhint="go"
+      autocomplete="off" autocapitalize="off" spellcheck="false" aria-controls="${id}">
+    <div id="${id}" class="finderResults" role="group" aria-label="${label}"></div>`);
+  const box=$('.finder');
+  if (id==='routeMatches') box.classList.add('routePicker');
+  return {input:box.querySelector('input'),status:box.querySelector('[role=status]'),
+    list:box.querySelector('.finderResults'),recent:()=>box.querySelector('.recentSort').getAttribute('aria-pressed')==='true'};
+}
+// Derive the pairs from stable IDs, not the positions of the last two cards.
+// A fighter or arena featured in several trials gets just one button.
+function recentGroups(found,hero,result,others) {
+  const rest=new Map(found.map(entry=>[entry.item.id,entry]));
+  let html='';
+  for (const series of trialRoutes.slice().reverse()) {
+    let group='';
+    for (const level of series.stages) {
+      const id=hero?level.player:level.stage;
+      if (rest.has(id)) {
+        group+=result(rest.get(id));
+        rest.delete(id);
+      }
+    }
+    if (group) html+='<h3>'+series.title+'</h3>'+group;
+  }
+  if (rest.size) html+='<h3>'+others+'</h3>'+[...rest.values()].map(result).join('');
+  return html;
+}
 function openFinder(kind) {
   const hero=kind==='hero';
   const title=hero?'Поиск бойца':'Поиск арены';
@@ -1321,12 +1353,7 @@ function openFinder(kind) {
   const items=(hero?heroes:arenas).map((item,index)=>({
     item,index,marked:favorites.includes(item.id),terms:normalize([item.name,item.id,item.title,item.special].join(' '))
   })).sort((a,b)=>a.item.name.localeCompare(b.item.name,'ru'));
-  panel('finder',title,`
-    <span role="status" aria-live="polite"></span>
-    <input type="search" aria-label="${hint}" placeholder="${hint}" enterkeyhint="go"
-      autocomplete="off" autocapitalize="off" spellcheck="false" aria-controls="matches">
-    <div id="matches" class="finderResults" role="group" aria-label="Результаты поиска"></div>`);
-  const input=$('.finder input'),status=$('.finder [role=status]'),list=$('.finderResults');
+  const {input,status,list,recent}=finderPanel(title,hint,'matches','Результаты поиска');
   function result({item,index,marked}) {
     return `<button data-do="pick:${index}" aria-pressed="${index===selected}" style="--tint:${item.color||'var(--blue)'}">
       ${marked?icon('star'):''}
@@ -1338,12 +1365,19 @@ function openFinder(kind) {
     const query=normalize(input.value.trim()),terms=query.split(/\s+/);
     const found=items.filter(entry=>terms.every(term=>entry.terms.includes(term)));
     status.textContent=found.length+' / '+items.length;
-    if (!query && favorites.length) {
+    // Enter must choose the exact ID/name, e.g. sun before sungate,
+    // even when the partial match belongs to a more recent series.
+    const exact=query ? found.findIndex(({item})=>normalize(item.name)===query || item.id===query):-1;
+    const first=exact<0?'':result(found.splice(exact,1)[0]);
+    const others=hero?'Другие бойцы':'Другие арены';
+    if (found.length && recent()) {
+      list.innerHTML=first+recentGroups(found,hero,result,others);
+    } else if (!query && favorites.length) {
       const rest=found.filter(entry=>!entry.marked);
       list.innerHTML=`<h3>Избранное · ${favorites.length}</h3>`+found.filter(entry=>entry.marked).map(result).join('')+
-        (rest.length?`<h3>${hero?'Другие бойцы':'Другие арены'}</h3>`+rest.map(result).join(''):'');
+        (rest.length?`<h3>${others}</h3>`+rest.map(result).join(''):'');
     } else {
-      list.innerHTML=found.map(result).join('') || '<p>Ничего не найдено. Попробуй другой запрос.</p>';
+      list.innerHTML=first+found.map(result).join('') || '<p>Ничего не найдено. Попробуй другой запрос.</p>';
     }
     list.scrollTop=0;
   }
@@ -1511,7 +1545,7 @@ function select() {
 const portraitSizes=new Map([
   ...['p0','p1','p2','p3','p4','p5','p6','p7','p8','p9','p10'].map(key=>[key,216]),
   ...['p11','p12','p13','p14','p15','p16'].map(key=>[key,184]),
-  ...Array.from({length:38},(_,i)=>['p'+(17+i),208]) // p17–p54
+  ...Array.from({length:40},(_,i)=>['p'+(17+i),208]) // p17–p56
 ]);
 function fighterArtKeys() {
   // Allow for a rotation, the 16px canvas grid and the 500/504 portrait crop.
@@ -1700,12 +1734,16 @@ function updatePadCues(pad,i) {
       ability==='javelin' || ability==='stomp' || ability==='scarab' || ability==='jaws' ||
       ability==='graffiti' || ability==='uppercut' || ability==='flock' || ability==='vaultFall' ||
       ability==='bunny' || ability==='spring' || ability==='pepper' || ability==='wok' ||
-      ability==='prism' || ability==='shell') {
+      ability==='prism' || ability==='shell' || ability==='pollen' || ability==='antler') {
     // These hints use the current positions. The enemy can still dodge or defend.
     const o=match.f[1-i],gap=Math.abs(o.x-p.x);
     let cue='';
     if (!match.outro && p.energy>=60 && !p.y && !p.stun &&
         (p.action==='idle' || p.action==='walk')) {
+      if (ability==='antler' && gap<=antlerSpec.range && o.y<=antlerSpec.height)
+        cue=' · можно перебросить';
+      if (ability==='pollen' && !p.pollen && gap<=pollenSpec.reach+pollenSpec.radius && o.y<=pollenSpec.height)
+        cue=' · на пути пыльцы';
       if (ability==='prism' && !p.prism && gap<=prismSpec.reach+prismSpec.radius && o.y<=prismSpec.height)
         cue=' · на пути призмы';
       if (ability==='shell' && !p.rootTime && gap<=shellSpec.advance+shellSpec.range && o.y<=shellSpec.height)
@@ -1757,6 +1795,11 @@ function updatePadCues(pad,i) {
         }
       }
     }
+    if (p.pollenReady && p.pollen) {
+      const distance=Math.abs(o.x-p.pollen.x);
+      cue=o.y>pollenSpec.height || distance>pollenSpec.radius ? ' · дождись сближения':
+        distance<=pollenSpec.core ? ' · в центре, взорви сейчас':' · можно взорвать';
+    }
     if (ability==='prism') {
       if (p.prismReady) cue=' · нажми ещё раз';
       else if (p.prism?.boosted) cue=' · усилена';
@@ -1772,6 +1815,11 @@ function updatePadCues(pad,i) {
     if (pad.lock!==cue) {
       if (ability==='bunny' || ability==='spring')
         pad.special.classList.toggle('direct',cue===' · второй прыжок' || cue===' · на кончике');
+      if (ability==='pollen') {
+        pad.special.classList.toggle('pollenNear',cue===' · можно взорвать');
+        pad.special.classList.toggle('pollenWait',cue===' · дождись сближения');
+        pad.special.classList.toggle('pollenCore',cue===' · в центре, взорви сейчас');
+      }
       if (ability==='shell') pad.special.classList.toggle('direct',cue===' · с разгоном');
       if (ability==='wok') pad.special.classList.toggle('direct',cue===' · пробой блока');
       if (ability==='flock') pad.special.classList.toggle('healing',cue===' · лечение');
@@ -1794,7 +1842,7 @@ function updatePadCues(pad,i) {
     }
   }
   const confirmed=(p.tempoQueued && !p.struck) || p.pepper?.boosted || p.prism?.boosted;
-  const beat=p.tempoReady || p.pepperReady || p.prismReady ? 1:confirmed ? 2:0;
+  const beat=p.tempoReady || p.pepperReady || p.prismReady || p.pollenReady ? 1:confirmed ? 2:0;
   if (beat!==pad.beat) {
     pad.special.classList.toggle('repeat',beat===1);
     pad.special.classList.toggle('confirmed',beat===2);
@@ -2156,6 +2204,13 @@ function activate(command) {
     }
     case 'favorite': toggleFavorite(index); break;
     case 'find': openFinder(index); break;
+    case 'sortRecent': {
+      if (dialog!=='finder') break;
+      const button=$('.recentSort');
+      button.setAttribute('aria-pressed',button.getAttribute('aria-pressed')!=='true');
+      $('.finder input').dispatchEvent(new Event('input'));
+      break;
+    }
     case 'pick':
       if (dialog==='finder' && (view==='select'?heroes:arenas)[n]) {
         activate((view==='select'?'hero:':'stage:')+n);
@@ -2248,7 +2303,7 @@ function keyState(side,action,down,pointerId) {
     match.f[side].drawLatched=false;
     match.f[side].tempoDown=false;
     match.f[side].pearlDown=false;
-    match.f[side].pepperDown=match.f[side].prismDown=false;
+    match.f[side].pepperDown=match.f[side].prismDown=match.f[side].pollenDown=false;
     if (!side) cancelledOpening=false;
   }
   if (down && inputs[side][action] && (strikeKeys.includes(action) ||
@@ -2802,7 +2857,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(lessonKey).join('');
-    const powers={prism:'Усиль призму на ×2',shell:'Начни разгон издали',
+    const powers={pollen:'Взорви пыльцу на золотом ×2',antler:'Подойди вплотную и нажми молнию',
+      prism:'Усиль призму на ×2',shell:'Начни разгон издали',
       pepper:'Усиль бросок на ×2',wok:'Подбрось соперника воком',
       bunny:'Запусти зайца издали',spring:'Достань цель перчаткой',
       flock:'Попади роем летучих мышей',vaultFall:'Брось глыбу с расстояния',
@@ -2952,7 +3008,7 @@ function requestDash(heading,pointerId) {
 function movementInput(p,input,jump,dash,heading) {
   // Keep cast latches until the real release. A false release here can
   // detonate a pearl or trigger a second special after the queued move.
-  const special=input.special && (p.hammerLatched || p.drawLatched || p.tempoDown || p.pearlDown || p.pepperDown || p.prismDown || !!p.prism || !!p.pearl);
+  const special=input.special && (p.hammerLatched || p.drawLatched || p.tempoDown || p.pearlDown || p.pepperDown || p.prismDown || p.pollenDown || !!p.pollen || !!p.prism || !!p.pearl);
   return {...input,light:false,heavy:false,special,jump,dash,dashDirection:heading};
 }
 function playerControls(side,attack,withTaps) {
@@ -2997,8 +3053,8 @@ function playerControls(side,attack,withTaps) {
   const repeat=!defend && !p.buffer && elapsed+1/120>=attack.end;
   // Keep a held, buffered pearl latched until the physical release. A
   // filtered frame here would turn the hold into a second tap at launch.
-  const cast=p.drawLatched || p.tempoDown || p.pearlDown || p.pepperDown || p.prismDown || !!p.prism || !!p.pearl || (p.action==='special' &&
-    (doubleTap(p) || p.hero.ability==='pearl' || p.hero.ability==='pepper' || p.hero.ability==='prism' || p.hammerLatched));
+  const cast=p.drawLatched || p.tempoDown || p.pearlDown || p.pepperDown || p.prismDown || p.pollenDown || !!p.pollen || !!p.prism || !!p.pearl || (p.action==='special' &&
+    (doubleTap(p) || p.hero.ability==='pearl' || p.hero.ability==='pepper' || p.hero.ability==='prism' || p.hero.ability==='pollen' || p.hammerLatched));
   // On normal timing Siv can also call the quick cut during a successful reel.
   const reel=save.attackBuffer===190 && p.harpoon?.hooked && !defend && fresh.light;
   const out=fresh ? input:{...input};
