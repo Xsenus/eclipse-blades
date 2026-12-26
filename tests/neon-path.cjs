@@ -1,8 +1,9 @@
 'use strict';
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
-const circus=process.env.CIRCUS==='1';
-const series=circus?'circus':'neon',previous=circus?'neon':'north';
+const series=process.env.STEAM==='1'?'steam':process.env.CIRCUS==='1'?'circus':'neon';
+const previous={steam:'circus',circus:'neon',neon:'north'}[series];
+const prime=series!=='neon';
 
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'});
@@ -17,15 +18,20 @@ const series=circus?'circus':'neon',previous=circus?'neon':'north';
       if (process.env.SHOTS) await p.screenshot({path:process.env.SHOTS+'/'+id+'-'+p.viewportSize().width+'.jpg',quality:94});
     };
     const old={spark:2,surf:2,mirror:1,silk:2,flight:2,kiln:2,rhythm:2,grains:2,escape:2,tow:2,cleave:2,haul:2};
-    if (circus) Object.assign(old,{skid:2,circuit:2,under:2});
-    const trials=circus?[
-      ['bigtop','lyra','volt','ring',550,'wheels'],
-      ['ace','felix','kira','carnival',240,'trumps'],
-      ['vault','lyra','golem','ring',620,'vaults']
+    if (prime) Object.assign(old,{skid:2,circuit:2,under:2});
+    if (series==='steam') Object.assign(old,{bigtop:2,ace:2,vault:2});
+    const trials=series==='steam'?[
+      ['spin','ruta','bron','depot',310,'gears',15],
+      ['buffer','bron','lyra','express',200,'walls',27],
+      ['fullsteam','ruta','kira','express',900,'boosts',25]
+    ]:series==='circus'?[
+      ['bigtop','lyra','volt','ring',550,'wheels',24],
+      ['ace','felix','kira','carnival',240,'trumps',23],
+      ['vault','lyra','golem','ring',620,'vaults',24]
     ]:[
-      ['skid','kira','ulf','neon',545,'slides'],
-      ['circuit','volt','orren','reactor',250,'mines'],
-      ['under','kira','tai','neon',640,'slips']
+      ['skid','kira','ulf','neon',545,'slides',23],
+      ['circuit','volt','orren','reactor',250,'mines',22],
+      ['under','kira','tai','neon',640,'slips',23]
     ];
     await p.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
     await p.evaluate(({storm,previous})=>localStorage.setItem('eclipse-v1',JSON.stringify({
@@ -56,35 +62,36 @@ const series=circus?'circus':'neon',previous=circus?'neon':'north';
         await p.waitForSelector('.battleTools');
         assert.deepEqual(await p.evaluate(()=>[match.trial.id,...match.f.map(f=>f.hero.id),
           arenas[match.arena].id,match.f[1].x-match.f[0].x]),trial.slice(0,5));
-        await p.evaluate(({i,circus})=>{
+        if (trial[0]==='buffer') assert.deepEqual(await p.evaluate(()=>match.f.map(f=>f.x)),[850,1050]);
+        await p.evaluate(({hp,prime})=>{
           // Freeze the clock at the cue until the tap has ended, or until
           // the first active touch for Neon's simultaneous opening volley.
-          match.intro=circus ? .3:0;
-          match.f[1].hp=(circus?[24,23,24]:[23,22,23])[i];
-          if (i<2) match.ai=()=>({});
+          match.intro=prime ? .3:0;
+          match.f[1].hp=hp;
+          if (!match.trial.openingCast) match.ai=()=>({});
           const step=match.step.bind(match);
           let started=false;
           match.step=(dt,keys)=>{
             if (match.outro) return;
-            if (circus ? match.testReady:keys[0].special) started=true;
+            if (prime ? match.testReady:keys[0].special) started=true;
             if (!started) return;
-            const first=circus && match.intro<=0 && !match.testFirst;
+            const first=prime && match.intro<=0 && !match.testFirst;
             step(dt,keys);
             if (first) match.testFirst=[!!keys[0].special,!!inputs[0].special,match.f[0].action];
           };
           drawFight();
-        },{i,circus});
-        if (circus) await p.waitForSelector('.solo .special.opening');
+        },{hp:trial[6],prime});
+        if (prime) await p.waitForSelector('.solo .special.opening');
         await p.locator('.solo .special').tap();
-        if (circus) {
+        if (prime) {
           await p.waitForSelector('.solo .special.opening.queued');
           assert.deepEqual(await p.evaluate(()=>[match.intro,!!inputs[0].special,
             !!taps[0].special,match.f[0].action]),[.3,false,true,'idle']);
-          if (i===0) await shot('circus-path-cue');
+          if (i===0) await shot(series+'-path-cue');
           await p.evaluate(()=>{match.testReady=true;});
         }
         await p.waitForFunction(()=>match.outro>0 && save.storm[match.trial.id]===2);
-        if (circus) assert.deepEqual(await p.evaluate(()=>match.testFirst),[true,false,'special']);
+        if (prime) assert.deepEqual(await p.evaluate(()=>match.testFirst),[true,false,'special']);
         assert.deepEqual(await p.evaluate(stat=>[match.winner,match.trial.earned(match),match.stats[0][stat],
           match.stats[0].specials,match.f[0].hp],trial[5]),[0,true,1,1,100]);
         await shot(series+'-path-win'+i);

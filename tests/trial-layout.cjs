@@ -1,0 +1,54 @@
+// Flex items can shrink over each other even when the card itself fits.
+'use strict';
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+  const b=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'});
+  try {
+    const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    const c=await p.context().newCDPSession(p);
+    await p.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
+    await p.evaluate(()=>activate('storm'));
+    for (const [width,height,left=0,top=0,bottom=0] of [
+      [320,568,0,44,34],[568,320,47,0,21],[375,667,0,44,34],[390,844,0,54,34],
+      [844,390,47,0,21],[740,360],[915,412,36],[1024,768],[1280,720],[1440,900],[1536,864],[1740,980]
+    ]) {
+      await c.send('Emulation.setSafeAreaInsetsOverride',{insets:{top,left,right:left,bottom}});
+      await p.setViewportSize({width,height});
+      const errors=await p.evaluate(async()=>{
+        await document.fonts.ready;
+        const bad=[];
+        for (const route of trialRoutes) {
+          activate('route:'+route.id);
+          for (const button of document.querySelectorAll('.routeTabs button,.trial,footer button,.starCount')) {
+            const box=button.getBoundingClientRect();
+            if (button.scrollHeight>button.clientHeight+1 || button.scrollWidth>button.clientWidth+1 ||
+                box.top<-.5 || box.left<-.5 || box.right>innerWidth+.6 || box.bottom>innerHeight+.6)
+              bad.push([route.id,button.innerText.slice(0,40),'outside']);
+          }
+          for (const card of document.querySelectorAll('.trial')) {
+            const bounds=card.getBoundingClientRect();
+            const seen=[];
+            for (const node of card.querySelectorAll('.trialStatus,strong,.pair,.tip,.bonus')) {
+              const range=document.createRange();
+              range.selectNodeContents(node);
+              const box=range.getBoundingClientRect();
+              if (box.left<bounds.left || box.right>bounds.right || box.top<bounds.top || box.bottom>bounds.bottom)
+                bad.push([route.id,node.innerText,'clipped']);
+              for (const [name,r] of seen) {
+                if (Math.min(box.right,r.right)-Math.max(box.left,r.left)>1 &&
+                    Math.min(box.bottom,r.bottom)-Math.max(box.top,r.top)>1)
+                  bad.push([route.id,name,node.innerText,'overlap']);
+              }
+              seen.push([node.innerText,box]);
+            }
+          }
+        }
+        return bad;
+      });
+      if (process.env.SHOTS) await p.screenshot({path:process.env.SHOTS+'/trial-menu-'+width+'.jpg',quality:93});
+      assert.deepEqual(errors,[],width+'×'+height+' '+JSON.stringify(errors.slice(0,5)));
+      console.log(width,height,'OK');
+    }
+  } finally {await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -120,6 +120,66 @@ function sound(name) {
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
       break;
+    case 'gearWind':
+      // The ratchet catches faster as the spring winds up.
+      for (const t of [0,.093,.16,.207,.24]) {
+        tone('noise',5140,1030,.054,.226,t,0,.002);
+        tone('triangle',935,486,.066,.124,t,0,.003);
+      }
+      tone('sine',124,492,.301,.14,0,0,.124);
+      break;
+    case 'gearLaunch':
+      tone('noise',3870,426,.252,.321,0,0,.007);
+      tone('triangle',510,173,.198,.197,0,0,.008);
+      for (const [t,pan] of [[.035,-.26],[.136,.26],[.23,-.26],[.315,.26]]) {
+        tone('noise',920,2900,.116,.218,t,pan,.025);
+        tone('sine',874,588,.081,.102,t,pan,.004);
+      }
+      break;
+    case 'gearBoost':
+      // A short clutch knock, then a much higher gear whine.
+      tone('triangle',456,86,.118,.203,0,0,.003);
+      tone('sine',640,3170,.232,.166,0,0,.063);
+      tone('noise',729,4890,.23,.333,.018,.23,.058);
+      tone('sine',1450,3300,.139,.083,.076,-.22,.045);
+      break;
+    case 'gearBreak':
+      tone('noise',4910,977,.178,.306,0,0,.003);
+      tone('triangle',1320,217,.176,.157,0,0,.004);
+      // Loose teeth scatter and ring after the hub snaps.
+      for (const [t,f,pan] of [[.021,2180,-.33],[.052,3580,.36],[.122,1870,.43],[.197,1260,-.31]]) {
+        tone('sine',f,f*.91,.161,.114,t,pan,.003);
+        tone('noise',f*1.4,718,.073,.173,t,pan,.003);
+      }
+      break;
+    case 'pistonWind':
+      // A heavy locking pin and the air pressure rising behind it.
+      tone('triangle',289,92,.16,.206,0,0,.005);
+      tone('noise',1780,291,.133,.224,.033,0,.005);
+      tone('noise',398,3550,.283,.295,.057,.16,.161);
+      tone('sine',60,157,.264,.186,.074,0,.132);
+      break;
+    case 'pistonBlast':
+      // Air vents even on a miss. Leave space for the impact transient.
+      tone('noise',1730,190,.31,.374,0,0,.007);
+      tone('triangle',166,42,.248,.193,0,0,.012);
+      for (const pan of [-.47,.47]) tone('noise',3720,630,.232,.188,pan<0?.02:.039,pan,.014);
+      break;
+    case 'pistonHit':
+      tone('sine',230,59,.206,.246,0,0,.004);
+      tone('noise',3280,641,.114,.25,.012,0,.003);
+      tone('triangle',616,411,.126,.162,.018,0,.003);
+      tone('sine',1050,738,.185,.099,.021,0,.004);
+      break;
+    case 'pistonWall':
+      tone('noise',2480,135,.375,.398,0,0,.007);
+      tone('triangle',127,32,.402,.247,0,0,.012);
+      tone('sine',481,330,.201,.121,.019,0,.006);
+      for (const [t,pan] of [[.055,-.37],[.092,.28],[.182,.43],[.31,-.25]]) {
+        tone('triangle',307,82,.122,.136,t,pan,.005);
+        tone('noise',2140,567,.133,.187,t,pan,.004);
+      }
+      break;
     case 'wheelWind':
       // A flint strike and the intake of air as the hoop catches fire.
       tone('noise',5900,1720,.059,.262,0,0,.002);
