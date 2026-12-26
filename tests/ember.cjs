@@ -62,6 +62,24 @@ const assert=require('node:assert/strict');
         if (fx) assert.ok(result.effects.includes(fx),fx);
         await shot('ember-'+name);
       }
+      if (width===390) {
+        // A bind stops only specials that move the fighter.
+        const blocked=await p.evaluate(()=>{
+          const button=document.querySelector('.pad0 .special');
+          const crossed=()=>getComputedStyle(button,'::after').content!=='none';
+          return ['reina','vespa','astra','bast','magn'].map(id=>{
+            const p=match.f[0];
+            p.hero=heroes[heroIndex(id)];
+            p.rootTime=1;
+            updatePadCues(combatPads[0],0);
+            const active=crossed();
+            p.rootTime=0;
+            updatePadCues(combatPads[0],0);
+            return [active,crossed()];
+          });
+        });
+        assert.deepEqual(blocked,[[true,false],[true,false],[true,false],[false,false],[false,false]]);
+      }
       await tap('pause');await tap('home');
       console.log('Ember',width,height,'OK');
     }

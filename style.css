@@ -430,8 +430,8 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   -webkit-mask-composite:xor;mask-composite:exclude
 }
 #pads .pad .special.ignited{box-shadow:0 0 1.4em #ff7628;background:#ff6c21;color:#140e0a}
-#pads .pad.bound :is(.jump,.dash,.joystick,.left,.right){border-color:#98febc;color:#90d8ac}
-#pads .pad.bound :is(.jump,.dash)::after{
+#pads .pad.bound :is(.jump,.dash,.immobile,.joystick,.left,.right){border-color:#98febc;color:#90d8ac}
+#pads .pad.bound :is(.jump,.dash,.immobile)::after{
   content:'';position:absolute;pointer-events:none;left:10%;right:10%;height:3px;transform:rotate(-45deg);
   background:#bcffd5;box-shadow:0 0 4px #0e3e17
 }

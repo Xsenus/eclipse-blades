@@ -596,6 +596,7 @@ function updatePadCues(pad,i) {
     p.hammerHold ? Math.min(11,Math.floor(12*p.time/hammerSpec.hold)):0;
   if (rooted!==pad.rooted) {
     pad.el.classList.toggle('bound',rooted);
+    pad.special.classList.toggle('immobile',rootedSpecial(p));
     pad.rooted=rooted;
   }
   if (charge!==pad.charge) {
