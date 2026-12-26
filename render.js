@@ -144,6 +144,8 @@ const sheetImage=hero=>battleImage(hero.sheet);
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  mira:[[105,56],[105,80],[112,92],[89,51],[107,76],[132,63],[34,143],[95,18],[84,21],[107,144],[129,84],[74,97],[100,52],[76,142],[81,134],[90,14],[130,68],[82,55],[119,59],[122,43]],
+  ruby:[[113,66],[120,91],[114,82],[100,54],[40,60],[136,68],[41,141],[108,18],[88,19],[82,139],[134,93],[88,71],[116,66],[68,139],[79,139],[45,12],[127,76],[61,105],[121,32],[26,20]],
   onyx:[[117,77],[115,79],[125,50],[117,84],[43,54],[132,71],[43,139],[106,20],[59,26],[90,135],[132,106],[101,85],[127,71],[71,140],[120,110],[101,24],[117,87],[76,101],[66,123],[70,140]],
   ameta:[[107,50],[103,55],[115,46],[109,67],[114,71],[133,47],[45,143],[104,16],[78,16],[100,144],[137,79],[89,78],[115,69],[88,143],[85,142],[99,21],[118,69],[121,66],[138,55],[118,36]],
   rosa:[[103,71],[109,82],[108,50],[92,42],[34,39],[132,58],[115,140],[94,18],[84,22],[96,143],[132,76],[80,87],[111,62],[79,144],[107,143],[88,15],[28,34],[57,18],[137,49],[131,123]],
@@ -218,6 +220,14 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if (p.hero.ability==='pollen') {
+        const t=n+1e-9;
+        return [t<.125?16:t<pollenSpec.wind?17:t<.45?18:19,0];
+      }
+      if (p.hero.ability==='antler') {
+        const t=n+1e-9;
+        return [t<.19?16:t<antlerSpec.wind?17:p.grapple?18:19,0];
+      }
       if (p.hero.ability==='prism') {
         const t=n+1e-9;
         return [t<.125?16:t<prismSpec.wind?17:t<prismSpec.open?18:19,0];
@@ -1862,6 +1872,170 @@ function templeImpact({type,dir,seed},u,c) {
 // The inner ellipse and outer rim use the actual two damage radii.
 const thunderGlyph=new Path2D('M5 -28L-20 4H-3L-8 30L20 -5H3L14 -28Z');
 const skyBolt=new Path2D('M-12 -805L44 -605L9 -620L56 -430L10 -447L34 -312L-18 -243L26 -254L-17 -115L5 -128L0 0 M31 -310L124 -410L112 -378L178 -450 M-12 -120L-108 -226L-94 -218L-151 -314');
+// A bud opens as the target enters the cloud. The two marks on the floor
+// show the full blast and the smaller, high damage zone independently.
+const lotusPetal=new Path2D('M0 1Q-20 -8 0 -35Q20 -8 0 1Z');
+const lotusVein=new Path2D('M0 -2L-2 -12 0 -29 3 -13Z');
+function lotusBud(c,open,hot) {
+  ctx.save();
+  ctx.lineJoin='round';
+  ctx.lineWidth=2.5;
+  for (let i=0;i<6;i++) {
+    ctx.rotate(TAU/6);
+    ctx.save();ctx.scale(.48+open*.65,.58+open*.5);
+    ctx.fillStyle=hot?'#ffae1d':c;
+    ctx.strokeStyle='#052542';
+    ctx.fill(lotusPetal);ctx.stroke(lotusPetal);
+    ctx.fillStyle='#fffcc9';ctx.fill(lotusVein);
+    ctx.restore();
+  }
+  ctx.beginPath();ctx.arc(0,0,9,0,TAU);
+  ctx.fillStyle=hot?'#fffde4':'#ffbb2c';ctx.fill();
+  ctx.lineWidth=2;ctx.strokeStyle='#80431c';ctx.stroke();
+  ctx.restore();
+}
+function pollenRange(p,o,tint) {
+  const r=p.pollen,s=pollenSpec;
+  const near=Math.abs(r.x-o.x)<=s.core && o.y<=s.height;
+  const c=near?'#ffd04f':tint;
+  ctx.save();ctx.translate(r.x,floorY-3);
+  ctx.lineCap='round';
+  line(-s.radius,0,s.radius,0,8,'#08243bac');
+  line(-s.radius,0,s.radius,0,3,c);
+  line(-s.core,0,s.core,0,6,'#ffe488');
+  for(const k of [-1,1]) {
+    line(k*s.radius,0,k*s.radius,-12,4,c);
+    line(k*s.core,0,k*s.core,-8,4,'#fff9c9');
+  }
+  ctx.restore();
+}
+function pollenFlight(r,o,c) {
+  const s=pollenSpec;
+  const motion=!reduceWharfMotion.matches;
+  const t=motion?r.elapsed:0;
+  const gap=Math.abs(r.x-o.x);
+  const hot=gap<=s.core && o.y<=s.height;
+  const color=hot?'#ffbf27':c;
+  const spread=clamp(1-gap/s.radius,0,1);
+  ctx.save();ctx.translate(r.x,floorY-r.y);
+  glow(0,0,64+spread*25,color+'cb');
+  for(let j=0;j<18;j+=sceneryStep(j)) {
+    const f=(j*.618+t*1.85)%1;
+    const a=2.4*j+t*7,h=20+f*32;
+    const x=-r.dir*f*Math.min(132,Math.abs(r.x-r.start))+Math.cos(a)*h;
+    const y=Math.sin(a)*h;
+    const l=(1-f)*5+1;
+    line(x-l,y,x+l,y,l,j%3?'#ffda54':'#fffce3');
+    line(x,y-l,x,y+l,l*.65,'#fffde9');
+  }
+  if (r.primed) {
+    // Time until the automatic burst, including in reduced-motion mode.
+    ctx.beginPath();ctx.arc(0,0,47,0,TAU);
+    ctx.lineWidth=6;ctx.strokeStyle='#122343ba';ctx.stroke();
+    ctx.beginPath();ctx.arc(0,0,47,-TAU/4,TAU*(.75-r.timer/s.delay));
+    ctx.lineWidth=4;ctx.strokeStyle=hot?'#ffed78':'#fffaf0';ctx.stroke();
+  }
+  ctx.rotate(t*2*r.dir);
+  lotusBud(c,spread,hot);
+  ctx.restore();
+}
+const hornSwipe=new Path2D('M0 0Q38 -2 75 -46L60 -24L87 -39Q55 4 0 11Z');
+function antlerTell(p,c) {
+  const u=clamp(p.time/antlerSpec.wind,0,1);
+  const reach=Math.min(antlerSpec.range,p.dir===1?1280-p.x:p.x);
+  ctx.save();ctx.translate(p.x,floorY-4);ctx.scale(p.dir,1);
+  ctx.fillStyle=c+'47';ctx.fillRect(0,-antlerSpec.height,reach,antlerSpec.height);
+  line(0,0,reach,0,6,'#36181b');line(0,0,reach*u,0,4,'#ffdf8c');
+  line(reach,0,reach,-antlerSpec.height,4,'#fff1ab');
+  // Two converging pointers distinguish the grab from an ordinary strike.
+  for(const sign of [-1,1]){
+    const x=reach*.5+sign*(15+42*(1-u));
+    line(x,-14,x-10*sign,-24,5,c);line(x,-34,x-10*sign,-24,5,c);
+  }
+  ctx.restore();
+}
+function antlerThrow(p,o,c) {
+  const r=p.grapple,u=r.progress;
+  ctx.save();
+  // The landing spot stays pinned even while the beetle changes sides.
+  const x=r.endX;
+  ctx.translate(x,floorY-3);
+  ctx.beginPath();ctx.ellipse(0,0,70-27*u,10,0,0,TAU);
+  ctx.lineWidth=4;ctx.strokeStyle='#ffe787';ctx.stroke();
+  line(-14,-6,14,6,4,c);line(-14,6,14,-6,4,c);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(o.x,floorY-o.y-43);
+  ctx.scale(r.dir,1);
+  ctx.rotate(-Math.PI*u);
+  for (let i=0;i<2;i++) {
+    ctx.save();ctx.scale(i?1:-1,1);
+    ctx.fillStyle='#ffbf46';ctx.fill(hornSwipe);
+    ctx.lineWidth=3;ctx.strokeStyle='#602118';ctx.stroke(hornSwipe);
+    line(10,4,45,-6,3,'#fff9b9');
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function gardenImpact(effect,u,c) {
+  const {type,seed}=effect;
+  const pollen=type.startsWith('pollen');
+  const hot=type==='pollenGold' || type==='antlerSlam';
+  const burst=hot || type==='pollenPop' || type==='pollenBurst';
+  const wind=type.endsWith('Wind');
+  const f=wind ? 1-u:1-(1-u)**3;
+  const reach=burst ? pollenSpec.radius:62;
+  const radius=f*reach;
+  if (burst) {
+    ctx.beginPath();ctx.ellipse(0,0,radius,pollen?radius*.84:radius*.32,0,0,TAU);
+    ctx.lineWidth=6*(1-u)+1;ctx.strokeStyle=hot?'#ffdc56':'#fffbd7';ctx.stroke();
+  }
+  glow(0,0,(burst?97:53)*(1-u)+7,hot?'#ffcc61dd':c+'b4');
+  for(let i=0;i<12;i+=sceneryStep(i)) {
+    const a=i*TAU/12+seed;
+    const dist=radius*(1+.19*Math.sin(23*i));
+    ctx.save();ctx.translate(dist*Math.cos(a),dist*Math.sin(a)+(wind?0:u*u*54));
+    ctx.rotate(a+Math.PI/2+u*.6);
+    if (pollen) {
+      const size=(burst ? .92:.48)*(1-.6*u);
+      ctx.scale(size,size);
+      ctx.fillStyle=i%2?hot?'#ffc539':c:'#fff5a8';ctx.fill(lotusPetal);
+      ctx.fillStyle='#fff';ctx.fill(lotusVein);
+    } else {
+      line(0,0,0,-(hot?44:22)*(1-u),5,i%2?c:'#fff195');
+    }
+    ctx.restore();
+  }
+}
+function gardenWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  const lake=stage==='lotus';
+  ctx.save();ctx.translate(-dx,0);
+  ctx.globalAlpha=.46+.12*Math.sin(t*1.9);
+  if(lake)stageLight(790,68,152,'#93eeffb3');
+  else stageLight(640,270,242,'#ffb3409e');
+  for (let i=0;i<25;i+=sceneryStep(i)) {
+    const phase=t*.095+i*.618;
+    const u=phase%1;
+    const x=i*379%1800-260+36*Math.sin(i+TAU*u);
+    const y=lake?130+i*131%390+36*Math.cos(i+TAU*u):535-482*u;
+    ctx.globalAlpha=Math.sin(Math.PI*u)**2;
+    if (lake) {
+      const size=2.5+1.5*Math.sin(6*t+i);
+      line(x-1,y,x+1,y,3*size,'#b0ff693f');
+      line(x-1,y,x+1,y,size,'#eeff9b');
+    } else {
+      ctx.beginPath();ctx.ellipse(x,y,2.4,5,3*u+i,0,TAU);
+      ctx.fillStyle=i%2?'#fff9cb':'#ffdd64';ctx.fill();
+    }
+  }
+  if(lake)for(let i=0;i<18;i+=sceneryStep(i)){
+    const x=789+111*Math.sin(i*4.2)+18*Math.sin(i+t*2),y=453+6*i;
+    ctx.globalAlpha=.32+.3*Math.sin(3*t+i);
+    line(x-6,y,x+9+8*Math.sin(i+t),y,2,'#ceffff');
+  }
+  ctx.restore();
+}
 // Cut glass shares a silhouette across the cast, projectile and impact chips.
 // The bright ridge stays on one edge as the prism tumbles.
 const facetOutline=new Path2D('M-40 0L-13 -24H16L40 0L13 24H-16Z');
@@ -3587,6 +3761,15 @@ function blade(p,frame,angle,color) {
     ctx.restore();
   }
   ctx.lineCap='round';
+  if (p.hero.ability==='pollen' || p.hero.ability==='antler') {
+    if (p.hero.ability==='pollen' && frame===17) {
+      glow(0,0,38,'#ffe09dcc');
+      ctx.scale(.56,.56);
+      lotusBud(color,.42,false);
+    } else if (attackFor(p)) glow(0,0,frame<16?18:25,color+'aa');
+    ctx.restore();
+    return;
+  }
   if (p.hero.ability==='prism' || p.hero.ability==='shell') {
     if (p.hero.ability==='prism' && (frame===16 || frame===17)) {
       glow(0,0,41,color+'cc');ctx.scale(.52,.52);ctx.rotate(p.time*7);
@@ -3797,7 +3980,7 @@ function clipHitFlash() {
   ctx.clip(box);
   ctx.setTransform(m);
 }
-const mirrorTint=p=>['recall','grapple','roar','draw','stomp'].includes(p.hero.ability)?'#77d9ff':'#ff6845';
+const mirrorTint=p=>['recall','grapple','roar','draw','stomp','antler'].includes(p.hero.ability)?'#77d9ff':'#ff6845';
 const matchTint=(p,match)=>p.side && match.ids[0]===match.ids[1]?mirrorTint(p):p.hero.color;
 // A slow device may simulate the entire 200 ms dash between two paints.
 // Preserve its actual path until the next paint without delaying the match.
@@ -3874,7 +4057,7 @@ function fighterArt(p,t,mirror) {
   }
   if (p.wheel && frame>=17) wheelFlight(p,color);
   else if (p.piston || p.action==='dash' ||
-      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram','javelin','stomp','scarab','jaws','graffiti','uppercut','flock','vaultFall','bunny','spring','pepper','wok','prism','shell'].includes(p.hero.ability))) {
+      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram','javelin','stomp','scarab','jaws','graffiti','uppercut','flock','vaultFall','bunny','spring','pepper','wok','prism','shell','pollen','antler'].includes(p.hero.ability))) {
     glow(0,-78,123,color+'77');
     for (let i=1;i<=3;i++) {
       ctx.globalAlpha=.21/i;
@@ -4011,6 +4194,8 @@ function particles(effect) {
   ctx.globalAlpha=1-u;
   if (type.startsWith('tempo') || type.startsWith('sand')) {
     sandsEffect(effect,u,color);
+  } else if (type.startsWith('pollen') || type.startsWith('antler')) {
+    gardenImpact(effect,u,color);
   } else if (type.startsWith('prism') || type.startsWith('shell')) {
     crystalImpact(effect,u,color);
   } else if (type.startsWith('pepper') || type.startsWith('wok')) {
@@ -5293,6 +5478,7 @@ function neonWeather(stage,t,dx) {
   ctx.restore();
 }
 function weather(stage,t,dx) {
+  if (stage==='lotus' || stage==='hive') return gardenWeather(stage,t,dx);
   if (stage==='geode' || stage==='terrace') return crystalWeather(stage,t,dx);
   if (stage==='bistro' || stage==='market') return kitchenWeather(stage,t,dx);
   if (stage==='workshop' || stage==='railway') return toyboxWeather(stage,t,dx);
@@ -5550,9 +5736,9 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
         low=Math.max(0,Math.min(low,turn-65));
         high=Math.min(1280,Math.max(high,turn+65));
       }
-      const x=p.prism?.x??p.pepper?.x??p.spring?.x??p.bunny?.x??p.flock?.x??p.rock?.x??p.javelinX??p.aftershock?.x??p.scarab?.x;
+      const x=p.pollen?.x??p.prism?.x??p.pepper?.x??p.spring?.x??p.bunny?.x??p.flock?.x??p.rock?.x??p.javelinX??p.aftershock?.x??p.scarab?.x;
       if (x==null) continue;
-      const r=p.prism?65:p.pepper?47:p.spring?springSpec.radius:p.bunny?bunnySpec.radius:
+      const r=p.pollen?pollenSpec.radius:p.prism?65:p.pepper?47:p.spring?springSpec.radius:p.bunny?bunnySpec.radius:
         p.flock?flockSpec.radius:p.rock?vaultSpec.radius:p.scarab?scarabSpec.radius:p.aftershock?stompWave.radius:javelinSpec.radius;
       low=Math.max(0,Math.min(low,x-r));
       high=Math.min(1280,Math.max(high,x+r));
@@ -5618,6 +5804,7 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
       include(p.prism?.x,65);
       include(p.prism?.turn??clamp(p.x+p.dir*prismSpec.reach,30,1250),65);
     }
+    include(p.pollen?.x,pollenSpec.radius);
     include(p.bunny?.x,bunnySpec.radius);
     include(p.spring?.x,springSpec.radius);
     include(p.flock?.x,flockSpec.radius);
@@ -5638,7 +5825,7 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
     if (targeting(p)) include(clamp(p.x+p.dir*railSpec.far,0,1280),8);
     if (p.grapple) {
       include(p.grapple.endX,121);
-      peak=Math.max(peak,grappleSpec.peak);
+      peak=Math.max(peak,p.grapple.antler?antlerSpec.peak:grappleSpec.peak);
     }
     if (pearlPending(p)) {
       include(pearlTarget(p,match.f[1-p.side]),pearlSpec.radius);
@@ -5683,11 +5870,16 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
   return {left,zoom:1280/width};
 }
 // Source Y where the far edge of the playable floor begins in each panorama.
-const boardEdges={geode:360,terrace:381,bistro:387,market:385,workshop:387,railway:376,castle:426,chapel:410,yard:432,rooftop:407,delta:423,crypt:387,summit:426,maze:388,canyon:386,saloon:353,bamboo:450,palace:446,launch:476,lunar:476,reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
+const boardEdges={lotus:348,hive:354,geode:360,terrace:381,bistro:387,market:385,workshop:387,railway:376,castle:426,chapel:410,yard:432,rooftop:407,delta:423,crypt:387,summit:426,maze:388,canyon:386,saloon:353,bamboo:450,palace:446,launch:476,lunar:476,reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
 function paintPanorama(g,stage,bg,dx) {
   if (boardEdges[stage.id]) {
     const edge=boardEdges[stage.id];
-    g.drawImage(bg,0,0,bg.width,edge,-299-dx,-8,1878,584);
+    if (stage.id==='lotus') {
+      // Preserve the round moon. Stretch the reflection on the lake instead.
+      g.drawImage(bg,0,0,bg.width,124,-299-dx,-8,1878,152);
+      g.drawImage(bg,0,124,bg.width,130,-299-dx,144,1878,204);
+      g.drawImage(bg,0,254,bg.width,edge-254,-299-dx,348,1878,228);
+    } else g.drawImage(bg,0,0,bg.width,edge,-299-dx,-8,1878,584);
     g.drawImage(bg,0,edge,bg.width,bg.height-edge,-299-dx,576,1878,152);
   }
   else if (stage.id==='caldera' || stage.id==='grove') {
@@ -5828,6 +6020,8 @@ function drawMatch(match,shake,portrait=false) {
   for (const p of match.f) {
     const tint=matchTint(p,match);
     showMissedDash(p,match.clock,tint);
+    if (p.pollen) pollenRange(p,match.f[1-p.side],tint);
+    if (p.hero.ability==='antler' && p.action==='special' && !p.struck) antlerTell(p,tint);
     if (p.prism || (p.action==='special' && !p.struck && p.hero.ability==='prism')) prismTell(p,tint);
     if (p.shell && !p.struck) shellTell(p,tint);
     if (p.pepper || (p.action==='special' && !p.struck &&
@@ -5890,11 +6084,13 @@ function drawMatch(match,shake,portrait=false) {
       sunShield(p,matchTint(p,match));
     if (p.trumpX!=null) fallingTrump(p,matchTint(p,match));
     for (const r of p.chimes) chimeWave(r,matchTint(p,match));
-    if (p.grapple) grappleField(p,match.f[1-p.side],matchTint(p,match));
+    if (p.grapple?.antler) antlerThrow(p,match.f[1-p.side],matchTint(p,match));
+    else if (p.grapple) grappleField(p,match.f[1-p.side],matchTint(p,match));
     if (p.pearl) pearlFlight(p.pearl,matchTint(p,match));
     if (p.falcon) huntingBird(p.falcon,matchTint(p,match));
     if (p.ball) roundShot(p.ball,matchTint(p,match));
     if (p.paintTime>0) paintStatus(p,matchTint(match.f[1-p.side],match));
+    if (p.pollen) pollenFlight(p.pollen,match.f[1-p.side],matchTint(p,match));
     if (p.prism) prismFlight(p,matchTint(p,match));
     if (p.pepper) pepperFlight(p.pepper,matchTint(p,match));
     if (p.bunny) bunnyFlight(p.bunny,matchTint(p,match));

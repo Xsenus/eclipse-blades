@@ -59,7 +59,7 @@ const wk=process.env.WEBKIT==='1';
     assert.ok(await field.evaluate(el=>el===document.activeElement));
     const list=p.locator('#routeMatches button');
     const count=await p.evaluate(()=>trialRoutes.length);
-    assert.ok(count>=24);
+    assert.ok(count>=25);
     assert.equal(await list.count(),count);
     assert.equal(await list.first().getAttribute('data-do'),'pickRoute:prism');
     assert.equal(await list.nth(1).getAttribute('data-do'),'pickRoute:storm');
@@ -77,6 +77,10 @@ const wk=process.env.WEBKIT==='1';
     for (const query of ['КРИСТАЛЛ','Сердце Кристалла','Амета','Оникс','Аметистовый грот','Нефритовые террасы']) {
       await field.fill(query);
       assert.equal(await list.first().getAttribute('data-do'),'pickRoute:prism',query);
+    }
+    for (const query of ['Сад великанов','Мирабель','Рубин','Озеро лотосов','Золотой улей']) {
+      await field.fill(query);
+      assert.equal(await list.first().getAttribute('data-do'),'pickRoute:bloom',query);
     }
     await field.fill('нет совпадений');
     await field.press('Enter');

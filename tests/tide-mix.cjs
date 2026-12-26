@@ -45,7 +45,9 @@ const {chromium}=require('playwright');
       'pepperWind','pepperThrow','pepperBoost','pepperBurst','pepperGold','pepperHit',
       'wokWind','wokStep','wokSwing','wokHit','wokBreak',
       'prismWind','prismThrow','prismTurn','prismBoost','prismHit','prismReturn',
-      'shellWind','shellRoll','shellReady','shellSlip','shellHit','shellGold'];
+      'shellWind','shellRoll','shellReady','shellSlip','shellHit','shellGold',
+      'pollenWind','pollenLaunch','pollenPrime','pollenBurst','pollenPop','pollenGold','pollenHit',
+      'antlerWind','antlerReach','antlerCatch','antlerLift','antlerSlam'];
     const result=await page.evaluate(async names=>{
       const rate=48000;
       const bytes=await (await fetch('assets/battle.mp3')).arrayBuffer();
@@ -134,7 +136,7 @@ const {chromium}=require('playwright');
       const zero=await render([[0,names]],{fx:0});
       const intros=[];
       for (const stage of ['saloon','summit','maze','delta','crypt','yard','rooftop','castle','chapel',
-        'workshop','railway','bistro','market','geode','terrace']) {
+        'workshop','railway','bistro','market','geode','terrace','lotus','hive']) {
         const full=await render([],{stage});
         const cut=await render([],{stage,cut:true});
         const local=await render([],{stage,music:true,local:true});
@@ -395,6 +397,62 @@ const {chromium}=require('playwright');
         const web=await render(timeline,{music:true});
         const local=await render(timeline,{music:true,local:true});
         fights.push({events:Array.from(timeline.values()).flat(),web:web.peak,local:local.peak});
+      }
+      // At point blank the cloud primes on launch. The next tick can
+      // already add the gold burst, contact and KO over both sounds.
+      // At normal range compare manual taps just before and after priming.
+      for (const [hero,gap,hp,command,burst,primeAt] of [
+        ['mira',115,29,31,'pollenGold',30],
+        ['mira',440,22,77,'pollenPop'],
+        ['mira',440,22,79,'pollenPop',78],
+        ['mira',440,29,110,'pollenGold',78],
+        ['mira',440,17,'hold','pollenBurst',78],
+        ['mira',440,100,'block','pollenBurst',78],
+        ['mira',440,100,'parry','pollenBurst',78],
+        ['mira',1000,100,'miss','pollenBurst'],
+        ['ruby',175,24,'block'],
+        ['ruby',175,100,'parry'],
+        ['ruby',175,100,'jump'],
+        ['ruby',300,100,'miss']
+      ]) {
+        const pollen=hero==='mira',ko=hp<100;
+        const timeline=new Map();
+        let tick=0;
+        const m=new Match('versus',[heroIndex(hero),heroIndex(pollen?'atlas':'golem')],0,1,name=>{
+          if (!timeline.has(tick)) timeline.set(tick,[]);
+          timeline.get(tick).push(name);
+        });
+        timeline.clear();
+        m.intro=0;
+        m.f[0].energy=60;
+        m.f[0].x=640-gap/2;
+        m.f[1].x=640+gap/2;
+        m.f[1].hp=hp;
+        for (;tick<190 && !m.outro;tick++) {
+          const special=!tick || command==='hold' || tick===command;
+          const block=command==='block' || (command==='parry' && tick>=(pollen?115:35));
+          m.step(1/120,[{special},{block,jump:command==='jump' && tick===20}]);
+        }
+        const events=[...timeline.values()].flat();
+        const played=events.filter(name=>/^(pollen|antler)/.test(name));
+        const expected=pollen
+          ? ['pollenWind','pollenLaunch',...(primeAt?['pollenPrime']:[]),burst,...(ko?['pollenHit']:[])]
+          : ['antlerWind','antlerReach',...(ko?['antlerCatch','antlerLift','antlerSlam']:[])];
+        const finish=timeline.get(tick-1)||[];
+        if (played.join()!==expected.join() || m.f[1].hp!==(ko?0:100) ||
+            (ko && ![expected.at(-1),'crash','finish'].every(name=>finish.includes(name))) ||
+            (primeAt && !timeline.get(primeAt)?.includes('pollenPrime')) ||
+            (pollen && ko && !finish.includes(burst)) ||
+            (Number.isInteger(command) && !timeline.get(command)?.includes(burst)) ||
+            (!pollen && (!events.includes('warning') || !events.includes('guardCue'))) ||
+            (!pollen && ko && !timeline.get(45)?.includes('antlerCatch')) ||
+            (!ko && command!=='miss' && !events.includes(command)))
+          throw Error('Unexpected '+hero+' '+command+' sounds: '+events.join());
+        const web=await render(timeline,{music:true});
+        const local=await render(timeline,{music:true,local:true});
+        if (ko) fights.push({events,web:web.peak,local:local.peak});
+        else if (!(web.peak>0 && web.peak<1 && local.peak>.3 && local.peak<1))
+          throw Error('Unexpected '+hero+' '+command+' mix');
       }
       // On a miss, keep the motion cues but omit the extra impact sound.
       // Holding the initial prism cast never arms a second hit.

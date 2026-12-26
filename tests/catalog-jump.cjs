@@ -40,18 +40,18 @@ const wk=process.env.WEBKIT==='1';
       assert.deepEqual(invalid,[]);
     };
     // Include both sides of the old 15-card boundary, and a future partial page.
-    const sizes=await p.evaluate(()=>[49,51,53,55,56,61].map(n=>{
+    const sizes=await p.evaluate(()=>[49,51,53,55,56,57,61].map(n=>{
       const fixture=Array.from({length:n},(_,i)=>heroes[i%heroes.length]);
       const div=document.createElement('div');
       div.innerHTML=catalog(fixture,'hero',0);
       return [...div.firstElementChild.children].map(page=>page.childElementCount);
     }));
-    assert.deepEqual(sizes,[[10,10,10,10,9],[11,10,10,10,10],[11,11,11,10,10],[11,11,11,11,11],[12,11,11,11,11],[11,10,10,10,10,10]]);
+    assert.deepEqual(sizes,[[10,10,10,10,9],[11,10,10,10,10],[11,11,11,10,10],[11,11,11,11,11],[12,11,11,11,11],[12,12,11,11,11],[11,10,10,10,10,10]]);
     async function jump(kind) {
       await ready(0);
       const pages=await p.evaluate(()=>[...$('#catalog').children].map(page=>
         [...page.children].map(el=>el.dataset.preview+'.webp')));
-      assert.ok(pages.flat().length>=55);
+      assert.ok(pages.flat().length>=57);
       assert.ok(pages.every(page=>page.length<=12));
       const last=pages.length-1;
       const offscreen=pages.slice(1,-1).flat();

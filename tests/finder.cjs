@@ -74,6 +74,9 @@ async function check(browser,width,height) {
     await key('versus').tap();
     const before=await choices();
     await open('hero',true);
+    await query('Мирабель',hero('mira'));
+    await query('MIRA',hero('mira'));
+    await query('Рубин',hero('ruby'));
     await query('ТЯЖЕЛЫЙ РОБОТ',hero('atlas'));
     await query('тяжёлый робот',hero('atlas'));
     await query('гРоМоВеРжЕц',hero('rhea'));
@@ -100,6 +103,9 @@ async function check(browser,width,height) {
     await key('arena').tap();
     const pair=await choices();
     await open('stage',true);
+    await query('suN',stage('sun'),stage('sungate'));
+    await query('hive',stage('hive'),stage('archive'));
+    await query('Озеро лотосов',stage('lotus'));
     await query('Звездная',stage('grove'),stage('carnival'));
     await shot('filtered');
     await query('MaZe',stage('maze'));
