@@ -495,7 +495,9 @@ function playTrial(i) {
   arena=arenaIndex(t.stage);
   launch();
 }
-const gridRows=items=>items.length>18 ? 4:items.length>8 ? 3:2;
+// The seventh column in landscape becomes the seventh row on a narrow phone.
+const gridRows=items=>items===arenas && items.length===21 ? 3:
+  items.length>18 ? 4:items.length>8 ? 3:2;
 // A full grid keeps its random choice in the header, without a partial last row.
 function randomTool(items,kind) {
   return items.length%gridRows(items)===0 ?
