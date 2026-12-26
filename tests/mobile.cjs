@@ -79,8 +79,25 @@ const { chromium } = require('playwright');
     const released = ()=>page.waitForFunction(()=>!fingers.size && !$('.padkey.held') &&
       inputs.every(input=>!Object.values(input).some(Boolean)));
 
+    async function swipeToDash(direction) {
+      await checkLayout(landscape,true);
+      await page.evaluate(()=>{match.freeze=10;});
+      const start=await point('.solo .'+direction,1);
+      const end=await point('.solo .dash',1);
+      await touch('touchStart',start);
+      // Sample the whole straight path to catch direction changes mid-swipe.
+      for (let i=1;i<=8;i++) await touch('touchMove',{
+        id:1,x:start.x+(end.x-start.x)*i/8,y:start.y+(end.y-start.y)*i/8
+      });
+      await page.waitForFunction(()=>inputs[0].dash);
+      assert.ok(await page.evaluate(dir=>inputs[0][dir],direction),'reversed '+direction+' swipe');
+      await touch('touchCancel');
+      await released();
+      await page.evaluate(()=>{match.freeze=0;});
+    }
     await page.goto(process.env.GAME_URL || 'http://127.0.0.1:4173/');
     await launch('training');
+    await swipeToDash('left');
     for (const size of sizes) await checkLayout(size,true);
     await page.locator('.pad0 .dash').tap();
     await page.waitForFunction(()=>match.f[0].cooldown>0 && !$('.speed').querySelector('.lit'));
@@ -105,6 +122,7 @@ const { chromium } = require('playwright');
     assert.ok(await page.evaluate(()=>save.padMirror && save.padSize===115),'settings lost after reload');
     for (const size of sizes) await checkLayout(size,true);
 
+    await swipeToDash('right');
     // Emulate a notch and the home indicator in both orientations.
     for (const [size,insets] of [[small,{top:44,bottom:34}],[landscape,{left:47,right:47,bottom:21}]]) {
       await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets});

@@ -484,13 +484,14 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
     padding-left:max(var(--pad-side),env(safe-area-inset-left) + 6px);
     padding-right:max(var(--pad-side),env(safe-area-inset-right) + 6px);
   }
+  /* A swipe to Dash must never cross the opposite arrow. */
   .pad.solo{
     display:grid;gap:var(--solo-gap);
-    grid-template-columns:repeat(3,var(--solo-key)) 1fr repeat(3,var(--solo-key));
-    grid-template-areas:"jump . . . . . special" "left right dash . block light heavy";
+    grid-template-columns:repeat(2,var(--solo-key)) 1fr repeat(2,var(--solo-key));
+    grid-template-areas:"jump dash . block special" "left right . light heavy";
   }
   [data-mirror] .pad.solo{
-    grid-template-areas:"special . . . . . jump" "heavy light block . dash left right";
+    grid-template-areas:"special block . dash jump" "heavy light . left right";
   }
   .solo .padkey{
     width:var(--solo-key);height:var(--solo-key);margin:0;padding:0;
@@ -526,13 +527,6 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
   .fight{
     --solo-gap:var(--pad-gap,5px);
     --solo-key:clamp(44px,min(16.4vw,9.2dvh,76px)*var(--pad-scale),87px);
-  }
-  .pad.solo{
-    grid-template-columns:repeat(2,var(--solo-key)) 1fr repeat(2,var(--solo-key));
-    grid-template-areas:"jump dash . block special" "left right . light heavy";
-  }
-  [data-mirror] .pad.solo{
-    grid-template-areas:"special block . dash jump" "heavy light . left right";
   }
 }
 @media(max-height:500px) and (min-width:480px) {
