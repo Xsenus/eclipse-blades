@@ -40,6 +40,8 @@ const ready=image=>image.complete && image.naturalWidth>0;
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  neri:[[106,75],[112,76],[128,73],[114,52],[76,44],[130,59],[132,118],[109,24],[83,23],[96,141],[133,83],[104,81],[62,97],[94,141],[130,52],[36,56]],
+  bast:[[108,73],[110,76],[126,72],[111,47],[73,41],[133,57],[132,119],[105,19],[82,15],[94,141],[133,80],[101,78],[56,95],[93,140],[126,48],[32,54]],
   raik:[[109,72],[104,70],[123,69],[108,42],[63,28],[136,47],[136,116],[106,13],[86,18],[87,139],[138,68],[99,71],[41,88],[96,140],[126,41],[18,48]],
   lumi:[[106,71],[111,75],[128,72],[116,49],[76,43],[132,57],[133,116],[112,21],[86,23],[97,143],[134,82],[102,80],[59,96],[97,141],[130,48],[38,54]],
   reina:[[104,70],[108,75],[112,75],[108,48],[55,45],[132,59],[135,119],[108,20],[86,32],[89,133],[127,90],[100,80],[48,104],[83,140],[44,84],[35,58]],
@@ -67,6 +69,18 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if (p.hero.ability==='geyser') {
+        const u=n/geyserSpec.wind;
+        if(u<.28) return [4,-1.1-u*3.6];
+        if(u<.78) return [8,-1.78+.09*Math.sin(u*9)];
+        if(u<1) return [7,-1.9+(u-.78)*8];
+        return u<1.4?[9,-.08]:[14,-.65];
+      }
+      if (p.hero.ability==='aegis') {
+        if(n<aegisSpec.guard) return p.caught?[4,-2.2]:[3,-1.26];
+        if(n<aegisSpec.wind) return [8,-2.3];
+        return n<.71?[14,-.04]:[6,.3];
+      }
       if (p.hero.ability==='thunder') {
         const u=n/thunderSpec.wind;
         if (u<.24) return [4,-1.7-u*2];
@@ -198,6 +212,118 @@ function flyingCrescent(c,color) {
   }
   ctx.restore();
 }
+// Local weapon coordinates share the grip and stroke angle of the pose.
+function tideWeapon(p,color) {
+  ctx.lineJoin='round';
+  if (p.hero.ability==='geyser') {
+    line(-32,0,74,0,7,'#092131');line(-32,0,74,0,3,'#ebc070');
+    line(-31,0,-24,0,6,color);
+    ctx.beginPath();
+    ctx.moveTo(49,0);ctx.lineTo(65,-5);ctx.lineTo(55,-15);
+    ctx.lineTo(80,-11);ctx.lineTo(98,-18);ctx.lineTo(85,-6);
+    ctx.lineTo(72,-6);ctx.lineTo(79,-2);ctx.lineTo(113,0);
+    ctx.lineTo(79,2);ctx.lineTo(72,6);ctx.lineTo(85,6);
+    ctx.lineTo(98,18);ctx.lineTo(80,11);ctx.lineTo(55,15);ctx.lineTo(65,5);ctx.closePath();
+    ctx.fillStyle='#06566c';ctx.fill();
+    ctx.strokeStyle='#051224';ctx.lineWidth=5;ctx.stroke();
+    ctx.strokeStyle=color;ctx.lineWidth=2.4;ctx.stroke();
+    line(68,0,112,0,2,'#f0ffff');
+    glow(68,0,21,color+'99');
+  } else {
+    // Gold hook blade with a dark spine and white-hot cutting edge.
+    ctx.beginPath();ctx.moveTo(10,0);ctx.lineTo(30,-9);
+    ctx.bezierCurveTo(69,-7,72,-28,108,-5);
+    ctx.quadraticCurveTo(82,-8,68,3);ctx.lineTo(25,6);ctx.closePath();
+    ctx.fillStyle='#6b2813';ctx.fill();
+    ctx.lineWidth=5;ctx.strokeStyle='#2c1723';ctx.stroke();
+    ctx.lineWidth=2.4;ctx.strokeStyle=color;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(26,2);ctx.quadraticCurveTo(77,1,98,-9);
+    ctx.lineWidth=2.4;ctx.strokeStyle='#fff5b1';ctx.stroke();
+    line(15,-11,15,10,4,'#ffcc5b');
+    glow(17,0,17,'#ffb148ab');
+  }
+}
+function waterTell(p,color) {
+  const u=clamp(p.time/geyserSpec.wind,0,1),r=geyserSpec.radius;
+  ctx.save();
+  ctx.translate(p.geyserX,floorY);
+  const wash=ctx.createLinearGradient(0,0,0,-geyserSpec.height);
+  wash.addColorStop(0,color+'79');wash.addColorStop(1,color+'00');
+  ctx.fillStyle=wash;ctx.fillRect(-r,-geyserSpec.height,r*2,geyserSpec.height);
+  for(const side of [-1,1]){
+    const x=side*r,tip=-18-u*118;
+    line(x,0,x,tip,3,color);
+    line(x-9,tip+12,x,tip,3,'white');
+    line(x+9,tip+12,x,tip,3,'white');
+  }
+  for(const k of [1,1-u]){
+    ctx.strokeStyle=k===1?color:'white';ctx.lineWidth=k===1?5:3;
+    ctx.beginPath();ctx.ellipse(0,0,r*k,22*k,0,0,TAU);ctx.stroke();
+  }
+  for(let i=0;i<16;i++){
+    const v=(u*1.8+i*.618)%1;
+    ctx.fillStyle='#bbffff';ctx.beginPath();ctx.arc(83*Math.sin(i*2+v*.5),-7-130*v,3.7*(1-v),0,TAU);ctx.fill();
+  }
+  ctx.restore();
+}
+function waterBurst(u,color) {
+  const h=geyserSpec.height*(1+.21*Math.sin(u*Math.PI));
+  const g=ctx.createLinearGradient(0,0,0,-h);
+  g.addColorStop(0,color+'cf');g.addColorStop(.45,'#0399c697');g.addColorStop(1,color+'34');
+  for(let i=-2;i<=2;i++){
+    const x=i*36,tip=i*44*(1+u*.35),top=-h*(1-.13*Math.abs(i));
+    ctx.beginPath();ctx.moveTo(x-14,0);
+    ctx.bezierCurveTo(x+20,-80,x-25,top*.91,tip,top);
+    ctx.quadraticCurveTo(tip+8,top*.85,x+16,0);
+    ctx.fillStyle=g;ctx.fill();ctx.strokeStyle=i%2?color:'#dcffff';
+    ctx.lineWidth=3;ctx.stroke();
+  }
+  for(let i=0;i<30;i++){
+    const x=Math.sin(i*7.98)*(60+135*u);
+    const y=-h*(.26+.74*Math.abs(Math.sin(i*4.3)))-245*u+416*u*u;
+    line(x,y,x+3*Math.cos(i),y+10,2+i%3,i%3?color:'#ffffff');
+  }
+}
+function sunShield(p,color) {
+  const range=p.caught ? aegisSpec.boostRange:aegisSpec.range;
+  ctx.save();
+  ctx.translate(p.x,floorY-p.y);
+  line(-range,0,range,0,3,color);
+  for(const x of [-range,range]) line(x,-20,x,0,4,'#fff9ca');
+  if (p.caught || aegisOpen(p)) {
+    ctx.translate(p.dir*62,-108);ctx.scale(.65,1);
+    ctx.rotate(p.time*3.8);
+    const rim=p.caught?'#fff3a0':color;
+    glow(0,0,135,rim+(p.caught?'cb':'69'));
+    ctx.beginPath();
+    for(let i=0;i<32;i++){
+      const angle=i*TAU/32,r=i%2?78:104;
+      ctx.lineTo(Math.cos(angle)*r,Math.sin(angle)*r);
+    }
+    ctx.closePath();ctx.fillStyle=p.caught?'#ff931697':'#48210d99';ctx.fill();
+    ctx.strokeStyle=rim;ctx.lineWidth=4;ctx.stroke();
+    ctx.beginPath();ctx.arc(0,0,69,0,TAU);ctx.stroke();
+    ctx.beginPath();ctx.arc(0,0,54,0,TAU*(p.caught?1:1-p.time/aegisSpec.guard));
+    ctx.lineWidth=7;ctx.strokeStyle='#fff8d2';ctx.stroke();
+    ctx.beginPath();ctx.arc(0,0,p.caught?38:17,0,TAU);
+    ctx.fillStyle=rim;ctx.fill();
+  }
+  ctx.restore();
+}
+function sunWave(u,color,type) {
+  const charged=type==='sunburst',r=type==='catch'?95:charged?aegisSpec.boostRange:aegisSpec.range;
+  const expand=.77+.23*Math.min(1,u*6);
+  ctx.scale(expand,expand);
+  glow(0,0,r*.79,color+(charged?'de':'ad'));
+  for (let i=0;i<18;i++) {
+    const a=i*TAU/18+.24*u,cos=Math.cos(a),sin=Math.sin(a);
+    line(r*.67*cos,75*sin,r*cos,115*sin,charged?5:3,i%2?color:'#fff5bd');
+  }
+  for(const f of [1,.91]) {
+    ctx.beginPath();ctx.ellipse(0,0,r*f,109*f,0,0,TAU);
+    ctx.lineWidth=f===1?5:2;ctx.strokeStyle=f===1?color:'#fffadb';ctx.stroke();
+  }
+}
 function blade(p,frame,angle,color) {
   const [x,y]=hands[p.hero.id][frame];
   ctx.save();
@@ -221,6 +347,11 @@ function blade(p,frame,angle,color) {
   line(-13,0,14,0,3,'#9ba2ae');
   line(-8,0,5,0,5,'#20252e');
   line(11,-6,11,6,3,'#e9e5d9');
+  if (p.hero.ability==='geyser' || p.hero.ability==='aegis') {
+    tideWeapon(p,color);
+    ctx.restore();
+    return;
+  }
   if (p.hero.ability==='thunder' || p.hero.ability==='crescent') {
     stormWeapon(p,color);
     ctx.restore();
@@ -400,7 +531,11 @@ function particles(effect) {
   ctx.save();
   ctx.translate(x,floorY-y);
   ctx.globalAlpha=1-u;
-  if (type==='thunder') {
+  if (type==='geyser') {
+    waterBurst(u,color);
+  } else if (type==='aegis' || type==='sunburst' || type==='catch') {
+    sunWave(u,color,type);
+  } else if (type==='thunder') {
     thunderArc(seed,u,color,effect.dir);
   } else if (type==='gust') {
     for(let i=0;i<3;i++){
@@ -618,7 +753,62 @@ function mountainWeather(stage,time) {
   }
   ctx.restore();
 }
-function weather(stage,t) {
+// Two distant layers. Motion follows the match clock, including pauses.
+function tideWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  ctx.save();
+  if (stage==='lagoon') {
+    // A shoal passes behind the plaza. Tails move independently.
+    ctx.fillStyle='#011d34b5';
+    ctx.beginPath();
+    for (let i=0;i<18;i++) {
+      const x=(t*65+103*i%273)%1720-360-dx*.5;
+      const y=260+Math.sin(t*.82+i)*31+Math.cos(i*5.1)*40;
+      const tail=Math.sin(9*t+i)*3;
+      ctx.moveTo(x,y);
+      ctx.quadraticCurveTo(x-6,y-6,x-16,y);
+      ctx.lineTo(x-21,y-3+tail);ctx.lineTo(x-21,y+3+tail);ctx.lineTo(x-16,y);
+      ctx.quadraticCurveTo(x-6,y+6,x,y);
+    }
+    ctx.fill();
+    ctx.beginPath();
+    for (let i=0;i<28;i++) {
+      const x=(i*417)%1280+9*Math.sin(t*1.4+i),y=550-(i*307+t*(32+i%20))%570;
+      const r=1.5+i%4;
+      ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,TAU);
+    }
+    ctx.strokeStyle='#abfff88c';ctx.lineWidth=1.3;ctx.stroke();
+    for(let i=0;i<23;i++){
+      const x=(i*271)%1140+80+Math.sin(t+i*2)*36;
+      const y=535+i*79%39;
+      line(x,y,x+10+8*Math.sin(t*3+i),y,1.5,'#a7fffa87');
+    }
+  } else {
+    const cx=1060-dx,cy=148;
+    ctx.globalAlpha=.4+.21*Math.sin(t*1.8);
+    glow(cx,cy,173,'#ffb83a90');
+    ctx.translate(cx,cy);
+    ctx.rotate(t*.13);
+    ctx.beginPath();
+    for (let i=0;i<36;i++) {
+      const cos=Math.cos(i*TAU/36),sin=Math.sin(i*TAU/36);
+      const radius=i%3?108:128;
+      ctx.moveTo(91*cos,91*sin);ctx.lineTo(radius*cos,radius*sin);
+    }
+    ctx.lineWidth=2;ctx.strokeStyle='#fff2a4';ctx.stroke();
+    ctx.rotate(-t*.13);ctx.translate(-cx,-cy);
+    ctx.globalAlpha=.78;
+    for (let i=0;i<54;i++) {
+      const x=(i*179+t*(45+i%17))%1350-25;
+      const y=556-(i*113+t*(16+i%25))%551+12*Math.sin(t+i);
+      ctx.fillStyle=i%3?'#ffd995':'#f48c4e';
+      ctx.fillRect(x,y,2+i%4,1.5);
+    }
+  }
+  ctx.restore();
+}
+function weather(stage,t,dx) {
+  if (stage==='sun' || stage==='lagoon') return tideWeather(stage,t,dx);
   if (stage==='forge' || stage==='heights') return mountainWeather(stage,t);
   const rain=stage==='roofs';
   if (stage==='dock') {
@@ -815,13 +1005,21 @@ function drawMatch(match,shake,portrait=false) {
   const bg=art[stage.art];
   const dx=(match.focus-640)*.21;
   if (stage.id==='wharf') wharfBackdrop(bg,match,dx);
-  else if (stage.id==='forge' || stage.id==='heights') ctx.drawImage(bg,-299-dx,-8,1878,736);
+  else if (stage.id==='sun') {
+    // Keep both the observatory and the edge of the playable floor in frame.
+    const edge=Math.round(bg.height*.835);
+    ctx.drawImage(bg,0,0,bg.width,edge,-399-dx,-8,1878,589);
+    ctx.drawImage(bg,0,edge,bg.width,bg.height-edge,-399-dx,581,1878,147);
+  }
+  else if (stage.id==='lagoon' || stage.id==='forge' || stage.id==='heights') ctx.drawImage(bg,-299-dx,-8,1878,736);
   else ctx.drawImage(bg,-457-dx,-8,2194,736);
   const charging=match.f.some(p=>p.action==='special' && p.time<attackFor(p).wind);
   ctx.fillStyle=charging?'#04071294':'#04071238';
   ctx.fillRect(-10,-10,1300,740);
-  if (stage.id!=='wharf') weather(stage.id,match.clock);
+  if (stage.id!=='wharf') weather(stage.id,match.clock,dx);
   for (const p of match.f) {
+    if (p.geyserX!=null && !p.struck)
+      waterTell(p,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
     if (p.hero.ability==='thunder' && p.action==='special' && !p.struck)
       thunderTell(p,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
     if (p.hero.ability==='quake' && p.action==='special' && !p.struck)
@@ -829,6 +1027,8 @@ function drawMatch(match,shake,portrait=false) {
   }
   for (const p of match.f) fighterArt(p,match.clock,p.side && match.ids[0]===match.ids[1]);
   for (const p of match.f) {
+    if (p.hero.ability==='aegis' && p.action==='special' && !p.struck)
+      sunShield(p,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
     if (p.crescent) flyingCrescent(p.crescent,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
     if (p.beacon) drawBeacon(p,p.side && match.ids[0]===match.ids[1]);
   }

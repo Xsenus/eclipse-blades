@@ -22,7 +22,7 @@ const near=(a,b)=>assert.ok(Math.abs(a-b)<1/120+1e-6,`Expected ${b} ± one step,
           now+=ms;
           const callbacks=[...pending.values()];
           pending.clear();
-          if (!callbacks.length) throw Error('The animation loop stopped');
+          if (!callbacks.length && !dialog) throw Error('The animation loop stopped');
           for (const fn of callbacks) fn(now);
         }
       };
@@ -53,6 +53,7 @@ const near=(a,b)=>assert.ok(Math.abs(a-b)<1/120+1e-6,`Expected ${b} ± one step,
     await page.keyboard.press('Escape');
     const paused=await advance(50);
     assert.equal(paused.dialog,'pause');
+    assert.equal(await page.evaluate(()=>pendingDraw),null);
     assert.equal(paused.time,before.time);
     assert.equal(paused.clock,before.clock);
     await page.keyboard.press('Escape');

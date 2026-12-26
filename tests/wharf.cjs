@@ -161,17 +161,22 @@ const {chromium}=require('playwright');
       const metal=files['assets/wharf-metal.mp3'];
       return !metal.paused && metal.currentTime>.08;
     });
-    const corrected=await file.evaluate(async()=>{
+    await file.evaluate(async()=>{
       const base=files['assets/wharf.mp3'], metal=files['assets/wharf-metal.mp3'];
       await new Promise(done=>{
         metal.addEventListener('seeked',done,{once:true});
         metal.currentTime+=.5;
       });
       base.dispatchEvent(new Event('timeupdate'));
-      const beats=(base.currentTime-metal.currentTime)/2;
-      return 2*Math.abs(beats-Math.round(beats));
     });
-    assert.ok(corrected<.08);
+    // The timeupdate handler can initiate a second, asynchronous seek.
+    // Require convergence to the original 80 ms tolerance during playback.
+    await file.waitForFunction(()=>{
+      const base=files['assets/wharf.mp3'],metal=files['assets/wharf-metal.mp3'];
+      const beats=(base.currentTime-metal.currentTime)/2;
+      return !metal.seeking && metal.readyState>=2 && !metal.paused &&
+        2*Math.abs(beats-Math.round(beats))<.08;
+    },null,{polling:25,timeout:1500});
     await file.keyboard.press('Escape');
     assert.ok(await file.evaluate(()=>Object.values(files).every(track=>track.paused)));
     await file.keyboard.press('Escape');

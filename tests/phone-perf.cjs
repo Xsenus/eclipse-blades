@@ -1,5 +1,7 @@
 'use strict';
 // node tests/phone-perf.cjs [pairs=3] [report.json]
+// PHONE_BASELINE=4357758 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
+// Without the variable, compare 98a8a4f to the working tree as before.
 // Same-origin in-memory snapshots. No running game server or checkout switch required.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -9,17 +11,24 @@ const http=require('node:http');
 const path=require('node:path');
 const repo=path.resolve(__dirname,'..');
 const git=(...args)=>execFileSync('git',['-C',repo,...args],{maxBuffer:10*1024**2});
-const baseline=git('rev-parse','98a8a4f').toString().trim();
+const commit=revision=>git('rev-parse','--verify','--end-of-options',revision+'^{commit}').toString().trim();
+const baseline=commit(process.env.PHONE_BASELINE || '98a8a4f');
+const head=commit('HEAD');
+const compareHead=Boolean(process.env.PHONE_BASELINE);
+// Optional dwell time accounts for a player reading the map list before tapping.
+const dwell=Number(process.env.STAGE_HOLD_MS||0);
+assert.ok(Number.isFinite(dwell)&&dwell>=0);
 const pairs=Number(process.argv[2]||3);
 assert.ok(Number.isInteger(pairs)&&pairs>0,'Expected a positive number of pairs');
 const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.ttf':'font/ttf','.webp':'image/webp','.mp3':'audio/mpeg','.png':'image/png','.webmanifest':'application/manifest+json'};
 const files=new Map();
 for (const key of ['before','after']) {
-  const list=key==='before'?git('ls-tree','-r','--name-only',baseline):git('ls-files','--cached','--others','--exclude-standard');
+  const revision=key==='before' ? baseline : compareHead ? head:null;
+  const list=revision ? git('ls-tree','-r','--name-only',revision):git('ls-files','--cached','--others','--exclude-standard');
   for (const name of list.toString().trim().split('\n')) {
     if ((name.includes('/')&&!name.startsWith('assets/')) || !types[path.extname(name)]) continue;
-    if (key==='after'&&!fs.existsSync(path.join(repo,name))) continue;
-    files.set('/'+key+'/'+name,key==='before'?git('show',baseline+':'+name):fs.readFileSync(path.join(repo,name)));
+    if (!revision&&!fs.existsSync(path.join(repo,name))) continue;
+    files.set('/'+key+'/'+name,revision?git('show',revision+':'+name):fs.readFileSync(path.join(repo,name)));
   }
 }
 const server=http.createServer((request,response)=>{
@@ -36,30 +45,35 @@ async function measure(browser,key,viewport,stage='roofs') {
     page.on('pageerror',e=>errors.push(e.message));
     page.on('response',r=>{if(!r.ok() && r.url().includes('/assets/')) errors.push(r.url());});
     await page.goto('http://127.0.0.1:'+server.address().port+'/'+key+'/index.html');
-    const sample=await page.evaluate(async stage=>{
+    const sample=await page.evaluate(async ({stage,dwell})=>{
       const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
       const ready=async()=>{
         await document.fonts.ready;
         await Promise.all([...document.images].map(image=>image.decode()));
         await frame();
       };
+      const imageAndFontBytes=()=>performance.getEntriesByType('resource')
+        .filter(r=>/\.(webp|png|ttf)$/.test(r.name)).reduce((sum,r)=>sum+r.transferSize,0);
       await ready();
+      const menuMs=performance.now(),menuArtBytes=imageAndFontBytes();
       document.querySelector('[data-do="versus"]').click();
       await ready();
       if (stage!=='roofs') {
-        const pair=['raik','lumi'];
-        if (stage==='heights') pair.reverse();
+        const pair=['lagoon','sun'].includes(stage)?['neri','bast']:['raik','lumi'];
+        if (stage==='heights' || stage==='sun') pair.reverse();
         ids=pair.map(heroIndex);
         arena=arenaIndex(stage);
       }
       document.querySelector('[data-do="arena"]').click();
       await ready();
+      const previewArtBytes=imageAndFontBytes();
+      if (dwell) await new Promise(resolve=>setTimeout(resolve,dwell));
       const start=performance.now();
       await launch();
       await frame();
       await frame();
-      const first=performance.now()-start;
-      const pair={roofs:'reina/nox',forge:'raik/lumi',heights:'lumi/raik'}[stage];
+      const readyMs=performance.now(),first=readyMs-start;
+      const pair={roofs:'reina/nox',forge:'raik/lumi',heights:'lumi/raik',lagoon:'neri/bast',sun:'bast/neri'}[stage];
       if (match.mode!=='versus' || arenas[match.arena].id!==stage ||
           match.f.map(p=>p.hero.id).join('/')!==pair) throw Error('Mismatched scenario');
       // Hold light attack against the same idle player. Sample until the
@@ -70,6 +84,10 @@ async function measure(browser,key,viewport,stage='roofs') {
         inputs[0].light=true;
       } else {
         if (stage==='forge') match.f[1].x=match.f[0].x+285;
+        if (stage==='sun') {
+          match.f[1].x=match.f[0].x+170;
+          taps[1].light=true;
+        }
         match.f[0].energy=100;
         taps[0].special=true;
       }
@@ -93,10 +111,10 @@ async function measure(browser,key,viewport,stage='roofs') {
       observer.disconnect();
       const requests=performance.getEntries().filter(r=>
         ['navigation','resource'].includes(r.entryType) && r.transferSize>0 && !r.name.endsWith('/favicon.ico'));
-      return {first,draws,spacing:frames.slice(1).map((t,i)=>t-frames[i]),writes,
+      return {menuMs,menuArtBytes,previewArtBytes,readyMs,first,draws,spacing:frames.slice(1).map((t,i)=>t-frames[i]),writes,
         requests:requests.length,bytes:requests.reduce((sum,r)=>sum+r.transferSize,0),
         width:canvas.width,height:canvas.height,damage:100-match.f[1].hp};
-    },stage);
+    },{stage,dwell});
     assert.deepEqual(errors,[]);
     assert.ok(sample.damage>0 && sample.spacing.length>2);
     return sample;
@@ -112,6 +130,8 @@ function summary(rows) {
   return {
     buffer:[...new Set(rows.map(row=>row.width+'×'+row.height))].join(', '),
     pixels:percentile(rows.map(row=>row.width*row.height)),
+    menuMs:percentile(values('menuMs')),menuArtBytes:percentile(values('menuArtBytes')),
+    previewArtBytes:percentile(values('previewArtBytes')),readyMs:percentile(values('readyMs')),
     writes:percentile(values('writes')),firstMs:percentile(values('first')),
     requests:percentile(values('requests')),bytes:percentile(values('bytes')),drawMs:percentile(values('draws')),
     draw95Ms:percentile(values('draws'),.95),frameMs:percentile(values('spacing')),
@@ -123,7 +143,7 @@ function summary(rows) {
   let browser;
   try {
     browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'});
-    const meta={baseline,head:git('rev-parse','HEAD').toString().trim(),dirty:git('status','--porcelain').toString(),chromium:browser.version(),pairs,dpr:2};
+    const meta={baseline,head,compareHead,dirty:git('status','--porcelain').toString(),chromium:browser.version(),pairs,dwell,dpr:2};
     const rows={},stats={};
     for (const [width,height] of [[390,844],[844,390]]) {
       for (let i=0;i<pairs;i++) for (const key of (i%2?['after','before']:['before','after'])) {
@@ -135,10 +155,10 @@ function summary(rows) {
     }
     assert.equal(new Set(Object.values(rows).flat().map(row=>row.damage)).size,1,'Mismatched damage during test');
     for (const [width,height] of [[390,844],[844,390]]) {
-      for (let i=0;i<pairs;i++) for (const stage of ['forge','heights']) {
+      for (let i=0;i<pairs;i++) for (const stage of ['forge','heights','lagoon','sun']) {
         const label=width+'×'+height+' '+stage;
         const sample=await measure(browser,'after',{width,height},stage);
-        assert.equal(sample.damage,stage==='forge'?22:24);
+        assert.equal(sample.damage,{forge:22,heights:24,lagoon:23,sun:28}[stage]);
         (rows[label]??=[]).push(sample);
         console.log(label,i+1,'of',pairs,sample.draws.length,'frames');
       }
