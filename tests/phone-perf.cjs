@@ -2,6 +2,7 @@
 // node tests/phone-perf.cjs [pairs=3] [report.json]
 // PHONE_BASELINE=3dac7d6 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
 // PHONE_CONTROL=844 or 390 repeats the paired arena at just that screen width.
+// Set PHONE_COMPARE=canopy to compare Yara's dive in two revisions with the Hunt release.
 // Add PHONE_STAGE=reef,abyss to include only those specials alongside the control pairs.
 // PHONE_SLOW=1 limits the network for the fight launch only, after browsing the menus.
 // Without PHONE_BASELINE, compare 98a8a4f to the working tree as before.
@@ -45,7 +46,7 @@ const server=http.createServer((request,response)=>{
   response.end(file);
 });
 
-// Only the default fight is paired across revisions. Specials run on the newer build.
+// Pair the same encounter across revisions. Additional stages run only on the newer build.
 const scenes={
   roofs:{pair:'reina/nox',gap:170},
   forge:{pair:'raik/lumi',gap:285,damage:22},
@@ -77,10 +78,12 @@ const scenes={
   reef:{pair:'mari/golem',gap:620,damage:24},
   abyss:{pair:'kai/yara',gap:275,damage:27}
 };
+const comparison=process.env.PHONE_COMPARE||'roofs';
+assert.ok(Object.hasOwn(scenes,comparison),'Unknown comparison arena');
 const focusStage=process.env.PHONE_STAGE||'';
 const selectedStages=focusStage?new Set(focusStage.split(',')):null;
 if (selectedStages) for (const stage of selectedStages)
-  assert.ok(stage!=='roofs' && Object.hasOwn(scenes,stage),'Unknown special arena: '+stage);
+  assert.ok(stage!==comparison && stage!=='roofs' && Object.hasOwn(scenes,stage),'Unknown special arena: '+stage);
 async function measure(browser,key,viewport,stage='roofs') {
   const page=await browser.newPage({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:2});
   try {
@@ -213,12 +216,13 @@ function summary(rows) {
   let browser;
   try {
     browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'});
-    const meta={baseline,head,compareHead,dirty:git('status','--porcelain').toString(),chromium:browser.version(),pairs,dwell,control,focusStage,slow,dpr:2};
+    const meta={baseline,head,compareHead,dirty:git('status','--porcelain').toString(),chromium:browser.version(),pairs,dwell,control,comparison,focusStage,slow,dpr:2};
     const rows={},stats={};
     for (const [width,height] of sizes) {
       for (let i=0;i<pairs;i++) for (const key of (i%2?['after','before']:['before','after'])) {
         const label=width+'×'+height+' '+key;
-        const sample=await measure(browser,key,{width,height});
+        const sample=await measure(browser,key,{width,height},comparison);
+        if (scenes[comparison].damage) assert.equal(sample.damage,scenes[comparison].damage,label);
         (rows[label]??=[]).push(sample);
         console.log(label,i+1,'of',pairs,sample.draws.length,'frames');
       }
@@ -226,7 +230,7 @@ function summary(rows) {
     assert.equal(new Set(Object.values(rows).flat().map(row=>row.damage)).size,1,'Mismatched damage during test');
     if (!control || focusStage) for (const [width,height] of sizes) {
       for (let i=0;i<pairs;i++) for (const [stage,{damage}] of Object.entries(scenes)) {
-        if (stage==='roofs' || (selectedStages && !selectedStages.has(stage))) continue;
+        if (stage==='roofs' || stage===comparison || (selectedStages && !selectedStages.has(stage))) continue;
         const label=width+'×'+height+' '+stage;
         const sample=await measure(browser,'after',{width,height},stage);
         assert.equal(sample.damage,damage,label+' special damage');
