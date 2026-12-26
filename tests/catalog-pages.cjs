@@ -71,6 +71,12 @@ const assert=require('node:assert/strict');
     // Existing scripts and assistive technologies can reach cards by stable ID.
     await tap('hero:'+last);
     await resize(568,320,wide);await ready(1);await check(wide);
+    for (const [direction,page,expected] of [[-1,0,0],[1,1,last]]) {
+      await p.locator('[data-do="page:'+direction+'"]').focus();
+      await p.keyboard.press('Enter');
+      await ready(page);
+      assert.equal(await p.evaluate(()=>document.activeElement.dataset.do),'hero:'+expected);
+    }
     assert.equal(await p.locator('.faces .picked').getAttribute('aria-pressed'),'true');
     await tap('player:1');await ready(0);await check(wide);
     await tap('hero:'+(last-1));await ready(1);
@@ -80,6 +86,18 @@ const assert=require('node:assert/strict');
     assert.ok(laterStages.length && laterStages.every(path=>!requests.has(path)));
     await swipe(true);await ready(1);await check(wide);
     assert.equal(await p.evaluate(()=>arena),0);
+    // Enter on a page arrow should move focus into the grid. If it falls
+    // back to the body, a second Enter activates the gold fight button.
+    for (const [direction,page,expected] of [[-1,0,0],[1,1,15]]) {
+      await p.locator('[data-do="page:'+direction+'"]').focus();
+      await p.keyboard.press('Enter');
+      await ready(page);
+      assert.equal(await p.evaluate(()=>document.activeElement.dataset.do),'stage:'+expected);
+      assert.equal(await p.evaluate(()=>arena),0);
+    }
+    await p.keyboard.press('Enter');
+    await ready(1);
+    assert.deepEqual(await p.evaluate(()=>[view,arena]),['stages',15]);
     await tap('stage:'+stageLast);
     await resize(320,568,portrait);await ready(1);await check(portrait);
     assert.equal(await p.locator('.chosenArena b').innerText(),await p.locator('.maps .picked').innerText());

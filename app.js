@@ -598,12 +598,19 @@ function openCatalog() {
     if (Math.abs(pos-current)>.01) load(pages[current+Math.sign(pos-current)]);
     if (Number(strip.dataset.page)===current) return;
     strip.dataset.page=current;
+    // Disabling the focused arrow would send Enter to the footer shortcut.
+    const focusGrid=(current===0 && document.activeElement===prev) ||
+      (current===pages.length-1 && document.activeElement===next);
     prev.disabled=current===0;
     next.disabled=current===pages.length-1;
     counter.textContent=(current+1)+' / '+pages.length;
     counter.setAttribute('aria-label','Страница '+(current+1)+' из '+pages.length);
     for (const [i,page] of pages.entries()) {
       for (const button of page.children) button.tabIndex=i===current?0:-1;
+    }
+    if (focusGrid) {
+      const page=pages[current];
+      (page.querySelector('.picked') || page.firstElementChild).focus({preventScroll:true});
     }
   }
   strip.addEventListener('scroll',update,{passive:true});
