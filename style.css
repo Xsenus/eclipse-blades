@@ -693,6 +693,32 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   [data-stick] .joystick :is(.hint,.held){color:#ffda8f}
   [data-stick] .joystick.engaged i{transition:none;box-shadow:0 0 9px #46c8ffba}
   [data-stick] .joystick:has(.held) i{color:#33190a;border-color:#ffe7ae;background:linear-gradient(150deg,#ffe696,#ff9f33)}
+  /* A fixed touch area keeps the original two-button layout. The small marker
+     stays at the neutral point while the cap slides within the rounded track. */
+  [data-floating] .joystick:not(.engaged) i{
+    height:68%;color:#86f4ff;border:1px dashed currentColor;background:#17507394;
+  }
+  [data-floating] .joystick:not(.engaged) i:before{
+    width:25%;height:25%;border:2px solid currentColor;border-radius:50%;background:none;
+  }
+  [data-floating] .joystick.engaged .padkey{opacity:.35}
+  [data-floating] .joystick.engaged i{
+    --margin:calc(var(--solo-key)*.36);
+    left:clamp(var(--margin),var(--origin-x) + var(--offset,0px),100% - var(--margin));
+    top:clamp(40%,var(--origin-y),60%);height:60%;transform:translate(-50%,-50%);
+  }
+  [data-floating] .joystick.engaged:after{
+    content:'';position:absolute;pointer-events:none;
+    left:var(--origin-x);top:var(--origin-y);transform:translate(-50%,-50%);
+    width:9px;height:9px;border:2px solid #abfffc;border-radius:50%;
+    background:#16425a;box-shadow:0 0 0 1px #071629,0 0 7px #52ebff;
+  }
+  [data-floating] .joystick.engaged i:before{
+    width:24%;height:24%;background:none;border:0;border-top:2px solid;border-right:2px solid;
+    transform:translateX(-12%) rotate(45deg);
+  }
+  [data-floating] .joystick.engaged:not(:has(.held)) i:before{display:none}
+  [data-floating] .joystick.engaged:has(.left.held) i:before{transform:translateX(12%) rotate(-135deg)}
   .panel.settings{font-size:clamp(14px,min(3.8vw,3dvh),18px);padding:1em;width:min(94%,410px);gap:.5em}
   .settings h2{margin:.15em 0;font-size:1.42em}
   .settings .round,.settings .bar{min-width:44px;min-height:44px}
@@ -850,29 +876,40 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .packBody{gap:.4em}
 }
 /* Stick-only gestures share the movement group in both layouts. */
-#game:not([data-stick]) .gestureOption{display:none}
-[data-stick][data-gestures] .joystick i:before{
+#game:not([data-stick]) :is(.gestureOption,.floatingOption){display:none}
+[data-stick][data-gestures]:not([data-floating]) .joystick i:before{
   width:22%;height:22%;background:none;border:0;border-top:2px solid;border-left:2px solid;
   transform:translateY(20%) rotate(45deg);
 }
-.gestureOption small{display:block;margin-top:2px;font-size:12px;color:#a9d8f2}
+:is(.gestureOption,.floatingOption) small{display:block;margin-top:2px;font-size:12px;color:#a9d8f2}
 .panel.settings{
   max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 4px);
   overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;
 }
 .settingsGrid,.settings .bar{flex-shrink:0}
-@media(max-width:479px) and (max-height:665px){
+@media(max-width:479px) and (max-height:745px){
   .panel.settings{padding:.7em 1em;gap:.35em}
   .settings .padOptions{padding-top:.35em}
   .settings label{min-height:clamp(30px,calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 188px)/10),42px)}
+  [data-stick] .panel.settings{font-size:13px;padding:.5em 1em}
+  [data-stick] .settings label{
+    min-height:clamp(26px,calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 188px)/11),42px)
+  }
   .settings input[type=range]{height:28px}
-  .gestureOption small{font-size:11px}
+  :is(.gestureOption,.floatingOption) small{font-size:11px}
+}
+@media(min-height:366px) and (max-height:415px) and (min-width:480px){
+  [data-stick] .settings label{
+    min-height:clamp(32px,calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 175px)/5),42px)
+  }
 }
 @media(max-height:365px) and (min-width:480px){
   .panel.settings{font-size:13px;padding:.5em 1em;gap:.35em}
   .settings label{min-height:9.4dvh}
+  [data-stick] .settings .padOptions label{min-height:8.25dvh}
+  [data-stick] .settings .padOptions h3{display:none}
   .settings input[type=range]{height:28px}
-  .gestureOption small{font-size:11px}
+  :is(.gestureOption,.floatingOption) small{font-size:11px}
 }
 
 /* Shared by both players. Keep the existing settings rows and touch targets. */
