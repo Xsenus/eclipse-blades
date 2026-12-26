@@ -278,7 +278,7 @@ const heroes = [
     name:'Оникс', title:'Броненосец', color:'#44ffb7', speed:322, power:1,
     special:'Нефритовый каток', skill:'Панцирь прокатывается под высокими снарядами. Вблизи наносит 18 урона, после разгона — 26. Перепрыгни или блокируй.' },
   { id:'mira', portrait:'p55', bannerTop:95, sheet:'f55', ability:'pollen', aiRange:pollenSpec.reach+pollenSpec.radius,
-    name:'Мира', title:'Лунная бабочка', color:'#63ffea', speed:323, power:.92,
+    name:'Мирабель', title:'Лунная бабочка', color:'#63ffea', speed:323, power:.92,
     special:'Золотая пыльца', skill:'Облако замедляется у цели и взрывается на 17 урона. Повтори молнию в полёте для 22, в центре — 29. Поставь блок или уйди.' },
   { id:'ruby', portrait:'p56', bannerTop:99, sheet:'f56', ability:'antler', aiRange:antlerSpec.range,
     name:'Рубин', title:'Жук-олень', color:'#ff4539', speed:321, power:.93,

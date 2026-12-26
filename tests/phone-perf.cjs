@@ -4,7 +4,7 @@
 // PHONE_BASELINE=9e545b7 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
 // PHONE_CONTROL=844 or 390 repeats the paired arena at just that screen width.
 // Set PHONE_COMPARE=canopy to compare Yara's dive in two revisions with the Hunt release.
-// Add PHONE_STAGE=geode,terrace to include only those specials alongside the control pairs.
+// Add PHONE_STAGE=lotus,hive to include only those specials alongside the control pairs.
 // PHONE_SLOW=1 limits the network for the fight launch only, after browsing the menus.
 // PHONE_LIGHT=1 compares automatic and light graphics on HEAD for the same arena.
 // Without PHONE_BASELINE, compare 98a8a4f to the working tree as before.
@@ -99,6 +99,8 @@ const scenes={
   chapel:{pair:'grim/shen',gap:600,damage:14},
   workshop:{pair:'nina/atlas',gap:650,damage:26},
   railway:{pair:'otto/shen',gap:600,damage:27},
+  lotus:{pair:'mira/ruby',gap:440,damage:29},
+  hive:{pair:'ruby/golem',gap:175,damage:24},
   geode:{pair:'ameta/atlas',gap:480,damage:30},
   terrace:{pair:'onyx/tai',gap:640,damage:26},
   bistro:{pair:'rosa/atlas',gap:500,damage:27},
@@ -203,6 +205,8 @@ async function measure(browser,key,viewport,stage='roofs') {
       };
       const end=match.clock+2;
       while (match.clock+1e-6<end) {
+        if (stage==='lotus' && match.f[0].pollenReady &&
+            Math.abs(match.f[0].pollen.x-match.f[1].x)<=pollenSpec.core) taps[0].special=true;
         if (stage==='geode' && match.f[0].prismReady) taps[0].special=true;
         if (stage==='bistro' && match.f[0].pepperReady) taps[0].special=true;
         if ((stage==='sungate' || stage==='maze') && match.f[0].tempoReady) taps[0].special=true;
@@ -221,6 +225,8 @@ async function measure(browser,key,viewport,stage='roofs') {
       if (stage==='cenote' && (match.stats[0].pounces!==1 || match.stats[0].swats!==1 || match.f[0].hp!==100)) throw Error('Missed intercept');
       if (stage==='reef' && match.stats[0].autoPearls!==1) throw Error('Missed distant pearl');
       if (stage==='abyss' && match.stats[0].surges!==1) throw Error('Missed advancing thrust or wave');
+      if (stage==='lotus' && match.stats[0].manualPollens!==1) throw Error('Missed pollen burst');
+      if (stage==='hive' && match.stats[0].antlers!==1) throw Error('Missed antler throw');
       if (stage==='geode' && match.stats[0].doublePrisms!==1) throw Error('Missed return of the prism');
       if (stage==='terrace' && match.stats[0].fastShells!==1) throw Error('Missed accelerated shell');
       if (stage==='bistro' && match.stats[0].hotPeppers!==1) throw Error('Missed boosted pepper');

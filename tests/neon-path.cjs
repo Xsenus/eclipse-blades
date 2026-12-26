@@ -1,8 +1,8 @@
 'use strict';
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
-const series=['prism','kitchen','toybox','nocturne','street','nile','olympus','west','dragon','orbit','depths','hunt','fleet','fox','steam','circus'].find(id=>process.env[id.toUpperCase()]==='1') || 'neon';
-const previous={prism:'kitchen',kitchen:'toybox',toybox:'nocturne',nocturne:'street',street:'nile',nile:'olympus',olympus:'west',west:'dragon',dragon:'orbit',orbit:'depths',depths:'hunt',hunt:'fleet',fleet:'fox',fox:'steam',steam:'circus',circus:'neon',neon:'north'}[series];
+const series=['bloom','prism','kitchen','toybox','nocturne','street','nile','olympus','west','dragon','orbit','depths','hunt','fleet','fox','steam','circus'].find(id=>process.env[id.toUpperCase()]==='1') || 'neon';
+const previous={bloom:'prism',prism:'kitchen',kitchen:'toybox',toybox:'nocturne',nocturne:'street',street:'nile',nile:'olympus',olympus:'west',west:'dragon',dragon:'orbit',orbit:'depths',depths:'hunt',hunt:'fleet',fleet:'fox',fox:'steam',steam:'circus',circus:'neon',neon:'north'}[series];
 const prime=series!=='neon';
 
 (async()=>{
@@ -20,22 +20,27 @@ const prime=series!=='neon';
     };
     const old={spark:2,surf:2,mirror:1,silk:2,flight:2,kiln:2,rhythm:2,grains:2,escape:2,tow:2,cleave:2,haul:2};
     if (prime) Object.assign(old,{skid:2,circuit:2,under:2});
-    if (['steam','fox','fleet','hunt','depths','orbit','dragon','west','olympus','nile','street','nocturne','toybox','kitchen','prism'].includes(series)) Object.assign(old,{bigtop:2,ace:2,vault:2});
-    if (['fox','fleet','hunt','depths','orbit','dragon','west','olympus','nile','street','nocturne','toybox','kitchen','prism'].includes(series)) Object.assign(old,{spin:2,buffer:2,fullsteam:2});
-    if (['fleet','hunt','depths','orbit','dragon','west','olympus','nile','street','nocturne','toybox','kitchen','prism'].includes(series)) Object.assign(old,{trail:2,bell:2,resonance:2});
-    if (['hunt','depths','orbit','dragon','west','olympus','nile','street','nocturne','toybox','kitchen','prism'].includes(series)) Object.assign(old,{skip:2,breakwater:2,returnfire:2});
-    if (series==='depths' || ['orbit','dragon','west','olympus','nile','street','nocturne','toybox','kitchen','prism'].includes(series)) Object.assign(old,{swoop:2,talon:2,ambush:2});
-    if (['orbit','dragon','west','olympus','nile','street','nocturne','toybox','kitchen','prism'].includes(series)) Object.assign(old,{glimmer:2,breaker:2,bubble:2});
-    if (['dragon','west','olympus','nile','street','nocturne','toybox','kitchen','prism'].includes(series)) Object.assign(old,{bullseye:2,takedown:2,horizon:2});
-    if (['west','olympus','nile','street','nocturne','toybox','kitchen','prism'].includes(series)) Object.assign(old,{jade:2,lion:2,spire:2});
-    if (['olympus','nile','street','nocturne','toybox','kitchen','prism'].includes(series)) Object.assign(old,{quick:2,charge:2,stampede:2});
-    if (['nile','street','nocturne','toybox','kitchen','prism'].includes(series)) Object.assign(old,{bolt:2,tremor:2,aftershock:2});
-    if (['street','nocturne','toybox','kitchen','prism'].includes(series)) Object.assign(old,{beetle:2,bite:2,sunrise:2});
-    if (['nocturne','toybox','kitchen','prism'].includes(series)) Object.assign(old,{mural:2,boxing:2,followup:2});
-    if (['toybox','kitchen','prism'].includes(series)) Object.assign(old,{bats:2,ruins:2,drain:2});
-    if (['kitchen','prism'].includes(series)) Object.assign(old,{windup:2,punch:2,leap:2});
-    if (series==='prism') Object.assign(old,{spice:2,stir:2,heat:2});
-    const trials=series==='prism'?[
+    if (['steam','fox','fleet','hunt','depths','orbit','dragon','west','olympus','nile','street','nocturne','toybox','kitchen','prism','bloom'].includes(series)) Object.assign(old,{bigtop:2,ace:2,vault:2});
+    if (['fox','fleet','hunt','depths','orbit','dragon','west','olympus','nile','street','nocturne','toybox','kitchen','prism','bloom'].includes(series)) Object.assign(old,{spin:2,buffer:2,fullsteam:2});
+    if (['fleet','hunt','depths','orbit','dragon','west','olympus','nile','street','nocturne','toybox','kitchen','prism','bloom'].includes(series)) Object.assign(old,{trail:2,bell:2,resonance:2});
+    if (['hunt','depths','orbit','dragon','west','olympus','nile','street','nocturne','toybox','kitchen','prism','bloom'].includes(series)) Object.assign(old,{skip:2,breakwater:2,returnfire:2});
+    if (series==='depths' || ['orbit','dragon','west','olympus','nile','street','nocturne','toybox','kitchen','prism','bloom'].includes(series)) Object.assign(old,{swoop:2,talon:2,ambush:2});
+    if (['orbit','dragon','west','olympus','nile','street','nocturne','toybox','kitchen','prism','bloom'].includes(series)) Object.assign(old,{glimmer:2,breaker:2,bubble:2});
+    if (['dragon','west','olympus','nile','street','nocturne','toybox','kitchen','prism','bloom'].includes(series)) Object.assign(old,{bullseye:2,takedown:2,horizon:2});
+    if (['west','olympus','nile','street','nocturne','toybox','kitchen','prism','bloom'].includes(series)) Object.assign(old,{jade:2,lion:2,spire:2});
+    if (['olympus','nile','street','nocturne','toybox','kitchen','prism','bloom'].includes(series)) Object.assign(old,{quick:2,charge:2,stampede:2});
+    if (['nile','street','nocturne','toybox','kitchen','prism','bloom'].includes(series)) Object.assign(old,{bolt:2,tremor:2,aftershock:2});
+    if (['street','nocturne','toybox','kitchen','prism','bloom'].includes(series)) Object.assign(old,{beetle:2,bite:2,sunrise:2});
+    if (['nocturne','toybox','kitchen','prism','bloom'].includes(series)) Object.assign(old,{mural:2,boxing:2,followup:2});
+    if (['toybox','kitchen','prism','bloom'].includes(series)) Object.assign(old,{bats:2,ruins:2,drain:2});
+    if (['kitchen','prism','bloom'].includes(series)) Object.assign(old,{windup:2,punch:2,leap:2});
+    if (['prism','bloom'].includes(series)) Object.assign(old,{spice:2,stir:2,heat:2});
+    if (series==='bloom') Object.assign(old,{facet:2,tumble:2,gleam:2});
+    const trials=series==='bloom'?[
+      ['bud','mira','atlas','lotus',400,'pollens',17],
+      ['horn','ruby','golem','hive',175,'antlers',24],
+      ['blossom','mira','ruby','lotus',440,'manualPollens',29]
+    ]:series==='prism'?[
       ['facet','ameta','golem','geode',420,'prisms',13],
       ['tumble','onyx','tai','terrace',640,'fastShells',26],
       ['gleam','ameta','atlas','geode',480,'doublePrisms',30]
@@ -161,14 +166,17 @@ const prime=series!=='neon';
             const wave=match.trial.id==='aftershock';
             const heat=match.trial.id==='heat';
             const gleam=match.trial.id==='gleam';
-            const second=(gleam ? match.f[0].prismReady : heat ? match.f[0].pepperReady : wave ? match.f[0].tempoReady : match.trial.id==='bubble' && match.f[0].pearl) && !match.testSecond;
+            const blossom=match.trial.id==='blossom';
+            const flower=match.f[0].pollen;
+            const centered=flower && Math.abs(flower.x-match.f[1].x)<=pollenSpec.core;
+            const second=(blossom ? centered : gleam ? match.f[0].prismReady : heat ? match.f[0].pepperReady : wave ? match.f[0].tempoReady : match.trial.id==='bubble' && match.f[0].pearl) && !match.testSecond;
             if (second && !keys[0].special) return;
             // A second button during the countdown cancels a queued special.
             // Wait for the actual paint before holding the normal attack.
             if (match.trial.id==='followup' && match.stats[0].paints && !inputs[0].light) return;
             step(dt,keys);
             if (first) match.testFirst=[!!keys[0].special,!!inputs[0].special,match.f[0].action];
-            if (second) match.testSecond=[gleam ? !!match.f[0].prism?.boosted : heat ? !!match.f[0].pepper?.boosted : wave ? match.f[0].tempoQueued : match.f[0].pearlQueued,match.stats[0].specials];
+            if (second) match.testSecond=[blossom ? match.stats[0].manualPollens===1 : gleam ? !!match.f[0].prism?.boosted : heat ? !!match.f[0].pepper?.boosted : wave ? match.f[0].tempoQueued : match.f[0].pearlQueued,match.stats[0].specials];
           };
           drawFight();
         },{hp:trial[6],prime});
@@ -190,8 +198,8 @@ const prime=series!=='neon';
           await p.waitForFunction(()=>match.outro>0);
           await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
         }
-        if (trial[0]==='aftershock' || trial[0]==='heat' || trial[0]==='gleam') {
-          await p.waitForSelector('.solo .special.repeat');
+        if (trial[0]==='aftershock' || trial[0]==='heat' || trial[0]==='gleam' || trial[0]==='blossom') {
+          await p.waitForSelector(trial[0]==='blossom'?'.solo .special.pollenCore':'.solo .special.repeat');
           await shot(series+'-repeat');
           await p.locator('.solo .special').tap();
           await p.waitForFunction(()=>!!match.testSecond);
