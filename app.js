@@ -452,6 +452,9 @@ function stickOptions() {
     <div class="bufferChoices" role="group" aria-label="Нейтральная зона">
       ${[...stickZones].map(([factor,label])=>`<button data-zone="${factor}">${label}<small></small></button>`).join('')}
     </div>
+    ${save.padGestures===true?`<label class="repeatOption"><span>Повтор жестов
+      <small>Верни палец ${save.padFloating===true?'к точке касания':'в центр'} на 0,1 с. Бирюзовый контур — жест готов.</small></span>
+      <input type="checkbox" data-option="padRepeat" ${save.padRepeat===true?'checked':''}></label>`:''}
     <div class="stickDemo">
       <div class="joystick" role="group" aria-label="Проверка джойстика">
         <span class="padkey left">${icon('left')}</span><span class="padkey right">${icon('right')}</span><i></i>
@@ -462,8 +465,8 @@ function stickOptions() {
   const track=$('.stickDemo .joystick'),status=$('.stickDemo output');
   let sample;
   const stop=()=>{
+    clearTrack(track,sample);
     sample=null;
-    clearTrack(track);
     for (const key of track.children) key.classList.remove('held');
     status.textContent='Проведи по джойстику';
   };
@@ -475,12 +478,14 @@ function stickOptions() {
     if (direction===sample.direction) return;
     sample.direction=direction;
     for (const side of ['left','right']) track.querySelector('.'+side).classList.toggle('held',direction===side);
+    if (sample.swipe?.action && sample.swipe.centerY!=null) return;
     status.textContent=direction==='left'?'← Влево':direction==='right'?'Вправо →':'Нейтраль';
   };
   track.onpointerdown=event=>{
     event.preventDefault();
     if (sample) return;
     sample=startTrack(track,event);
+    sample.status=status;
     move(event);
   };
   track.onpointermove=move;
@@ -1111,6 +1116,20 @@ function updatePadCues(pad,i) {
     pad.el.classList.toggle('reeled',follow);
     pad.follow=follow;
   }
+  if (p.hero.ability==='rail' || p.hero.ability==='grapple') {
+    // Show range before the player commits. The hit still checks the target
+    // at the end of the wind-up, so an opponent can move out or defend.
+    const o=match.f[1-i],gap=Math.abs(o.x-p.x),rail=p.hero.ability==='rail';
+    const spec=rail?railSpec:grappleSpec;
+    const lock=!match.outro && p.energy>=60 && !p.y && !p.stun &&
+      (p.action==='idle' || p.action==='walk') && o.y<=spec.height &&
+      (rail ? gap>=spec.near && gap<=spec.far:gap<=spec.range);
+    if (pad.lock!==lock) {
+      pad.special.classList.toggle('inRange',lock);
+      pad.special.setAttribute('aria-label',p.hero.special+(lock ? (rail?' · в прицеле':' · в зоне захвата'):''));
+      pad.lock=lock;
+    }
+  }
   if (p.hero.ability==='pearl') {
     // The second tap is optional. Before arming it queues the close burst.
     const pending=p.pearl || (p.action==='special' && !p.struck);
@@ -1443,6 +1462,9 @@ game.addEventListener('input',event=>{
     applyPadOptions();
     if (key==='padStick') $('.padTools').innerHTML=padTools();
     persist();
+  } else if (key==='padRepeat') {
+    $('.stickDemo .joystick').onresize();
+    persist();
   } else if (['eco','shake','vibration','padSlide','padEdge','dashBuffer'].includes(key)) persist();
   else refreshSound();
 });
@@ -1555,13 +1577,15 @@ function keyboard(event) {
 window.addEventListener('keydown',keyboard);
 window.addEventListener('keyup',keyboard);
 // A single captured pointer owns the stick. Other fingers can still attack or pause.
-function clearTrack(track) {
+function clearTrack(track,state) {
+  clearTimeout(state?.swipe?.timer);
+  delete track.dataset.repeat;
   track.classList.remove('engaged');
   for (const prop of ['--offset','--origin-x','--origin-y']) track.style.removeProperty(prop);
 }
 function resetStick() {
   if (!stick) return;
-  clearTrack(stick.track);
+  clearTrack(stick.track,stick);
   stick=null;
 }
 function startTrack(track,event) {
@@ -1579,6 +1603,10 @@ function startTrack(track,event) {
     state.swipe={x:event.clientX,y:event.clientY,samples:[],
       lift:clamp(height*.48,22,36),edge:floating?clamp(height*.85,36,64):width/2+3,
       travel:Math.min(width*.2,24)};
+    if (save.padRepeat===true) {
+      state.swipe.centerY=floating?event.clientY:top+height/2;
+      track.dataset.repeat='ready';
+    }
   }
   track.setPointerCapture(event.pointerId);
   track.classList.add('engaged');
@@ -1602,15 +1630,53 @@ function dashFlick(swipe,x,y,time) {
   points.push({x,y,time});
   return flick;
 }
+// A quick pass across the middle is still a direction change. Re-arm only
+// after resting at the anchor, even when a stationary finger sends no events.
+function repeatGesture(state,x,event) {
+  const {swipe,track,status}=state;
+  const held=state===stick?fingers.get(state.id)?.[1]:state.direction;
+  if (stickDirection(state.dead,held,x) || Math.abs(event.clientY-swipe.centerY)>state.height*.22) {
+    if (swipe.timer) {
+      clearTimeout(swipe.timer);
+      swipe.timer=null;
+      track.dataset.repeat='spent';
+      if (status) status.textContent='Верни палец в центр';
+    }
+    return false;
+  }
+  swipe.x=event.clientX;
+  swipe.y=event.clientY;
+  if (!swipe.timer) {
+    track.dataset.repeat='waiting';
+    if (status) status.textContent='Задержи палец';
+    swipe.timer=setTimeout(()=>{
+      swipe.timer=null;
+      swipe.action=null;
+      // The anchor is stationary. Discard the prior flick's speed and path.
+      swipe.samples=[{x:swipe.x-state.center,y:swipe.y,time:-Infinity}];
+      track.dataset.repeat='ready';
+      if (status) status.textContent='Жест готов';
+    },100);
+  }
+  return true;
+}
 // Both the sample and the real stick lock steering above the slide
 // threshold. The first sample that triggers a gesture also carries its aim.
 function stickIntent(state,event) {
   const x=event.clientX-state.center,swipe=state.swipe;
+  if (swipe?.action && swipe.centerY!=null && repeatGesture(state,x,event)) return {x:0};
   if (swipe && !swipe.action) {
     const dx=event.clientX-swipe.x,up=swipe.y-event.clientY;
     const jump=up>=swipe.lift && up>=Math.abs(dx)*.55;
     if (jump || dashFlick(swipe,x,event.clientY,event.timeStamp)) {
       swipe.action=jump?'jump':'dash';
+      if (swipe.centerY!=null) {
+        // A jump starting low can finish in the center in one motion.
+        // Deliver that jump while starting the next gesture's dwell.
+        if (jump && repeatGesture(state,x,event)) return {x:0,action:swipe.action};
+        state.track.dataset.repeat='spent';
+        if (state.status) state.status.textContent=jump?'Прыжок · верни палец':'Рывок · верни палец';
+      }
       return {x,action:swipe.action};
     }
   }
@@ -1629,7 +1695,11 @@ function moveStick(event) {
       steerStick(keys,x);
       if (canPrimeSpecial()) cancelPrime();
       if (match.intro<=0 && match.outro<=0) {
+        // A long hit stop can outlast the dwell. Do not stack two gestures
+        // on the same simulation step or lose the first on pointercancel.
+        if (stick.swipe.pending?.queue===taps[0]) return;
         if (!jump && dashBufferOn()) return requestDash(Math.sign(x),event.pointerId);
+        if (stick.swipe.centerY!=null) stick.swipe.pending={queue:taps[0],action};
         if (jump && match.f[0].nextDash) match.f[0].nextDash=0;
         taps[0][action]=true;
         // A finger can lift or recenter before the buffered action executes.
@@ -1653,10 +1723,13 @@ function moveStick(event) {
   if (keys.includes('jump') || keys.includes('dash')) releaseControl([0,keys.pop()],true);
   steerStick(keys,intent.x);
 }
-function steerTrack({track,limit,dead},held,x) {
+function stickDirection(dead,held,x) {
   // A smaller release threshold prevents chatter near the edge of the dead zone.
   const side=x<0?'left':'right';
-  const direction=Math.abs(x)<(held===side ? dead*.6 : dead) ? null : side;
+  return Math.abs(x)<(held===side ? dead*.6 : dead) ? null : side;
+}
+function steerTrack({track,limit,dead},held,x) {
+  const direction=stickDirection(dead,held,x);
   track.style.setProperty('--offset',direction ? clamp(x,-limit,limit)+'px' : '0px');
   return direction;
 }
@@ -1804,7 +1877,9 @@ function release(event) {
     match.f[0].dashPointer=null;
   }
   if (stick?.id===event.pointerId) {
-    const action=stick.swipe?.action;
+    const swipe=stick.swipe;
+    const action=swipe?.centerY==null?swipe?.action:
+      swipe.pending?.queue===taps[0]?swipe.pending.action:null;
     if (event.type!=='pointerup' && action) {
       if (action==='dash') delete taps[0].dashDirection;
       if (!inputs[0][action]) delete taps[0][action];
@@ -1867,7 +1942,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    const powers={pearl:'Вблизи нажми молнию дважды',surge:'Начни Прибой с близкой дистанции',
+    const powers={rail:'Поймай цель в прицел',grapple:'Схвати соперника вблизи',
+      pearl:'Вблизи нажми молнию дважды',surge:'Начни Прибой с близкой дистанции',
       tempo:'Нажми ещё раз на ×2',harpoon:'Подтяни соперника гарпуном',icebreaker:'Попади Ледоколом',
       slide:'Попади подкатом',mine:'Подорви мину под соперником'};
     const text=step.goal==='power' ? powers[match.f[0].hero.ability]||step.text:step.text;

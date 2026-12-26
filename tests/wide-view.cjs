@@ -55,8 +55,12 @@ async function check(browser,id,dpr) {
       const surface=wideView.surface.canvas;
       const bytes=surface.width*surface.height*4;
       if (surface.width!==canvas.width || surface.height!==canvas.height) throw Error('Changed density');
+      // Direct painting bypasses camera invalidation. It must bypass
+      // the associated light tiles as well when we change the projection.
+      const cachedLight=stageLight,directLight=(x,y,r,color,dx=0)=>glow(x-dx,y,r,color);
       function capture(path) {
         drawPanorama=path;
+        stageLight=path===direct?directLight:cachedLight;
         ctx.resetTransform();
         ctx.fillStyle='#384651';
         ctx.fillRect(0,0,canvas.width,canvas.height);
@@ -161,6 +165,7 @@ async function check(browser,id,dpr) {
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'});
   try {
     const stages=new Set([benchmark,'canopy','roofs']);
+    if (process.env.ORBIT==='1') stages.add('launch').add('lunar');
     if (process.env.DEPTHS==='1') stages.add('reef').add('abyss');
     for (const id of stages) await check(browser,id,id==='roofs'?3:2);
     const desktop=await browser.newPage({viewport:{width:1600,height:900}});

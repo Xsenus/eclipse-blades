@@ -25,7 +25,9 @@ const {chromium}=require('playwright');
       'falconWind','falconLaunch','falconDive','falconHit',
       'clawWind','clawGuard','clawCatch','clawStrike','clawHit',
       'pearlWind','pearlLaunch','pearlPrime','pearlPop','pearlBurst',
-      'surgeWind','surgeThrust','surgeWave','surgeCrest','surgeHit'];
+      'surgeWind','surgeThrust','surgeWave','surgeCrest','surgeHit',
+      'railWind','railAim','railShot','railHit','railCrit',
+      'grappleWind','grappleReach','grappleCatch','grappleLift','grappleSlam'];
     const result=await page.evaluate(async names=>{
       const rate=48000;
       const bytes=await (await fetch('assets/battle.mp3')).arrayBuffer();
@@ -105,7 +107,8 @@ const {chromium}=require('playwright');
         ['siv',{}],['ulf',{light:true}],['kira',{special:true}],['volt',{}],['lyra',{special:true}],['felix',{}],['ruta',{}],['bron',{}],['aya',{}],['goro',{special:true}],
         ['kess',{}],['brig',{}],['brig',{special:true},0,500],['brig',{special:true},0,480],
         ['yara',{}],['tar',{}],['tar',{special:true}],
-        ['mari',{}],['mari',{},0,'manual'],['kai',{}],['kai',{},0,'far']]) {
+        ['mari',{}],['mari',{},0,'manual'],['kai',{}],['kai',{},0,'far'],
+        ['vega',{}],['vega',{},0,'far'],['atlas',{block:true}]]) {
         const reflectionGap=hero==='brig' && variant;
         const manual=variant==='manual',far=variant==='far';
         const timeline=new Map();
@@ -113,7 +116,8 @@ const {chromium}=require('playwright');
         // Kira slides under a volley, Lyra clears a ridge. Volt arms a
         // mine under a stationary opponent so the discharge and KO overlap.
         const rival={kira:'tai',lyra:'golem',ruta:'bron',bron:'lyra',goro:'ruta',kess:'aya',brig:reflectionGap?'kess':'goro',
-          yara:'brig',tar:reply.special?'yara':'kess',mari:manual?'kai':'tar',kai:'yara'}[hero];
+          yara:'brig',tar:reply.special?'yara':'kess',mari:manual?'kai':'tar',kai:'yara',
+          vega:far?'atlas':'golem',atlas:'mari'}[hero];
         const opponent=rival?heroIndex(rival):0;
         const m=new Match('versus',[heroIndex(hero),opponent],0,1,name=>{
           if (!timeline.has(tick)) timeline.set(tick,[]);
@@ -127,10 +131,12 @@ const {chromium}=require('playwright');
         // at a wall, so both follow-up cues can overlap a finishing blow.
         if (hero==='bron') m.f[0].x=850;
         const gap={siv:600,kira:640,volt:240,lyra:620,felix:240,ruta:795,bron:200,
-          aya:150,goro:560,kess:710,brig:reflectionGap||195,yara:320,tar:reply.special?525:220,mari:manual?235:620,kai:far?370:275};
+          aya:150,goro:560,kess:710,brig:reflectionGap||195,yara:320,tar:reply.special?525:220,mari:manual?235:620,kai:far?370:275,
+          vega:far?940:610,atlas:210};
+        if (hero==='vega') m.f[0].x=640-gap.vega/2;
         m.f[1].x=m.f[0].x+(gap[hero]||170);
         m.f[1].hp=({rin:25,zar:30,veya:28,siv:22,ulf:25,kira:23,volt:22,lyra:24,felix:23,ruta:25,bron:27,aya:30,goro:28,kess:25,brig:reflectionGap?28:24,
-          yara:23,tar:reply.special?29:21,mari:manual?22:24,kai:far?12:27})[hero]||10;
+          yara:23,tar:reply.special?29:21,mari:manual?22:24,kai:far?12:27,vega:far?15:26,atlas:25})[hero]||10;
         const cleanse=hero==='veya' && reply.light;
         if (cleanse) m.f[0].hp=6;
         for (;tick<240 && !m.outro;tick++) {
@@ -138,7 +144,7 @@ const {chromium}=require('playwright');
           // Aya's return only sounds if her first hit leaves a live opponent.
           const follow=(hero==='siv' && tick>=100) || (hero==='aya' && tick>=114);
           const input=press?{special:true}:follow?{light:true}:{};
-          m.step(1/120,[input,cleanse?(tick>=80?reply:{}):tick?{}:reply]);
+          m.step(1/120,[input,cleanse?(tick>=80?reply:{}):tick && !reply.block?{}:reply]);
         }
         if (hero==='volt' && ![...timeline.values()].some(group=>group.includes('mineArmed') && group.includes('mineBurst')))
           throw Error('Expected immediate discharge at arming');
@@ -161,6 +167,17 @@ const {chromium}=require('playwright');
         if (hero==='kai') {
           const wave=[...timeline.values()].find(group=>group.includes(far?'surgeWave':'surgeCrest'));
           if (!wave?.includes('surgeHit')) throw Error('Expected wave and impact in the same tick');
+        }
+        if (hero==='vega') {
+          const shot=[...timeline.values()].find(group=>group.includes('railShot'));
+          if (!shot?.includes(far?'railHit':'railCrit') || shot.includes(far?'railCrit':'railHit'))
+            throw Error('Expected just one rail impact cue on the firing tick');
+        }
+        if (hero==='atlas') {
+          const reach=[...timeline.values()].find(group=>group.includes('grappleReach'));
+          const slam=[...timeline.values()].find(group=>group.includes('grappleSlam'));
+          if (!reach?.includes('grappleCatch') || !slam?.includes('finish'))
+            throw Error('Expected a grab through held guard and a finishing slam');
         }
         const web=await render(timeline,{music:true});
         const local=await render(timeline,{music:true,local:true});

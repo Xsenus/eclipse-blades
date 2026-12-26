@@ -1,4 +1,5 @@
 'use strict';
+// ORBIT=1 tests Vega at the launch pad with repeat gestures.
 // DEPTHS=1 tests Mari at the reef with the floating stick and dash buffer.
 // HUNT=1 tests Yara in the canopy with the floating stick and dash buffer.
 // FLEET=1 tests Kess on the flagship with floating stick and dash buffer.
@@ -15,12 +16,12 @@ async function check(browser,width,height,eco) {
   page.on('pageerror',error=>errors.push(error.message));
   try {
     await page.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
-    await page.evaluate(async ({eco,fox,fleet,hunt,depths})=>{
-      Object.assign(save,{padStick:true,padFloating:true,padGestures:true,dashBuffer:fox||fleet||hunt||depths,eco});
+    await page.evaluate(async ({eco,fox,fleet,hunt,depths,orbit})=>{
+      Object.assign(save,{padStick:true,padFloating:true,padGestures:true,padRepeat:orbit,dashBuffer:fox||fleet||hunt||depths||orbit,eco});
       applyPadOptions();
       mode='training';
-      ids=(depths?['mari','kai']:hunt?['yara','tar']:fleet?['kess','brig']:fox?['aya','goro']:['ruta','bron']).map(heroIndex);
-      arena=arenaIndex(depths?'reef':hunt?'canopy':fleet?'flagship':fox?'shrine':'depot');
+      ids=(orbit?['vega','atlas']:depths?['mari','kai']:hunt?['yara','tar']:fleet?['kess','brig']:fox?['aya','goro']:['ruta','bron']).map(heroIndex);
+      arena=arenaIndex(orbit?'launch':depths?'reef':hunt?'canopy':fleet?'flagship':fox?'shrine':'depot');
       await launch();
       match.intro=0;
       const hero=match.f[0],draw=drawFight;
@@ -42,7 +43,7 @@ async function check(browser,width,height,eco) {
           record={sign,done:value=>{clearTimeout(timer);resolve(value);}};
         });
       };
-    },{eco,depths:process.env.DEPTHS==='1',hunt:process.env.HUNT==='1',fleet:process.env.FLEET==='1',fox:process.env.FOX==='1'});
+    },{eco,orbit:process.env.ORBIT==='1',depths:process.env.DEPTHS==='1',hunt:process.env.HUNT==='1',fleet:process.env.FLEET==='1',fox:process.env.FOX==='1'});
     const session=await page.context().newCDPSession(page);
     const touch=(type,points)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:points});
     const box=await page.locator('.joystick').boundingBox();
