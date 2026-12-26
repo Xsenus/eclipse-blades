@@ -3,18 +3,29 @@
 const canvas=document.querySelector('#battle');
 const ctx=canvas.getContext('2d',{alpha:false});
 const fullWidth=canvas.width;
+const phoneBattle=matchMedia('(pointer:coarse),(max-width:950px)');
 let slowFrames=0;
-function adjustResolution(elapsed) {
-  // Reset on the first frame of each fight. Ignore isolated slow frames.
-  slowFrames=elapsed>.05 ? slowFrames+1:0;
-  if (elapsed!==0 && slowFrames!==5) return;
-  const reduced=slowFrames===5;
-  const width=reduced ? 960:fullWidth;
+function fitBattleCanvas() {
+  // object-fit: contain can leave bars on either axis. Size the backing store
+  // to the visible arena, in device pixels, keeping a whole 16:9 grid.
+  let target=fullWidth;
+  if (phoneBattle.matches) {
+    const rect=canvas.getBoundingClientRect();
+    target=Math.min(rect.width,rect.height*16/9)*devicePixelRatio;
+  }
+  const limit=game.classList.contains('reduced') ? 960:fullWidth;
+  const width=clamp(Math.ceil(target/16)*16,768,limit);
   if (canvas.width!==width) {
     canvas.width=width;
     canvas.height=width*9/16;
   }
-  game.classList.toggle('reduced',reduced);
+}
+function adjustResolution(elapsed) {
+  // Reset on the first frame of each fight. Ignore isolated slow frames.
+  slowFrames=elapsed>.05 ? slowFrames+1:0;
+  if (elapsed!==0 && slowFrames!==5) return;
+  game.classList.toggle('reduced',slowFrames===5);
+  fitBattleCanvas();
 }
 const art={};
 function loadArt(name) {
@@ -617,11 +628,14 @@ function weather(stage,t) {
     ctx.globalAlpha=1;
     return;
   }
+  if (rain) ctx.beginPath();
   for (let i=0;i<95;i++) {
     const x=(i*1973+(stage==='archive' ? 33:77)*t)%1280;
     const y=((i*337+(rain ? 860:stage==='archive' ? 42:-68)*t)%720+720)%720;
-    if (rain) line(x,y,x-3,y+18,1,'#c4e6ff59');
-    else if (stage==='garden') {
+    if (rain) {
+      ctx.moveTo(x,y);
+      ctx.lineTo(x-3,y+18);
+    } else if (stage==='garden') {
       ctx.fillStyle=i%2 ? '#ff94cec2':'#ffd1e5ba';
       ctx.beginPath();
       ctx.ellipse(x+30*Math.sin(i+t),720-y,2,5,i+t*1.5,0,TAU);
@@ -630,6 +644,11 @@ function weather(stage,t) {
       ctx.fillStyle=stage==='archive' ? '#dffaff99':'#ffad54cb';
       ctx.fillRect(x,y,1+i%3,1+i%3);
     }
+  }
+  if (rain) {
+    ctx.lineWidth=1;
+    ctx.strokeStyle='#c4e6ff59';
+    ctx.stroke();
   }
 }
 function caption(text,x,y,size,color='#fff',align='center') {
@@ -740,8 +759,7 @@ function hud(match,portrait) {
     ctx.fillStyle=shade;
     ctx.fillRect(0,0,1280,160);
   }
-  const scale=Math.min(innerWidth/1280,innerHeight/720);
-  const digits=clamp(Math.ceil(14/scale),16,32);
+  const digits=portrait ? 0:clamp(Math.ceil(14/Math.min(innerWidth/1280,innerHeight/720)),16,32);
   match.f.forEach((p,i)=>{
     if (!portrait) drawMeters(match,p,i,digits);
     if (p.action==='special' && p.time<.61) powerBanner(p);

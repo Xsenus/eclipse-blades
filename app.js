@@ -80,6 +80,7 @@ function change(next,html,bg='cover') {
   backdrop.style.backgroundImage=bg ? 'url("assets/'+bg+'.webp")':'none';
   canvas.hidden=view!=='fight';
   screenEl.innerHTML=html;
+  banner=null;
   closeDialog();
 }
 function closeDialog() {
@@ -274,39 +275,61 @@ function duelBanner() {
   return `<div class="duelBanner">${sides[0]}
     <div class="fightTime"><b></b><small></small></div>${sides[1]}</div>`;
 }
-function updateBanner() {
+// Cache only for the current screen. A trailing health bar can move on
+// every frame without changing any text, icons or accessibility values.
+let banner;
+function bindBanner() {
   const clock=$('.fightTime b');
+  const sides=Array.from(document.querySelectorAll('.vitals'),side=>{
+    const hp=side.querySelector('.hp'),energy=side.querySelector('.energy'),dash=side.querySelector('.speed');
+    return {side,hp,energy,dash,arrows:dash.querySelectorAll('svg'),
+      hpText:hp.querySelector('b'),energyText:energy.querySelector('b'),
+      life:side.querySelector('.lifeTrack'),power:side.querySelector('.powerTrack'),last:{}};
+  });
+  return {clock,score:clock.nextElementSibling,sides};
+}
+function updateBanner() {
+  banner??=bindBanner();
+  const {clock,score,sides}=banner;
   const time=match.practice?'∞':String(Math.ceil(match.time));
   if (clock.textContent!==time) {
     clock.textContent=time;
     clock.classList.toggle('urgent',match.time<=10);
   }
-  const score=mode==='survival'?'Бой '+match.round:match.practice?'':match.wins.join(' : ');
-  if (clock.nextElementSibling.textContent!==score) clock.nextElementSibling.textContent=score;
-  const sides=document.querySelectorAll('.vitals');
+  const text=mode==='survival'?'Бой '+match.round:match.practice?'':match.wins.join(' : ');
+  if (score.textContent!==text) score.textContent=text;
   match.f.forEach((p,i)=>{
-    const side=sides[i], energy=Math.floor(p.energy), trail=Math.ceil(p.trailHp);
-    const dash=dashSegments(p);
-    const values=[p.hp,trail,energy,dash].join(',');
-    if (side.dataset.values===values) return;
-    side.dataset.values=values;
-    const hp=side.querySelector('.hp'),power=side.querySelector('.energy'),speed=side.querySelector('.speed');
-    hp.querySelector('b').textContent=p.hp;
-    power.querySelector('b').textContent=energy;
-    hp.setAttribute('aria-valuenow',p.hp);
-    power.setAttribute('aria-valuenow',energy);
-    speed.setAttribute('aria-valuenow',dash);
-    side.classList.toggle('critical',p.hp<=25);
-    side.classList.toggle('charged',energy>=60);
-    side.style.setProperty('--hp',p.hp+'%');
-    side.style.setProperty('--trail',trail+'%');
-    side.style.setProperty('--energy',energy+'%');
-    speed.querySelectorAll('svg').forEach((el,n)=>el.classList.toggle('lit',n<dash));
+    const ui=sides[i],last=ui.last;
+    const energy=Math.floor(p.energy),trail=Math.ceil(p.trailHp),dash=dashSegments(p);
+    if (p.hp!==last.hp) {
+      ui.hpText.textContent=p.hp;
+      ui.hp.setAttribute('aria-valuenow',p.hp);
+      ui.side.classList.toggle('critical',p.hp<=25);
+      ui.life.style.setProperty('--hp',p.hp+'%');
+      last.hp=p.hp;
+    }
+    if (trail!==last.trail) {
+      ui.life.style.setProperty('--trail',trail+'%');
+      last.trail=trail;
+    }
+    if (energy!==last.energy) {
+      ui.energyText.textContent=energy;
+      ui.energy.setAttribute('aria-valuenow',energy);
+      ui.side.classList.toggle('charged',energy>=60);
+      ui.power.style.setProperty('--energy',energy+'%');
+      last.energy=energy;
+    }
+    if (dash!==last.dash) {
+      ui.dash.setAttribute('aria-valuenow',dash);
+      ui.arrows.forEach((el,n)=>el.classList.toggle('lit',n<dash));
+      last.dash=dash;
+    }
   });
 }
 function drawFight() {
-  if (portraitFight.matches) updateBanner();
-  drawMatch(match,save.shake,portraitFight.matches);
+  const portrait=portraitFight.matches;
+  if (portrait) updateBanner();
+  drawMatch(match,save.shake,portrait);
 }
 portraitFight.addEventListener('change',()=>{
   if (view!=='fight') return;
@@ -333,9 +356,9 @@ function nextOpponent() {
 async function launch() {
   change('loading',`<div class="loadingText">${emblem}<h2>${arenas[arena].name}</h2><p>Подготовка арены…</p></div>`,arenas[arena].art);
   const token=loadToken;
-  const sprites=[arenas[arena].art,...ids.map(id=>heroes[id].sheet),...ids.map(id=>heroes[id].portrait)].map(loadArt);
+  const sprites=new Set([arenas[arena].art,...ids.map(id=>heroes[id].sheet),...ids.map(id=>heroes[id].portrait)]);
   try {
-    await Promise.all(sprites.map(img=>img.decode()));
+    await Promise.all(Array.from(sprites,key=>loadArt(key).decode()));
   } catch {
     if (token===loadToken) {
       for (const key in art) if (!ready(art[key])) delete art[key];
@@ -643,8 +666,13 @@ document.addEventListener('visibilitychange',()=>{
 });
 const effects=$('#effects'),fx=effects.getContext('2d');
 function resize() {
-  effects.width=game.clientWidth;
-  effects.height=game.clientHeight;
+  const w=game.clientWidth,h=game.clientHeight;
+  if (effects.width!==w) effects.width=w;
+  if (effects.height!==h) effects.height=h;
+  if (view==='fight') {
+    fitBattleCanvas();
+    if (dialog) drawFight();
+  }
 }
 window.addEventListener('resize',resize);
 function embers(t) {

@@ -1,0 +1,131 @@
+'use strict';
+// node tests/phone-perf.cjs [pairs=3] [report.json]
+// Same-origin in-memory snapshots. No running game server or checkout switch required.
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const {execFileSync}=require('node:child_process');
+const fs=require('node:fs');
+const http=require('node:http');
+const path=require('node:path');
+const repo=path.resolve(__dirname,'..');
+const git=(...args)=>execFileSync('git',['-C',repo,...args],{maxBuffer:10*1024**2});
+const baseline=git('rev-parse','98a8a4f').toString().trim();
+const pairs=Number(process.argv[2]||3);
+assert.ok(Number.isInteger(pairs)&&pairs>0,'Expected a positive number of pairs');
+const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.ttf':'font/ttf','.webp':'image/webp','.mp3':'audio/mpeg','.png':'image/png','.webmanifest':'application/manifest+json'};
+const files=new Map();
+for (const key of ['before','after']) {
+  const list=key==='before'?git('ls-tree','-r','--name-only',baseline):git('ls-files','--cached','--others','--exclude-standard');
+  for (const name of list.toString().trim().split('\n')) {
+    if ((name.includes('/')&&!name.startsWith('assets/')) || !types[path.extname(name)]) continue;
+    if (key==='after'&&!fs.existsSync(path.join(repo,name))) continue;
+    files.set('/'+key+'/'+name,key==='before'?git('show',baseline+':'+name):fs.readFileSync(path.join(repo,name)));
+  }
+}
+const server=http.createServer((request,response)=>{
+  const file=files.get(request.url);
+  if (!file) return response.writeHead(404).end();
+  response.writeHead(200,{'Content-Type':types[path.extname(request.url)],'Content-Length':file.length,'Cache-Control':'max-age=300'});
+  response.end(file);
+});
+
+async function measure(browser,key,viewport) {
+  const page=await browser.newPage({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:2});
+  try {
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('response',r=>{if(!r.ok() && r.url().includes('/assets/')) errors.push(r.url());});
+    await page.goto('http://127.0.0.1:'+server.address().port+'/'+key+'/index.html');
+    const sample=await page.evaluate(async()=>{
+      const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+      const ready=async()=>{
+        await document.fonts.ready;
+        await Promise.all([...document.images].map(image=>image.decode()));
+        await frame();
+      };
+      await ready();
+      document.querySelector('[data-do="versus"]').click();
+      await ready();
+      document.querySelector('[data-do="arena"]').click();
+      await ready();
+      const start=performance.now();
+      await launch();
+      await frame();
+      await frame();
+      const first=performance.now()-start;
+      if (match.mode!=='versus' || arenas[match.arena].id!=='roofs' ||
+          match.f.map(p=>p.hero.id).join('/')!=='reina/nox') throw Error('Mismatched scenario');
+      // Hold light attack against the same idle player. Sample until the
+      // first real frame at or beyond two seconds (240 simulation steps).
+      match.f[1].x=match.f[0].x+170;
+      match.intro=0;
+      inputs[0].light=true;
+      let writes=0;
+      const observer=new MutationObserver(records=>writes+=records.length);
+      observer.observe(document.querySelector('.duelBanner'),{subtree:true,childList:true,characterData:true,attributes:true});
+      const frames=[],draws=[],draw=drawFight;
+      drawFight=()=>{
+        const t=performance.now();
+        draw();
+        draws.push(performance.now()-t);
+        frames.push(t);
+      };
+      const end=match.clock+2;
+      while (match.clock+1e-6<end) {
+        if (dialog || performance.now()-start>12000) throw Error('Match interrupted');
+        await frame();
+      }
+      drawFight=draw;
+      writes+=observer.takeRecords().length;
+      observer.disconnect();
+      const requests=performance.getEntries().filter(r=>
+        ['navigation','resource'].includes(r.entryType) && r.transferSize>0 && !r.name.endsWith('/favicon.ico'));
+      return {first,draws,spacing:frames.slice(1).map((t,i)=>t-frames[i]),writes,
+        requests:requests.length,bytes:requests.reduce((sum,r)=>sum+r.transferSize,0),
+        width:canvas.width,height:canvas.height,damage:100-match.f[1].hp};
+    });
+    assert.deepEqual(errors,[]);
+    assert.ok(sample.damage>0 && sample.spacing.length>2);
+    return sample;
+  } finally { await page.close(); }
+}
+function percentile(arr,q=.5) {
+  const a=[...arr].sort((a,b)=>a-b);
+  const result=q===.5 ? (a[Math.floor((a.length-1)/2)]+a[Math.floor(a.length/2)])/2:a[Math.ceil(a.length*q)-1];
+  return +result.toFixed(3);
+}
+function summary(rows) {
+  const values=key=>rows.flatMap(r=>r[key]);
+  return {
+    buffer:[...new Set(rows.map(row=>row.width+'×'+row.height))].join(', '),
+    pixels:percentile(rows.map(row=>row.width*row.height)),
+    writes:percentile(values('writes')),firstMs:percentile(values('first')),
+    requests:percentile(values('requests')),bytes:percentile(values('bytes')),drawMs:percentile(values('draws')),
+    draw95Ms:percentile(values('draws'),.95),frameMs:percentile(values('spacing')),
+    frame95Ms:percentile(values('spacing'),.95),frames:values('draws').length
+  };
+}
+(async()=>{
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  let browser;
+  try {
+    browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'});
+    const meta={baseline,head:git('rev-parse','HEAD').toString().trim(),dirty:git('status','--porcelain').toString(),chromium:browser.version(),pairs,dpr:2};
+    const rows={},stats={};
+    for (const [width,height] of [[390,844],[844,390]]) {
+      for (let i=0;i<pairs;i++) for (const key of (i%2?['after','before']:['before','after'])) {
+        const label=width+'×'+height+' '+key;
+        const sample=await measure(browser,key,{width,height});
+        (rows[label]??=[]).push(sample);
+        console.log(label,i+1,'of',pairs,sample.draws.length,'frames');
+      }
+    }
+    assert.equal(new Set(Object.values(rows).flat().map(row=>row.damage)).size,1,'Mismatched damage during test');
+    for (const [label,data] of Object.entries(rows)) stats[label]=summary(data);
+    console.table(stats);
+    if (process.argv[3]) fs.writeFileSync(process.argv[3],JSON.stringify({meta,stats,rows},null,2)+'\n');
+  } finally {
+    server.close();
+    await browser?.close();
+  }
+})().catch(error=>{console.error(error);process.exitCode=1;});
