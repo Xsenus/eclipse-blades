@@ -56,7 +56,7 @@ function pearlTarget(p,o) {
 }
 const surgeSpec={start:.125, wind:.325, second:.625, end:1.025, advance:90, range:220, finishRange:340,
   height:145, damage:10, finishDamage:12, boostDamage:17, push:110, stun:.2};
-const railSpec={aim:.25, wind:.5, end:.93, near:450, far:620, range:1080, y:100, height:110,
+const railSpec={aim:.25, wind:.5, end:.93, near:450, far:620, range:1080, y:125, height:110,
   damage:15, boostDamage:26, push:280};
 const grappleSpec={wind:.5, end:1.25, range:238, height:42, duration:.4, peak:160, landing:260,
   breaker:true, damage:25, push:225, stun:.32};

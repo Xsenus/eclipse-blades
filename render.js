@@ -183,7 +183,7 @@ function pose(p,t) {
       if (p.hero.ability==='rail') {
         if (n+1e-9<railSpec.aim) return [16,-.57+n*2.28];
         if (n+1e-9<railSpec.wind) return [17,.16];
-        if (n<.71) return [18,.06-.42*(n-.5)];
+        if (n<.71) return [18,.34-1.65*(n-.5)];
         return [19,-.9];
       }
       if (p.hero.ability==='grapple') {
@@ -1673,8 +1673,8 @@ function railSight(p,o,color) {
   }
   // Keep the weapon and firing line at the same height.
   ctx.globalAlpha=.5+.4*u;
-  line(110,-railSpec.y,range,-railSpec.y,5,'#09122c');
-  line(110,-railSpec.y,range,-railSpec.y,2.6,c);
+  line(170,-railSpec.y,range,-railSpec.y,5,'#09122c');
+  line(170,-railSpec.y,range,-railSpec.y,2.6,c);
   ctx.translate(x,-railSpec.y);
   const r=45-21*u;
   ctx.lineWidth=4;
@@ -1724,9 +1724,9 @@ function orbitImpact({type,dir,seed},u,color) {
     const v=Math.min(1,u*2.4);
     ctx.globalAlpha*=1-v;
     const x=railSpec.range;
-    line(96,0,x,0,40*(1-v)+2,color+'65');
-    line(100,0,x,0,16*(1-v)+1,color);
-    line(110,0,x,0,7*(1-v)+1,'white');
+    line(170,0,x,0,40*(1-v)+2,color+'65');
+    line(170,0,x,0,16*(1-v)+1,color);
+    line(170,0,x,0,7*(1-v)+1,'white');
     for(let i=0;i<10;i++) {
       const left=139+80*i+95*v;
       line(left,19*Math.sin(i),left+60,15*Math.sin(i),2,'#e6ffff');
@@ -2528,7 +2528,12 @@ function fighterArt(p,t,mirror) {
   glow(0,0,112,color+'55');
   ctx.restore();
   ctx.save();
-  ctx.translate(p.x,floorY-p.y);
+  // Keep the lifted silhouette inside the stage without moving the hitbox.
+  const wallRoom=Math.min(p.x,1280-p.x);
+  const roll=p.grabbed && !reduceWharfMotion.matches ?
+    -1.32*Math.sin(Math.PI*p.grabbed.progress)*clamp((wallRoom-70)/80,0,1):0;
+  const margin=p.grabbed?117*(Math.cos(roll)-Math.sin(roll)):0;
+  ctx.translate(clamp(p.x,margin,1280-margin),floorY-p.y);
   const bob=p.action==='idle' ? Math.sin(t*3+p.side)*.017:0;
   ctx.scale(p.dir*1.56,1.56*(1+bob));
   if (p.action==='walk') {
@@ -2542,9 +2547,9 @@ function fighterArt(p,t,mirror) {
     const reach=Math.sin(phase*Math.PI*2-Math.PI*.5);
     ctx.transform(1,0,-.08*reach,1,0,0);
   }
-  if (p.grabbed && !reduceWharfMotion.matches) {
+  if (p.grabbed) {
     ctx.translate(0,-73);
-    ctx.rotate(-1.32*Math.sin(Math.PI*p.grabbed.progress));
+    ctx.rotate(roll);
     ctx.translate(0,73);
   } else if (p.action==='hurt') ctx.rotate(-.12*Math.sin(Math.min(1,p.time/.24)*Math.PI));
   if (p.wheel && frame>=17) wheelFlight(p,color);

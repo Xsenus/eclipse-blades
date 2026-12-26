@@ -1116,6 +1116,20 @@ function updatePadCues(pad,i) {
     pad.el.classList.toggle('reeled',follow);
     pad.follow=follow;
   }
+  if (p.hero.ability==='rail' || p.hero.ability==='grapple') {
+    // Show range before the player commits. The hit still checks the target
+    // at the end of the wind-up, so an opponent can move out or defend.
+    const o=match.f[1-i],gap=Math.abs(o.x-p.x),rail=p.hero.ability==='rail';
+    const spec=rail?railSpec:grappleSpec;
+    const lock=!match.outro && p.energy>=60 && !p.y && !p.stun &&
+      (p.action==='idle' || p.action==='walk') && o.y<=spec.height &&
+      (rail ? gap>=spec.near && gap<=spec.far:gap<=spec.range);
+    if (pad.lock!==lock) {
+      pad.special.classList.toggle('inRange',lock);
+      pad.special.setAttribute('aria-label',p.hero.special+(lock ? (rail?' · в прицеле':' · в зоне захвата'):''));
+      pad.lock=lock;
+    }
+  }
   if (p.hero.ability==='pearl') {
     // The second tap is optional. Before arming it queues the close burst.
     const pending=p.pearl || (p.action==='special' && !p.struck);
@@ -1921,7 +1935,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    const powers={pearl:'Вблизи нажми молнию дважды',surge:'Начни Прибой с близкой дистанции',
+    const powers={rail:'Поймай цель в прицел',grapple:'Схвати соперника вблизи',
+      pearl:'Вблизи нажми молнию дважды',surge:'Начни Прибой с близкой дистанции',
       tempo:'Нажми ещё раз на ×2',harpoon:'Подтяни соперника гарпуном',icebreaker:'Попади Ледоколом',
       slide:'Попади подкатом',mine:'Подорви мину под соперником'};
     const text=step.goal==='power' ? powers[match.f[0].hero.ability]||step.text:step.text;

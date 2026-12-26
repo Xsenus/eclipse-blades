@@ -460,6 +460,12 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 #pads .special.opening:not(.queued){
   background:#ffd57b;color:#251602;border-color:#fff0b9;box-shadow:0 0 1em #ffc650ba
 }
+#pads .special.inRange:not(.held,.opening,.queued){
+  border-color:#fffadb;color:#fff4c4;background-color:#624716;box-shadow:0 0 .8em #ffbd4e99
+}
+#pads .special.inRange:not(.held,.queued) svg{
+  outline:2px dashed currentColor;outline-offset:2px;border-radius:50%
+}
 #pads .special.detonate{color:#420b28;background:#ffb1c6;border-color:#fff4ec;box-shadow:0 0 1em #ff557588}
 #pads .special.primed{color:#042626;background:#8affe1;border-color:white}
 #pads .special:is(.detonate,.primed) svg{display:none}

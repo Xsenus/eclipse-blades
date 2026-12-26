@@ -165,6 +165,7 @@ async function check(browser,id,dpr) {
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'});
   try {
     const stages=new Set([benchmark,'canopy','roofs']);
+    if (process.env.ORBIT==='1') stages.add('launch').add('lunar');
     if (process.env.DEPTHS==='1') stages.add('reef').add('abyss');
     for (const id of stages) await check(browser,id,id==='roofs'?3:2);
     const desktop=await browser.newPage({viewport:{width:1600,height:900}});
