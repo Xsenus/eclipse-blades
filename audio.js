@@ -120,6 +120,76 @@ function sound(name) {
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
       break;
+    case 'railWind':
+      // Cock the slide before the capacitor rises into the sight lock.
+      tone('noise',4860,930,.063,.265,0,-.23,.003);
+      tone('triangle',535,167,.085,.138,0,0,.003);
+      tone('sine',271,1230,.231,.168,.017,0,.141);
+      tone('noise',741,4820,.192,.181,.047,.24,.111);
+      break;
+    case 'railAim':
+      // Two narrow pulses, leaving the end of the aim window clear.
+      for (const [t,pan] of [[0,-.26],[.052,.26]]) {
+        tone('sine',1926,1670,.057,.159,t,pan,.005);
+        tone('sine',3930,3420,.046,.044,t,pan,.004);
+      }
+      break;
+    case 'railShot':
+      // A quick ion crack leads the descending barrel resonance.
+      tone('noise',8410,1450,.113,.329,0,.12,.002);
+      tone('triangle',3470,243,.126,.163,0,0,.003);
+      tone('sine',321,68,.217,.183,.008,0,.007);
+      tone('noise',1770,532,.261,.217,.027,-.31,.01);
+      break;
+    case 'railHit':
+      tone('triangle',545,104,.175,.166,.014,0,.004);
+      tone('noise',3300,561,.206,.281,.018,.31,.006);
+      tone('sine',906,561,.133,.121,.038,-.27,.009);
+      break;
+    case 'railCrit':
+      // A sharp glassy split identifies the ideal range over the impact.
+      tone('sine',2730,2570,.284,.139,.019,0,.005);
+      tone('sine',4530,4060,.182,.072,.022,-.32,.004);
+      for (const [t,pan] of [[.032,-.48],[.065,.45],[.133,.25]]) {
+        tone('noise',5610,1630,.116,.179,t,pan,.002);
+        tone('triangle',1840,331,.091,.084,t,pan,.004);
+      }
+      break;
+    case 'grappleWind':
+      // Spool up a pair of motors, followed by the fingers ratcheting open.
+      tone('triangle',88,226,.288,.179,0,0,.049);
+      tone('sine',413,790,.278,.117,.013,0,.132);
+      tone('noise',445,2350,.312,.254,0,.22,.132);
+      for (const t of [.055,.114,.16]) tone('noise',3280,520,.073,.192,t,-.24,.002);
+      break;
+    case 'grappleReach':
+      tone('noise',5940,379,.236,.369,0,.37,.008);
+      tone('triangle',687,83,.154,.161,0,-.31,.007);
+      tone('noise',2010,553,.12,.23,.031,-.37,.011);
+      break;
+    case 'grappleCatch':
+      // Two jaws close in succession, then a short metallic ring.
+      for (const [t,pan] of [[.012,-.33],[.049,.33]]) {
+        tone('noise',4010,773,.081,.257,t,pan,.003);
+        tone('triangle',474,151,.092,.145,t,pan,.004);
+      }
+      tone('sine',1160,941,.157,.119,.053,0,.005);
+      break;
+    case 'grappleLift':
+      tone('sine',241,1130,.193,.173,0,0,.067);
+      tone('triangle',105,363,.161,.139,0,0,.048);
+      tone('noise',473,2890,.181,.233,.008,.25,.072);
+      break;
+    case 'grappleSlam':
+      // Keep the initial hit clear, then let the chassis and debris settle.
+      tone('sine',154,36,.421,.248,.017,0,.007);
+      tone('noise',1880,174,.319,.304,.022,0,.006);
+      tone('triangle',361,87,.254,.142,.041,0,.009);
+      for (const [t,pan] of [[.085,.42],[.127,-.5],[.196,.24]]) {
+        tone('noise',3950,822,.117,.209,t,pan,.003);
+        tone('sine',720,541,.113,.084,t,pan,.003);
+      }
+      break;
     case 'pearlWind':
       // Small bubbles close in on a growing point of pressure.
       for (const [t,pan] of [[0,-.42],[.056,.34],[.098,-.14]]) {
