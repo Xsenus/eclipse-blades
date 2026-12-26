@@ -110,10 +110,22 @@ const maskLevels=[
     hint:'Нажми блок на вспышке вала. Награда — 100 энергии.',
     goal:'Парируй удар',report:m=>'Парирования · '+m.stats[0].parries,earned:m=>m.stats[0].parries>0}
 ];
+const skyLevels=[
+  {id:'flight',title:'Первый взлёт',player:'astra',enemy:'orren',stage:'clouds',
+    hint:'Пикируй, пока Оррен замахивается.',
+    goal:'Попади Звездопадом',report:m=>'Попадания · '+m.stats[0].dives,earned:m=>m.stats[0].dives>0},
+  {id:'glass',title:'Блик в гроте',player:'echo',enemy:'rin',stage:'prism',
+    hint:'Сблизься, затем выпусти двойника.',
+    goal:'Ударь двойником',report:m=>'Попадания · '+m.stats[0].phantoms,earned:m=>m.stats[0].phantoms>0},
+  {id:'slip',title:'На опережение',player:'astra',enemy:'echo',stage:'clouds',
+    hint:'Сделай рывок навстречу выпаду двойника.',
+    goal:'Пройди рывком сквозь удар',report:m=>'Точные рывки · '+m.stats[0].dodges,earned:m=>m.stats[0].dodges>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',stages:tideLevels},
-  {id:'masks',title:'Бал масок',stages:maskLevels}
+  {id:'masks',title:'Бал масок',stages:maskLevels},
+  {id:'sky',title:'Осколки неба',stages:skyLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},

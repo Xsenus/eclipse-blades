@@ -68,7 +68,7 @@ const server=http.createServer((req,res)=>{
   const status=pattern=>p.locator('.packBody').filter({hasText:pattern}).waitFor();
   const copy=()=>p.evaluate(()=>caches.keys());
   try {
-    await new Promise(done=>server.listen(Number(process.env.OFFLINE_PORT||4195),'127.0.0.1',done));
+    await new Promise(done=>server.listen(Number(process.env.OFFLINE_PORT||0),'127.0.0.1',done));
     const base='http://127.0.0.1:'+server.address().port+prefix;
     await start();
     await p.goto(base);
