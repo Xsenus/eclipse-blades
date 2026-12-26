@@ -1509,6 +1509,30 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .trainingReplay strong{font-size:1em}
 }
 
+/* The training shortcut reuses the chosen fighters and arena. */
+.practiceStart{display:flex;gap:.55em;min-width:0}
+.stages footer .practiceStart .bar{
+  width:auto;min-height:44px;gap:.56em;padding-inline:.85em;white-space:nowrap;
+}
+.practiceStart .bar svg:last-child{display:none}
+.practiceStart .bar span{margin:0}
+.practiceStart [data-do=arenaRecord]{color:#98eaff}
+@media(max-aspect-ratio:9/10){
+  .practiceStart{grid-column:1/-1}
+  .stages footer .practiceStart .bar{flex:1;gap:.4em;font-size:clamp(11px,3.3vw,16px);padding-inline:.45em}
+}
+@media(aspect-ratio > 9/10) and (max-width:670px){
+  .stages footer:has(.practiceStart){gap:.36em}
+  .stages footer .practiceStart .bar{padding-inline:.6em;font-size:11px}
+  .stages footer:has(.practiceStart) .chosenArena{min-width:0;flex:1}
+  .stages footer:has(.practiceStart) .chosenArena :is(small,b){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media(aspect-ratio > 9/10) and (max-width:540px){
+  .practiceStart [data-do=arenaRecord]{min-width:44px}
+  .practiceStart [data-do=arenaRecord] span{position:absolute;clip-path:inset(50%)}
+  .practiceStart [data-do=arenaRecord] svg:first-child{width:21px;height:21px}
+}
+
 /* Tapping the page count jumps across the roster without fetching intermediate art. */
 .catalogNav .pageKey{
   min-width:44px;height:44px;padding:0 2px;flex-direction:column;gap:5px;

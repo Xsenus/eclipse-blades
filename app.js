@@ -768,10 +768,11 @@ function selectRecordSlot(index) {
 }
 function recordingMenu() {
   recordSource=dialog;
-  const live=match?.drill==='recording';
+  const live=view==='fight' && match?.drill==='recording';
   recordChoice=live ? match.recordSlot:latestRecording(save);
   recordLoopDraft=canCycleRecordings() && (live?!!match.recordLoop:save.lastTraining?.recordLoop===true);
-  const [player,enemy]=view==='home' ? ['bao','shen'].map(id=>heroes[heroIndex(id)]) : match.f.map(p=>p.hero);
+  const [player,enemy]=view==='home' ? ['bao','shen'].map(id=>heroes[heroIndex(id)]):
+    view==='stages' ? ids.map(id=>heroes[id]):match.f.map(p=>p.hero);
   const face=h=>`<img src="assets/thumbs/${h.portrait}.webp" alt="">`;
   panel('recorder','Запись команд',`
     <div class="recDuel">
@@ -793,7 +794,9 @@ function beginRecording(play,index=recordChoice,loop=recordLoopDraft) {
     ids=[heroIndex('bao'),heroIndex('shen')];
     selecting=0;
     arena=arenaIndex('market');
-    launch({drill:'recording',recordSlot:index,recordLoop,fromLink:true,fresh:!play});
+  }
+  if (view==='home' || view==='stages') {
+    launch({drill:'recording',recordSlot:index,recordLoop,fromLink:view==='home',fromArena:view==='stages',fresh:!play});
     return;
   }
   if (!match?.practice) return;
@@ -1554,10 +1557,13 @@ function stages() {
     keepArt(pair);
     pair.forEach(prepareArt);
   },200);
+  const start=btn('battle','Начать бой',true,'duel');
+  const controls=mode==='training'
+    ? `<div class="practiceStart">${btn('arenaRecord','Записи',false,'record')}${start}</div>` : start;
   change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${catalogTools('stage')}${toolset()}</header>
     ${catalog(arenas,'stage',arena)}
     <footer><div class="chosenArena"><small>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</small>
-      <b>${arenas[arena].name}</b></div>${catalogNav()}${btn('battle','Начать бой',true,'duel')}</footer>`, arenaPreview(arenas[arena]));
+      <b>${arenas[arena].name}</b></div>${catalogNav()}${controls}</footer>`, arenaPreview(arenas[arena]));
   openCatalog();
   // Only a deliberate selection starts a full panorama. Scrolling, opening
   // the catalogue and several quick changes only need the small previews.
@@ -1861,7 +1867,7 @@ async function launch(replay=null) {
   } catch {
     if (token===loadToken) {
       keepArt(new Set(Object.keys(art).filter(key=>ready(art[key]))));
-      panel('error','Ошибка загрузки',btn(replay?.fromLink?'recordLink':replay?'trainingReplay':'battle','Повторить',true)+btn('home','Главное меню'),false);
+      panel('error','Ошибка загрузки',btn(replay?.fromLink?'recordLink':replay?.fromArena?'recoverArena':replay?'trainingReplay':'battle','Повторить',true)+btn('home','Главное меню'),false);
     }
     return;
   }
@@ -2060,6 +2066,8 @@ function activate(command) {
       if (mode==='survival') $('.rules strong').textContent='Рекорд · '+save.records[save.level];
       break;
     case 'exercises': exercises(); break;
+    case 'recoverArena': stages(); recordingMenu(); break;
+    case 'arenaRecord': if (view==='stages' && mode==='training') recordingMenu(); break;
     case 'recordLink': home(); recordingMenu(); break;
     case 'recording': recordingMenu(); break;
     case 'recordMode': chooseRecordMode(index==='cycle'); break;
