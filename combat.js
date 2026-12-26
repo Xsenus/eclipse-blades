@@ -1313,8 +1313,12 @@ class Match {
       stats.lenses++;
       if (attack===lensCoreHit) {
         stats.lensCores++;
+        if (!p.side && (this.practice || this.trial)) this.say(p,'ТОЧНО В ЦЕНТР');
         this.effect('lensCore',p,p.hero.color,p.lensX,0);
         this.sound('lensCore');
+      } else if (!p.side && (this.practice || this.trial)) {
+        this.say(p,(o.x-p.x)*p.dir>lensSpec.range+lensSpec.core ? 'ПОДОЙДИ БЛИЖЕ':
+          (o.x-p.lensX)*p.dir>0 ? 'ЧУТЬ ПОЗЖЕ':'ЧУТЬ РАНЬШЕ');
       }
     }
     if (pollen) {
@@ -1889,6 +1893,16 @@ class Match {
       this.effect('jawsSnap',p,p.hero.color,p.x+95*p.dir,p.y+100);
       this.sound('jawsSnap');
     } else if (plan.lensX!=null) {
+      // Coach only a timing miss. A well aimed shot that gets parried is
+      // already explained by the defender's cue, not by the aim guide.
+      if (!p.side && (this.practice || this.trial) && !plan.hit) {
+        const o=this.f[1],ahead=(o.x-p.x)*p.dir;
+        this.say(p,ahead<0 ? 'ЦЕЛЬ ПОЗАДИ':
+          ahead>lensSpec.range+lensSpec.radius ? 'ПОДОЙДИ БЛИЖЕ':
+          o.y>lensSpec.height ? 'ЦЕЛЬ ВЫСОКО':
+          p.lensX==null ? 'ПОВТОРИ НА ×2':
+          (o.x-plan.lensX)*p.dir>0 ? 'ЖМИ ПОЗЖЕ':'ЖМИ РАНЬШЕ');
+      }
       p.lensX=plan.lensX;
       p.lensReady=false;
       this.effect('lensFlash',p,p.hero.color,p.lensX,0);

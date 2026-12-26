@@ -218,3 +218,27 @@ test('Все три звезды «Последнего маяка» дости�
     assert.ok(!t.earned(m));
   }
 });
+
+test('На тренировке Финн отличает промах по времени от большой дистанции и защиты',()=>{
+  for (const dir of [1,-1]) for (const [gap,tick,cue] of [
+    [510,60,'ЧУТЬ ПОЗЖЕ'],[510,84,'ЧУТЬ РАНЬШЕ'],[950,114,'ПОДОЙДИ БЛИЖЕ'],
+    [510,32,'ЖМИ ПОЗЖЕ'],[510,91,'ЖМИ РАНЬШЕ'],[510,72,'ТОЧНО В ЦЕНТР'],
+    [510,114,'ПОВТОРИ НА ×2'],[1050,114,'ПОДОЙДИ БЛИЖЕ']
+  ]) {
+    const m=bout(gap,0,0,'training'),[p,o]=m.f;
+    m.ai=()=>({});
+    if (dir<0) [p.x,o.x]=[o.x,p.x];
+    cast(m);
+    step(m,tick);
+    if (tick!==114) cast(m);
+    assert.equal(p.label,cue,String(dir)+' / '+tick);
+  }
+  const blocked=bout(510,0,0,'training');
+  blocked.ai=()=>block;
+  cast(blocked);
+  step(blocked,72);
+  cast(blocked);
+  assert.equal(blocked.stats[0].lenses,0);
+  assert.notEqual(blocked.f[0].label,'ТОЧНО В ЦЕНТР');
+  assert.equal(blocked.f[1].label,'БЛОК');
+});

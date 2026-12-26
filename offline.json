@@ -1,6 +1,6 @@
 {
-  "version": "bb2fce6569a2037d13620da51772efef585f6b1cc7f0d81964077d69bfaa2084",
-  "bytes": 59551588,
+  "version": "d7636de42e80adece89971f84dd0ce3681406abf514b44881bd99bb945b3904d",
+  "bytes": 59552513,
   "files": [
     {
       "url": "app.js",
@@ -1604,8 +1604,8 @@
     },
     {
       "url": "combat.js",
-      "bytes": 160207,
-      "hash": "ba873ae90688192c5720772fef1e6996b4faee1db8344f119f68168fde61151b"
+      "bytes": 161132,
+      "hash": "040f91feaf445eb6b0db431f5ebce3b20a0648c2a5db1cf27b0d5fa489de5282"
     },
     {
       "url": "data.js",
