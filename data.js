@@ -78,6 +78,11 @@ const drawSpec={wind:.225, open:.32, close:.54, auto:.65, end:1.05, recovery:.4,
   range:1080, height:110, y:120, damage:16, boostDamage:27, push:315};
 const ramSpec={start:.25, wind:.75, end:1.15, recovery:.4, advance:600, speed:1200,
   range:160, height:105, boostAt:320, damage:18, boostDamage:27, push:445, launch:325};
+const javelinSpec={mark:.15, throw:.25, wind:.65, end:1.05, reach:760, radius:135, core:58,
+  damage:16, coreDamage:25, push:270, launch:210};
+const stompSpec={wind:.3, open:.35, close:.8, end:.9, range:260, height:84, damage:13, push:175, stun:.18};
+const stompWave={wind:.9, end:1.35, offset:60, radius:60, range:620, speed:1500, height:90,
+  damage:17, push:410, launch:355};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -201,7 +206,13 @@ const heroes = [
     special:'Дуэль', skill:'Отпусти молнию на золотой вспышке, чтобы нанести 27 урона. Касание и передержка дают 16. Пулю можно блокировать.' },
   { id:'hank', portrait:'p40', sheet:'f40', ability:'ram', aiRange:ramSpec.advance+ramSpec.range,
     name:'Хэнк', title:'Бронированный бизон', color:'#43edff', speed:316, power:1,
-    special:'Таран', skill:'Вблизи бьёт рогами, а с разбега пробивает блок. Перепрыгни Таран или парируй на подлёте.' }
+    special:'Таран', skill:'Вблизи бьёт рогами, а с разбега пробивает блок. Перепрыгни Таран или парируй на подлёте.' },
+  { id:'rhea', portrait:'p41', sheet:'f41', ability:'javelin', aiRange:javelinSpec.reach+javelinSpec.radius,
+    name:'Рея', title:'Копейщица', color:'#6deaff', speed:351, power:1,
+    special:'Громовержец', skill:'Копьё зовёт молнию. В центре метки она наносит 25 урона, по краям 16. Уйди рывком или поставь блок.' },
+  { id:'minos', portrait:'p42', sheet:'f42', ability:'stomp', aiRange:stompWave.range,
+    name:'Минос', title:'Минотавр', color:'#ff8942', speed:325, power:1,
+    special:'Топот', skill:'Бьёт копытом вблизи. Нажми молнию ещё раз на ×2, чтобы пустить волну даже после промаха. Прыгни или поставь блок.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -244,7 +255,9 @@ const arenas = [
   {id:'bamboo', name:'Бамбуковая роща', art:'a37', thumb:'thumbs/a37'},
   {id:'palace', name:'Дворец дракона', art:'a38', thumb:'thumbs/a38'},
   {id:'canyon', name:'Красный каньон', art:'a39', thumb:'thumbs/a39'},
-  {id:'saloon', name:'Золотой салун', art:'a40', thumb:'thumbs/a40'}
+  {id:'saloon', name:'Золотой салун', art:'a40', thumb:'thumbs/a40'},
+  {id:'summit', name:'Вершина Олимпа', art:'a41', thumb:'thumbs/a41'},
+  {id:'maze', name:'Лабиринт Миноса', art:'a42', thumb:'thumbs/a42'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
@@ -438,6 +451,17 @@ const westLevels=[
     hint:'Начни Таран издалека, чтобы Хэнк успел разогнаться.',
     goal:'Попади с разбега',report:m=>'Удары с разбега · '+m.stats[0].bullRushes,earned:m=>m.stats[0].bullRushes>0}
 ];
+const olympusLevels=[
+  {id:'bolt',title:'Удар с небес',player:'rhea',enemy:'golem',stage:'summit',startGap:850,
+    hint:'Брось копьё на сигнале «БОЙ!», пока Гран идёт к тебе.',
+    goal:'Попади молнией',report:m=>'Попадания молнией · '+m.stats[0].javelins,earned:m=>m.stats[0].javelins>0},
+  {id:'tremor',title:'Дрожь земли',player:'minos',enemy:'tar',stage:'maze',startGap:215,
+    hint:'Нажми молнию вблизи, чтобы ударить копытом.',
+    goal:'Попади копытом',report:m=>'Удары копытом · '+m.stats[0].stomps,earned:m=>m.stats[0].stomps>0},
+  {id:'aftershock',title:'Второй толчок',player:'minos',enemy:'atlas',stage:'summit',startGap:520,
+    hint:'Нажми молнию издали, отпусти и нажми ещё раз на ×2.',
+    goal:'Попади второй волной',report:m=>'Попадания волной · '+m.stats[0].aftershocks,earned:m=>m.stats[0].aftershocks>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
@@ -455,7 +479,8 @@ const trialRoutes=[
   {id:'depths',title:'Тайны глубин',short:'Бездна',stages:depthsLevels},
   {id:'orbit',title:'Звёздный рубеж',short:'Орбита',stages:orbitLevels},
   {id:'dragon',title:'Сердце дракона',short:'Дракон',stages:dragonLevels},
-  {id:'west',title:'Дикий Запад',short:'Запад',stages:westLevels}
+  {id:'west',title:'Дикий Запад',short:'Запад',stages:westLevels},
+  {id:'olympus',title:'Гроза Олимпа',short:'Олимп',stages:olympusLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},

@@ -67,6 +67,15 @@ const {chromium}=require('playwright');
     await page.setViewportSize({width:844,height:390});
     await page.evaluate(()=>resize());
     assert.deepEqual(await frames(1,17),balanced);
+    // Two isolated long frames and a recovery must not reduce the field.
+    assert.deepEqual(await frames(2,33),balanced);
+    assert.deepEqual(await frames(10,17),balanced);
+    assert.deepEqual(await frames(8,33),balanced);
+    assert.deepEqual(await frames(1,33),[960,540,true]);
+    assert.deepEqual(await frames(14,17),[960,540,true]);
+    assert.equal(await page.evaluate(()=>save.lightGraphics===true),false);
+    await page.evaluate(async()=>{await launch();tick(0);});
+    assert.deepEqual(await frames(1,17),native);
     assert.deepEqual(await frames(5,100),[960,540,true]);
     await page.evaluate(async()=>{await launch();tick(0);});
     assert.deepEqual(await frames(1,17),native);
