@@ -1376,16 +1376,17 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   }
   .trainingReplay{max-width:none;min-height:52px}
 }
-@media(max-width:450px) and (aspect-ratio > 9/10) {
+@media(max-width:500px) and (aspect-ratio > 9/10) {
   .select footer.trainingFooter{gap:3px}
   .trainingFooter .catalogNav{gap:2px}
   .trainingFooter .catalogNav span{min-width:2.2em;font-size:11px}
-  .trainingReplay{flex:1.5;padding-inline:2px}
+  .trainingReplay{flex:1.9;padding-inline:2px}
   .select footer.trainingFooter .bar{padding-inline:3px;font-size:11px}
   .trainingFooter .bar svg{display:none}
 }
 @media(max-width:365px) and (aspect-ratio > 9/10) {
   .trainingReplay svg{display:none}
+  .trainingReplay strong{font-size:1em}
 }
 
 /* Tapping the page count jumps across the roster without fetching intermediate art. */
