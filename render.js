@@ -350,12 +350,12 @@ function line(x,y,x2,y2,width,color) {
 // Reuse local, unscaled gradients under the current camera transform. Keep
 // animated radii / positions out of the cache and bound it across new heroes.
 const glowFills=new Map();
-function glow(x,y,r,color) {
+function glow(x,y,r,color,gfx=ctx) {
   const key=Number.isInteger(x) && Number.isInteger(y) && Number.isInteger(r)
     ? x+','+y+','+r+color:null;
   let g=glowFills.get(key);
   if (!g) {
-    g=ctx.createRadialGradient(x,y,0,x,y,r);
+    g=gfx.createRadialGradient(x,y,0,x,y,r);
     g.addColorStop(0,color);
     g.addColorStop(1,color.slice(0,7)+'00');
     if (key) {
@@ -363,8 +363,8 @@ function glow(x,y,r,color) {
       glowFills.set(key,g);
     }
   }
-  ctx.fillStyle=g;
-  ctx.fillRect(x-r,y-r,2*r,2*r);
+  gfx.fillStyle=g;
+  gfx.fillRect(x-r,y-r,2*r,2*r);
 }
 // Local coordinates start at the grip. The two bevels remain readable
 // against both the luminous upper gardens and the dark forge.
@@ -2414,6 +2414,57 @@ function wharfBackdrop(bg,match,dx,portrait=false) {
   }
   ctx.restore();
 }
+// Fixed light pools flicker by opacity alone. When the portrait camera
+// holds, rasterize just the visible part once in native canvas pixels.
+// Keep animated or rotating gradients on their normal drawing path.
+function clearStageLights(view) {
+  if (!view?.lights) return;
+  for (const tile of view.lights.values()) tile.layer.width=0;
+  view.lights.clear();
+  view.lightPixels=0;
+}
+function stageLight(x,y,r,color) {
+  const view=stillView;
+  if (!view?.valid || view.lightsDisabled) return glow(x,y,r,color);
+  const tiles=view.lights??=new Map();
+  const key=x+','+y+','+r+color;
+  let tile=tiles.get(key);
+  if (!tile) {
+    const m=ctx.getTransform();
+    if (m.b || m.c || m.a<=0 || m.d<=0) return glow(x,y,r,color);
+    const left=Math.max(0,Math.floor(m.a*(x-r)+m.e));
+    const top=Math.max(0,Math.floor(m.d*(y-r)+m.f));
+    const w=Math.min(canvas.width,Math.ceil(m.a*(x+r)+m.e))-left;
+    const h=Math.min(canvas.height,Math.ceil(m.d*(y+r)+m.f))-top;
+    if (w<=0 || h<=0) return;
+    // At most 1 MiB of extra RGBA pixels for the active stage.
+    const pixels=(view.lightPixels||0)+w*h;
+    if (pixels>262144) return glow(x,y,r,color);
+    const layer=document.createElement('canvas');
+    layer.width=w;
+    layer.height=h;
+    const g=layer.getContext('2d');
+    const disable=()=>{
+      view.lightsDisabled=true;
+      clearStageLights(view);
+    };
+    if (!g || g.isContextLost?.()) {
+      layer.width=0;
+      disable();
+      return glow(x,y,r,color);
+    }
+    layer.addEventListener('contextlost',disable);
+    g.setTransform(m.a,0,0,m.d,m.e-left,m.f-top);
+    glow(x,y,r,color,g);
+    tile={layer,left,top};
+    tiles.set(key,tile);
+    view.lightPixels=pixels;
+  }
+  ctx.save();
+  ctx.resetTransform();
+  ctx.drawImage(tile.layer,tile.left,tile.top);
+  ctx.restore();
+}
 // Keep all motion above the playing surface and use the match clock, so
 // pausing the game also stops wind and the distant induction arcs.
 function mountainWeather(stage,time) {
@@ -2422,7 +2473,7 @@ function mountainWeather(stage,time) {
   if (stage==='forge') {
     const phase=t%6.4;
     for (const x of [130,1120]) {
-      glow(x,490,247,'#ff5b183e');
+      stageLight(x,490,247,'#ff5b183e');
       for (let i=0;i<24;i++) {
         const u=(t*(.18+.01*(i%4))+i*.618)%1;
         ctx.globalAlpha=(1-u)*.85;
@@ -2435,7 +2486,7 @@ function mountainWeather(stage,time) {
       const a=(phase-5.8)/.6;
       ctx.globalAlpha=Math.sin(a*Math.PI)*.54;
       const x=Math.floor(t/6.4)%2 ? 328:980;
-      glow(x,95,225,'#96caff99');
+      stageLight(x,95,225,'#96caff99');
       let px=x,py=-20;
       for(let i=1;i<13;i++){
         const nx=x+Math.sin(i*9.1+Math.floor(a*4))*19+4*i;
@@ -2501,7 +2552,7 @@ function tideWeather(stage,t,dx) {
   } else {
     const cx=1060-dx,cy=148;
     ctx.globalAlpha=.4+.21*Math.sin(t*1.8);
-    glow(cx,cy,173,'#ffb83a90');
+    stageLight(cx,cy,173,'#ffb83a90');
     ctx.translate(cx,cy);
     ctx.rotate(t*.13);
     ctx.beginPath();
@@ -2579,7 +2630,7 @@ function skyWeather(stage,t,dx) {
   if (stage==='clouds') {
     const x=961-dx;
     ctx.globalAlpha=.5+.2*Math.sin(t*1.8);
-    glow(x,114,121,'#fffba9c9');
+    stageLight(x,114,121,'#fffba9c9');
     ctx.globalAlpha=.65;
     ctx.beginPath();
     for(let i=0;i<9;i++) {
@@ -2601,7 +2652,7 @@ function skyWeather(stage,t,dx) {
   } else {
     const x=1075-dx;
     ctx.globalAlpha=.47+.2*Math.sin(2*t);
-    glow(x,247,154,'#d79affb8');
+    stageLight(x,247,154,'#d79affb8');
     for(let i=0;i<28;i++) {
       const y=586-(t*(19+i%11)+163*i)%584;
       const cx=(i*2053%1320)-dx*.6+Math.sin(i+t*.61)*17;
@@ -2713,7 +2764,7 @@ function sandsWeather(stage,t,dx) {
   } else {
     // Sunlit sand moves in low, trailing gusts across the gate.
     ctx.globalAlpha=.4+.12*Math.sin(t*2);
-    glow(646-dx,99,202,'#ffe183');
+    stageLight(646-dx,99,202,'#ffe183');
     ctx.strokeStyle='#ffe196';
     ctx.beginPath();
     for(let i=0;i<43;i++) {
@@ -2756,8 +2807,8 @@ function northWeather(stage,t,dx) {
   } else {
     for (const x of [204,1081]) {
       ctx.globalAlpha=.86+.12*Math.cos(t*9+x);
-      glow(x,432,112,'#ff84049d');
-      glow(x,442,46,'#ffec79e3');
+      stageLight(x,432,112,'#ff84049d');
+      stageLight(x,442,46,'#ffec79e3');
       for (let i=0;i<21;i++) {
         const a=(t*(.45+.05*(i%5))+i*.381)%1;
         const pos=x+32*Math.cos(7*a+i*9);
@@ -3292,6 +3343,7 @@ function paintPanorama(g,stage,bg,dx) {
 // The transparent layer preserves the original alpha on the first four maps.
 let stillView;
 function releasePanorama() {
+  clearStageLights(stillView);
   if (stillView?.surface) stillView.surface.canvas.width=0;
   stillView=null;
 }
@@ -3304,6 +3356,7 @@ function drawPanorama(stage,bg,dx,portrait) {
   const m=ctx.getTransform(),p=view.matrix;
   if (!p || view.dx!==dx || view.stage!==stage ||
       m.a!==p.a || m.b!==p.b || m.c!==p.c || m.d!==p.d || m.e!==p.e || m.f!==p.f) {
+    clearStageLights(view);
     view.matrix=m;
     view.stage=stage;
     view.dx=dx;
