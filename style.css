@@ -1311,10 +1311,31 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 .recDuel b{display:block;font:1.12em Russo,sans-serif;color:#ffd576}
 .recDuel div:last-of-type b{color:#96eeff}
 .recDuel svg{color:#769bc2}
-.recTip{display:grid;gap:.7em;padding:.86em;background:#061224a6;border:1px solid #718cb844;border-radius:10px}
-.recTip p{display:flex;align-items:center;gap:.7em;line-height:1.4}
-.recTip svg{flex:none;color:var(--blue);height:1.45em;width:1.45em}
-.recTip p:first-child svg,.recTip strong{color:#ffcf74}
+.recSlots,.recPreview,.recActions{display:grid;gap:.55em;width:100%}
+.recSlots{grid-template-columns:repeat(3,minmax(0,1fr))}
+.recSlots button{
+  display:grid;justify-items:center;gap:.4em;min-height:65px;padding:.65em .16em;
+  border:1px solid #466380;border-radius:9px;background:#06172bbf;color:#c4d7ec;
+}
+.recSlots b{font:400 clamp(13px,3.65vw,16px) Russo,Arial,sans-serif}
+.recSlots span{display:flex;gap:.22em;align-items:center;min-height:21px;font-size:12px}
+.recSlots svg{width:clamp(17px,4.6vw,20px);height:20px;color:#96e6ff}
+.recSlots [aria-pressed=true]{
+  background:linear-gradient(150deg,#533826,#252235);
+  border-color:#ffce72;box-shadow:inset 0 0 0 1px #ffce72;color:#ffdc8e;
+}
+.recSlots [aria-pressed=true] svg{color:#ffdd93}
+.recPreview{align-items:center;padding:.85em;background:#061224a6;border:1px solid #718cb844;border-radius:10px}
+.recPreview p{display:flex;align-items:center;gap:.7em;line-height:1.38}
+.recPreview p svg{flex:none;color:var(--blue);height:1.45em;width:1.45em}
+.recPreview p:first-child svg,.recPreview strong{color:#ffcf74}
+.recScale div{display:flex;align-items:center;justify-content:space-between;font-size:.86em;color:#bfdbef}
+.recScale b{color:#ffcf74}
+.recScale svg{
+  width:100%;height:21px;margin-top:7px;border-radius:3px;color:#ffcc71;background:
+  repeating-linear-gradient(90deg,#a6cdea5c 0 1px,transparent 1px 25%),#173450;
+}
+.recActions .bar{min-width:0}
 .lesson.recBar{
   --ink:#8eefff;font-size:clamp(12px,1.7dvh,15px);
   width:min(96%,358px);padding:0;border:0;gap:6px;flex-wrap:nowrap;
@@ -1332,12 +1353,13 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 .recStatus i{position:absolute;inset:auto 0 0;height:3px;transform-origin:left;transform:scaleX(var(--elapsed));background:currentColor}
 .recInput{gap:0;padding-left:.16em}
 .recInput div{flex:1;display:flex;align-items:center;justify-content:center;gap:.27em}
-.recInput button{height:44px;width:44px;pointer-events:auto;touch-action:none;color:#ffaf81;background:#723d3647;border-radius:0 7px 7px 0}
+.recInput button{height:44px;width:44px;gap:2px;font-weight:800;pointer-events:auto;touch-action:none;color:#ffaf81;background:#723d3647;border-radius:0 7px 7px 0}
 .recInput button:active{background:#ad4723}
-.recInput button svg{width:22px;height:22px}
+.recInput button svg{width:17px;height:17px}
 .recInput kbd{padding:.26em;color:var(--ink)}
 .recInput kbd:not(:last-child){color:#d0e4ff;background:#0c2237}
 .recInput kbd:last-child{border-color:var(--ink)}
+.recInput kbd.recNext{color:#24170a;border:1px solid #fff2ac;background:#ffd271;box-shadow:0 0 9px #ffb64a44}
 .recDuel div{min-width:0}
 .recDuel div b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(aspect-ratio > 9/10) {
@@ -1345,15 +1367,33 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .fight:has(.recBar) .battleTools .round{width:44px;height:44px}
   .lesson.recBar{width:min(96%,420px);gap:58px}
 }
-@media(max-height:480px) {
-  .panel.recorder{width:min(540px,100vw - var(--edge-pad)*2);padding:.35em .9em .65em;gap:.48em;display:grid;grid-template-columns:1fr 1fr}
+@media(max-height:700px) and (max-aspect-ratio:9/10){
+  .panel.recorder{padding:.65em .8em;gap:.64em}
+  .recorder .round{top:.65em}
+  .recPreview{padding:.64em;font-size:13px}
+}
+@media(max-height:510px){
+  .panel.recorder{width:min(540px,100vw - var(--edge-pad)*2);padding:.35em .85em .72em;gap:.5em}
   .recorder .round{top:.35em}
-  .recorder h2,.recDuel,.recTip,.recorder>small,.recorder .bar:only-of-type,.recorder [data-do=newRecord].gold{grid-column:1/-1;justify-content:center}
   .recorder .bar{font-size:13px;gap:.6em;padding:.36em .64em}
-  .recDuel{grid-template-columns:auto auto auto auto auto;gap:1em}
-  .recDuel img{width:3em}
-  .recTip{grid-template-columns:1fr 1fr;padding:.55em;font-size:13px}
-  .recTip p{gap:.41em;line-height:1.28}
+  .recActions{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+  .recDuel{grid-template-columns:auto auto auto auto auto;justify-content:center;gap:.8em}
+  .recDuel img{width:2.85em}
+  .recSlots button{min-height:54px;gap:.2em;padding:.35em 0}
+  .recSlots b{font-size:14px}
+  .recPreview{grid-template-columns:1fr 1fr;padding:.52em;gap:.75em;font-size:13px}
+  .recPreview p{gap:.4em;line-height:1.25}
+}
+@media(max-height:350px){
+  .panel.recorder{gap:5px;padding-bottom:7px}
+  .recDuel img{width:2.35em}
+  .recDuel small{display:none}
+  .recSlots button{min-height:50px}
+}
+@media(max-height:510px) and (max-width:450px){
+  .recActions .bar svg:last-child{display:none}
+  .recActions .bar{gap:.4em;letter-spacing:0}
+  .recPreview{font-size:12px}
 }
 
 .packUpdate [data-do="offline"]::after{
