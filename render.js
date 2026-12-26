@@ -144,6 +144,8 @@ const sheetImage=hero=>battleImage(hero.sheet);
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  onyx:[[117,77],[115,79],[125,50],[117,84],[43,54],[132,71],[43,139],[106,20],[59,26],[90,135],[132,106],[101,85],[127,71],[71,140],[120,110],[101,24],[117,87],[76,101],[66,123],[70,140]],
+  ameta:[[107,50],[103,55],[115,46],[109,67],[114,71],[133,47],[45,143],[104,16],[78,16],[100,144],[137,79],[89,78],[115,69],[88,143],[85,142],[99,21],[118,69],[121,66],[138,55],[118,36]],
   rosa:[[103,71],[109,82],[108,50],[92,42],[34,39],[132,58],[115,140],[94,18],[84,22],[96,143],[132,76],[80,87],[111,62],[79,144],[107,143],[88,15],[28,34],[57,18],[137,49],[131,123]],
   bao:[[119,80],[113,78],[118,36],[104,42],[34,42],[132,54],[126,135],[115,26],[91,29],[121,107],[135,66],[15,69],[117,61],[41,140],[120,142],[106,22],[124,49],[121,141],[121,22],[134,80]],
   nina:[[102,49],[107,67],[110,58],[98,34],[58,56],[136,52],[88,141],[117,18],[74,14],[99,110],[138,78],[110,93],[124,67],[81,146],[84,105],[102,27],[117,138],[103,94],[130,130],[122,41]],
@@ -216,6 +218,14 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if (p.hero.ability==='prism') {
+        const t=n+1e-9;
+        return [t<.125?16:t<prismSpec.wind?17:t<prismSpec.open?18:19,0];
+      }
+      if (p.hero.ability==='shell') {
+        const t=n+1e-9;
+        return [t<.10?16:t<shellSpec.start?17:p.struck && t>=p.shell.wind+.125?19:18,0];
+      }
       if (p.hero.ability==='pepper') {
         const t=n+1e-9;
         return [t<.15?16:t<pepperSpec.wind?17:t<.65?18:19,0];
@@ -1852,6 +1862,132 @@ function templeImpact({type,dir,seed},u,c) {
 // The inner ellipse and outer rim use the actual two damage radii.
 const thunderGlyph=new Path2D('M5 -28L-20 4H-3L-8 30L20 -5H3L14 -28Z');
 const skyBolt=new Path2D('M-12 -805L44 -605L9 -620L56 -430L10 -447L34 -312L-18 -243L26 -254L-17 -115L5 -128L0 0 M31 -310L124 -410L112 -378L178 -450 M-12 -120L-108 -226L-94 -218L-151 -314');
+// Cut glass shares a silhouette across the cast, projectile and impact chips.
+// The bright ridge stays on one edge as the prism tumbles.
+const facetOutline=new Path2D('M-40 0L-13 -24H16L40 0L13 24H-16Z');
+const facetTop=new Path2D('M-40 0L-13 -24H16L-5 0Z');
+const facetSide=new Path2D('M-5 0L16 -24L40 0L13 24Z');
+const facetBottom=new Path2D('M-40 0H-5L13 24H-16Z');
+const facetEdge=new Path2D('M-30 -3L-12 -20H7L-10 -13Z');
+function cutCrystal(tint,gold=false) {
+  ctx.lineJoin='round';
+  ctx.fillStyle=gold?'#ffca41':tint;ctx.fill(facetOutline);
+  ctx.fillStyle='#fff9';ctx.fill(facetTop);
+  ctx.fillStyle=gold?'#ff853c':'#8029c4';ctx.fill(facetBottom);
+  ctx.fillStyle=gold?'#f49217':'#702aaea6';ctx.fill(facetSide);
+  ctx.fillStyle='#fff';ctx.fill(facetEdge);
+  ctx.strokeStyle=gold?'#5c190f':'#2a1049';ctx.lineWidth=7;ctx.stroke(facetOutline);
+  ctx.strokeStyle=gold?'#fff59c':'#ffecff';ctx.lineWidth=3;ctx.stroke(facetOutline);
+  line(-5,0,37,0,2.5,'#fffbd9');
+  line(-5,0,14,22,2,'#fffb');
+}
+function prismFlight(p,tint) {
+  const r=p.prism,gold=r.boosted,c=gold?'#ffbf27':tint;
+  const sign=r.dir;
+  const length=Math.min(147,Math.abs(r.x-(r.returning?r.turn:r.start)));
+  ctx.save();
+  ctx.translate(r.x,floorY-r.y);
+  ctx.scale(sign,1);
+  if (length>3) {
+    for (let j=-1;j<=1;j++) {
+      ctx.beginPath();
+      ctx.moveTo(-length,16*j);
+      ctx.quadraticCurveTo(-length*.6,j*35*Math.cos(15*r.elapsed),0,0);
+      ctx.lineWidth=j===0?10:4;ctx.strokeStyle=j===0?c+'ac':'#fff2ffb0';ctx.stroke();
+    }
+    for (let i=0;i<6;i+=sceneryStep(i)) {
+      const u=(r.elapsed*3+i*.17)%1;
+      const x=-u*length,y=(i%2===0?1:-1)*(11+12*Math.sin(i+u*6));
+      line(x,y,x-9,y,5-u*3,i%2?'#fff':c);
+    }
+  }
+  glow(0,0,gold?93:76,c+'cc');
+  if (gold || p.prismReady) {
+    ctx.save();ctx.rotate(-r.elapsed*6);
+    for (let n=0;n<4;n++) {
+      ctx.rotate(Math.PI/2);
+      ctx.beginPath();ctx.arc(0,0,46,.2,1.14);
+      ctx.lineWidth=8;ctx.strokeStyle=gold?'#ff7c16':'#602995';ctx.stroke();
+      ctx.lineWidth=3;ctx.strokeStyle=gold?'#fff6a9':'#ffdc60';ctx.stroke();
+      if (gold) {
+        line(52,0,66,0,6,'#ffe673');
+        line(58,-6,58,6,3,'#fff');
+      }
+    }
+    ctx.restore();
+  }
+  ctx.rotate((reduceWharfMotion.matches ? .05:r.elapsed*8)*(r.returning?-1:1));
+  cutCrystal(c,gold);
+  ctx.restore();
+}
+function prismTell(p,tint) {
+  const r=p.prism,x=r?.turn??clamp(p.x+p.dir*prismSpec.reach,30,1250);
+  if (r?.returning) return;
+  const c=r?.boosted?'#ffd144':p.prismReady?'#fff7af':tint;
+  ctx.save();ctx.translate(x,floorY-prismSpec.y);ctx.scale(p.dir,1);
+  ctx.lineCap='round';
+  // The hooked arrow points back to the caster at the turn.
+  ctx.beginPath();ctx.moveTo(-31,-47);ctx.bezierCurveTo(38,-47,38,47,-31,47);
+  ctx.lineWidth=8;ctx.strokeStyle='#140c39b8';ctx.stroke();
+  ctx.lineWidth=3.5;ctx.strokeStyle=c;ctx.stroke();
+  line(-32,47,-17,34,4,c);line(-32,47,-17,60,4,c);
+  ctx.restore();
+}
+// Roll by distance travelled. The contact point is one radius below the hub.
+// The shell art remains legible at reduced motion and at the low pixel tier.
+function rollingShell(p,sheet,tint) {
+  const r=p.shell,gold=r.boosted,c=gold?'#ffce4d':tint;
+  ctx.save();ctx.translate(0,-48);
+  glow(0,0,74,c+'b2');
+  for (let i=0;i<5;i++) {
+    const x=(r.travel*.22+i*21)%64, y=-30+i*14;
+    line(-27-x,y,-55-x,y,2+i%2*2,i%2?'#efffff':c);
+  }
+  ctx.rotate(reduceWharfMotion.matches?0:r.travel/76);
+  ctx.beginPath();ctx.arc(0,0,48,0,TAU);
+  ctx.fillStyle='#082834';ctx.fill();
+  ctx.save();ctx.clip();
+  ctx.drawImage(sheet,384,1536,384,384,-72,-96,144,144);
+  ctx.restore();
+  ctx.lineJoin='round';
+  for (let j=0;j<10;j++) {
+    ctx.rotate(TAU/10);
+    ctx.beginPath();ctx.moveTo(36,-13);ctx.lineTo(54,-5);ctx.lineTo(45,15);ctx.lineTo(36,7);ctx.closePath();
+    ctx.fillStyle=j%2?'#0b2335':'#1e4351';ctx.fill();
+    ctx.lineWidth=1.4;ctx.strokeStyle=c;ctx.stroke();
+    line(43,-8,50,-5,2.6,'#fff');
+    line(50,-5,45,7,3,c);
+  }
+  ctx.restore();
+}
+function shellTell(p,tint) {
+  const r=p.shell,s=shellSpec;
+  const remaining=s.advance-(r?.travel||0);
+  const reach=Math.min(p.dir>0?1280-p.x:p.x,remaining+s.range);
+  const color=r?.boosted?'#ffcb45':tint;
+  ctx.save();ctx.translate(p.x,floorY-4);ctx.scale(p.dir,1);
+  line(0,0,reach,0,7,'#042437bd');line(0,0,reach,0,3,color);
+  for (let x=94;x<reach;x+=88) {
+    const c=x+(r?.travel||0)>=s.boostAt+s.range?'#ffe68a':color;
+    line(x,-28,x+11,-16,4,c);line(x,-4,x+11,-16,4,c);
+  }
+  ctx.restore();
+}
+function crystalImpact(effect,u,tint) {
+  const {type,seed}=effect;
+  const hot=type==='prismBoost'||type==='shellReady'||type==='shellGold';
+  const c=hot?'#ffcf34':tint;
+  const wind=type==='prismWind'||type==='shellWind',f=wind?1-u:1-(1-u)**3;
+  glow(0,0,70*(1-u)+25,c+'c0');
+  for (let i=0;i<9;i+=sceneryStep(i)) {
+    const a=i*TAU/9+seed;
+    const v=f*(88+32*Math.sin(i*19+seed));
+    const x=Math.cos(a)*v,y=Math.sin(a)*v+(wind?0:u*u*52);
+    ctx.save();ctx.translate(x,y);ctx.rotate(a+u*4);
+    const w=(.12+.1*(i%3))*(1-u*.75);
+    ctx.scale(w,w*.8);cutCrystal(c,hot);ctx.restore();
+  }
+}
 // Match the painted highlights on the fighters’ portraits.
 // Cache silhouettes once. The projectile pose is driven by simulation progress.
 const chiliBody=new Path2D('M-29 -6C-31 -22 -16 -28 -4 -17C9 -4 14 7 33 5Q41 4 34 10C12 29 -25 20 -29 -6Z');
@@ -3451,6 +3587,14 @@ function blade(p,frame,angle,color) {
     ctx.restore();
   }
   ctx.lineCap='round';
+  if (p.hero.ability==='prism' || p.hero.ability==='shell') {
+    if (p.hero.ability==='prism' && (frame===16 || frame===17)) {
+      glow(0,0,41,color+'cc');ctx.scale(.52,.52);ctx.rotate(p.time*7);
+      cutCrystal(color);
+    } else if (attackFor(p) && frame<16) glow(0,0,21,color+'bb');
+    ctx.restore();
+    return;
+  }
   if (p.hero.ability==='pepper' || p.hero.ability==='wok') {
     if (p.hero.ability==='wok') {
       if (p.action!=='special' && (!attackFor(p) || frame===6)) ctx.rotate(-angle);
@@ -3723,9 +3867,14 @@ function fighterArt(p,t,mirror) {
     ctx.rotate(roll);
     ctx.translate(0,73);
   } else if (p.action==='hurt') ctx.rotate(-.12*Math.sin(Math.min(1,p.time/.24)*Math.PI));
+  if (p.shell && frame===18) {
+    rollingShell(p,sheet,color);
+    ctx.restore();
+    return;
+  }
   if (p.wheel && frame>=17) wheelFlight(p,color);
   else if (p.piston || p.action==='dash' ||
-      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram','javelin','stomp','scarab','jaws','graffiti','uppercut','flock','vaultFall','bunny','spring','pepper','wok'].includes(p.hero.ability))) {
+      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram','javelin','stomp','scarab','jaws','graffiti','uppercut','flock','vaultFall','bunny','spring','pepper','wok','prism','shell'].includes(p.hero.ability))) {
     glow(0,-78,123,color+'77');
     for (let i=1;i<=3;i++) {
       ctx.globalAlpha=.21/i;
@@ -3862,6 +4011,8 @@ function particles(effect) {
   ctx.globalAlpha=1-u;
   if (type.startsWith('tempo') || type.startsWith('sand')) {
     sandsEffect(effect,u,color);
+  } else if (type.startsWith('prism') || type.startsWith('shell')) {
+    crystalImpact(effect,u,color);
   } else if (type.startsWith('pepper') || type.startsWith('wok')) {
     kitchenImpact(effect,u,color);
   } else if (type.startsWith('bunny') || type.startsWith('spring')) {
@@ -4512,6 +4663,42 @@ const moonRock=new Path2D('M-9 -14 L4 -15 L14 -5 L11 8 L-4 13 L-12 6 L-14 -4Z');
 const bambooLeaf=new Path2D('M-22 0Q-2 -11 22 0Q-4 8 -22 0Z');
 // Both panoramas move with the camera. Keep particles above the combat lane.
 const petal=new Path2D('M-8 0Q-3 -8 9 -2Q6 5 -8 0Z');
+function crystalWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  ctx.save();ctx.translate(-dx,0);
+  if (stage==='geode') {
+    ctx.globalAlpha=.42+.19*Math.sin(t*2.5);
+    stageLight(638,147,178,'#ff92d6bf');
+    stageLight(630,440,124,'#ffc6ff91');
+    for (let i=0;i<25;i+=sceneryStep(i)) {
+      const u=i*.56+t*.33;
+      const shine=Math.max(0,Math.sin(u*TAU))**6;
+      if (shine<.07) continue;
+      const x=i*283%1744-235,y=60+i*163%334,w=3+8*shine;
+      ctx.globalAlpha=shine;
+      line(x-w,y,x+w,y,1.8,'#ffe5ff');
+      line(x,y-w*1.4,x,y+w*1.4,2,'#fff9e9');
+    }
+    for (let i=0;i<24;i+=sceneryStep(i)) {
+      const x=155+(i*169)%920+14*Math.cos(i+t*2),y=448+i*29%105;
+      ctx.globalAlpha=.34+.28*Math.sin(i+t*4);
+      line(x,y,x+9+18*Math.sin(i),y,3,i%2?'#ffc6fe':'#82e8ff');
+    }
+  } else {
+    ctx.globalAlpha=.44+.12*Math.sin(t*1.7);
+    stageLight(1140,95,164,'#ffbb419e');
+    // Wind over the valley blows the maple leaves away from the temple.
+    for (let i=0;i<26;i+=sceneryStep(i)) {
+      const u=(t*.085+i*.618)%1;
+      const x=i*81%1632-343+u*320+42*Math.sin(i+5*u);
+      const y=540*u+24*Math.sin(t*2+i);
+      ctx.globalAlpha=.9*Math.sin(Math.PI*u);
+      ctx.fillStyle=i%2?'#f34125':'#ff9034';
+      ctx.beginPath();ctx.ellipse(x,y,8,2.8,3*u+i+Math.sin(i+t*3),0,TAU);ctx.fill();
+    }
+  }
+  ctx.restore();
+}
 function kitchenWeather(stage,t,dx) {
   if (reduceWharfMotion.matches) return;
   ctx.save();ctx.translate(-dx,0);
@@ -5106,6 +5293,7 @@ function neonWeather(stage,t,dx) {
   ctx.restore();
 }
 function weather(stage,t,dx) {
+  if (stage==='geode' || stage==='terrace') return crystalWeather(stage,t,dx);
   if (stage==='bistro' || stage==='market') return kitchenWeather(stage,t,dx);
   if (stage==='workshop' || stage==='railway') return toyboxWeather(stage,t,dx);
   if (stage==='castle' || stage==='chapel') return nocturneWeather(stage,t,dx);
@@ -5357,9 +5545,14 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
         low=Math.max(0,Math.min(low,end-pepperSpec.radius));
         high=Math.min(1280,Math.max(high,end+pepperSpec.radius));
       }
-      const x=p.pepper?.x??p.spring?.x??p.bunny?.x??p.flock?.x??p.rock?.x??p.javelinX??p.aftershock?.x??p.scarab?.x;
+      if (p.prism || (p.action==='special' && !p.struck && p.hero.ability==='prism')) {
+        const turn=p.prism?.turn??clamp(p.x+p.dir*prismSpec.reach,30,1250);
+        low=Math.max(0,Math.min(low,turn-65));
+        high=Math.min(1280,Math.max(high,turn+65));
+      }
+      const x=p.prism?.x??p.pepper?.x??p.spring?.x??p.bunny?.x??p.flock?.x??p.rock?.x??p.javelinX??p.aftershock?.x??p.scarab?.x;
       if (x==null) continue;
-      const r=p.pepper?47:p.spring?springSpec.radius:p.bunny?bunnySpec.radius:
+      const r=p.prism?65:p.pepper?47:p.spring?springSpec.radius:p.bunny?bunnySpec.radius:
         p.flock?flockSpec.radius:p.rock?vaultSpec.radius:p.scarab?scarabSpec.radius:p.aftershock?stompWave.radius:javelinSpec.radius;
       low=Math.max(0,Math.min(low,x-r));
       high=Math.min(1280,Math.max(high,x+r));
@@ -5420,6 +5613,10 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
     if (p.pepper || (p.action==='special' && !p.struck && p.hero.ability==='pepper')) {
       include(p.pepper?.x,47);
       include(p.pepper?.end??pepperX(p.x,p.dir),pepperSpec.radius);
+    }
+    if (p.prism || (p.action==='special' && !p.struck && p.hero.ability==='prism')) {
+      include(p.prism?.x,65);
+      include(p.prism?.turn??clamp(p.x+p.dir*prismSpec.reach,30,1250),65);
     }
     include(p.bunny?.x,bunnySpec.radius);
     include(p.spring?.x,springSpec.radius);
@@ -5486,7 +5683,7 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
   return {left,zoom:1280/width};
 }
 // Source Y where the far edge of the playable floor begins in each panorama.
-const boardEdges={bistro:387,market:385,workshop:387,railway:376,castle:426,chapel:410,yard:432,rooftop:407,delta:423,crypt:387,summit:426,maze:388,canyon:386,saloon:353,bamboo:450,palace:446,launch:476,lunar:476,reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
+const boardEdges={geode:360,terrace:381,bistro:387,market:385,workshop:387,railway:376,castle:426,chapel:410,yard:432,rooftop:407,delta:423,crypt:387,summit:426,maze:388,canyon:386,saloon:353,bamboo:450,palace:446,launch:476,lunar:476,reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
 function paintPanorama(g,stage,bg,dx) {
   if (boardEdges[stage.id]) {
     const edge=boardEdges[stage.id];
@@ -5631,6 +5828,8 @@ function drawMatch(match,shake,portrait=false) {
   for (const p of match.f) {
     const tint=matchTint(p,match);
     showMissedDash(p,match.clock,tint);
+    if (p.prism || (p.action==='special' && !p.struck && p.hero.ability==='prism')) prismTell(p,tint);
+    if (p.shell && !p.struck) shellTell(p,tint);
     if (p.pepper || (p.action==='special' && !p.struck &&
         (p.hero.ability==='pepper' || p.hero.ability==='wok'))) kitchenTell(p,tint);
     if (p.action==='special' && !p.struck &&
@@ -5696,6 +5895,7 @@ function drawMatch(match,shake,portrait=false) {
     if (p.falcon) huntingBird(p.falcon,matchTint(p,match));
     if (p.ball) roundShot(p.ball,matchTint(p,match));
     if (p.paintTime>0) paintStatus(p,matchTint(match.f[1-p.side],match));
+    if (p.prism) prismFlight(p,matchTint(p,match));
     if (p.pepper) pepperFlight(p.pepper,matchTint(p,match));
     if (p.bunny) bunnyFlight(p.bunny,matchTint(p,match));
     if (p.spring) springFlight(p,matchTint(p,match));

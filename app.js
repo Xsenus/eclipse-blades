@@ -100,7 +100,7 @@ function clearInput() {
     if (!p.side || match.mode==='versus') {
       p.tempoDown=false;
       p.pearlDown=false;
-      p.pepperDown=false;
+      p.pepperDown=p.prismDown=false;
     }
   }
   combatPads.forEach(pad=>queueCue(pad,''));
@@ -1078,7 +1078,8 @@ function centerTrialRoute() {
   const count=rail.children.length, width=rail.clientWidth;
   // Full series names need more space than compact labels. Keep paging
   // available on large screens as the route count grows.
-  const tile=innerWidth>=1580 ? clamp(innerWidth*.075,130,164):innerWidth<=520?68:79;
+  const tile=innerWidth>=1580 ? clamp(innerWidth*.075,130,164):
+    Math.max(innerWidth<=520?68:79,Math.ceil(parseFloat(getComputedStyle(item).fontSize)*5.3)+7);
   const shown=Math.min(count,Math.max(1,Math.floor((width+5)/tile)));
   rail.style.setProperty('--shown',shown);
   const index=[...rail.children].indexOf(item);
@@ -1395,7 +1396,7 @@ function select() {
 const portraitSizes=new Map([
   ...['p0','p1','p2','p3','p4','p5','p6','p7','p8','p9','p10'].map(key=>[key,216]),
   ...['p11','p12','p13','p14','p15','p16'].map(key=>[key,184]),
-  ...Array.from({length:36},(_,i)=>['p'+(17+i),208]) // p17–p52
+  ...Array.from({length:38},(_,i)=>['p'+(17+i),208]) // p17–p54
 ]);
 function fighterArtKeys() {
   // Allow for a rotation, the 16px canvas grid and the 500/504 portrait crop.
@@ -1580,12 +1581,17 @@ function updatePadCues(pad,i) {
   if (ability==='rail' || ability==='grapple' || ability==='wyrm' || ability==='roar' || ability==='ram' ||
       ability==='javelin' || ability==='stomp' || ability==='scarab' || ability==='jaws' ||
       ability==='graffiti' || ability==='uppercut' || ability==='flock' || ability==='vaultFall' ||
-      ability==='bunny' || ability==='spring' || ability==='pepper' || ability==='wok') {
+      ability==='bunny' || ability==='spring' || ability==='pepper' || ability==='wok' ||
+      ability==='prism' || ability==='shell') {
     // These hints use the current positions. The enemy can still dodge or defend.
     const o=match.f[1-i],gap=Math.abs(o.x-p.x);
     let cue='';
     if (!match.outro && p.energy>=60 && !p.y && !p.stun &&
         (p.action==='idle' || p.action==='walk')) {
+      if (ability==='prism' && !p.prism && gap<=prismSpec.reach+prismSpec.radius && o.y<=prismSpec.height)
+        cue=' · на пути призмы';
+      if (ability==='shell' && !p.rootTime && gap<=shellSpec.advance+shellSpec.range && o.y<=shellSpec.height)
+        cue=gap>=shellSpec.boostAt+shellSpec.range?' · с разгоном':' · в зоне удара';
       if (ability==='pepper' && !p.pepper &&
           Math.abs(pepperX(p.x,Math.sign(o.x-p.x)||p.dir)-o.x)<=pepperSpec.radius)
         cue=' · в зоне взрыва';
@@ -1633,6 +1639,10 @@ function updatePadCues(pad,i) {
         }
       }
     }
+    if (ability==='prism') {
+      if (p.prismReady) cue=' · нажми ещё раз';
+      else if (p.prism?.boosted) cue=' · усилена';
+    }
     if (ability==='pepper') {
       if (p.pepperReady) cue=' · нажми ещё раз';
       else if (p.pepper?.boosted) cue=' · усилен';
@@ -1644,6 +1654,7 @@ function updatePadCues(pad,i) {
     if (pad.lock!==cue) {
       if (ability==='bunny' || ability==='spring')
         pad.special.classList.toggle('direct',cue===' · второй прыжок' || cue===' · на кончике');
+      if (ability==='shell') pad.special.classList.toggle('direct',cue===' · с разгоном');
       if (ability==='wok') pad.special.classList.toggle('direct',cue===' · пробой блока');
       if (ability==='flock') pad.special.classList.toggle('healing',cue===' · лечение');
       if (ability==='vaultFall') pad.special.classList.toggle('direct',cue===' · прямой удар');
@@ -1664,8 +1675,8 @@ function updatePadCues(pad,i) {
       pad.pearl=cue;
     }
   }
-  const confirmed=(p.tempoQueued && !p.struck) || p.pepper?.boosted;
-  const beat=p.tempoReady || p.pepperReady ? 1:confirmed ? 2:0;
+  const confirmed=(p.tempoQueued && !p.struck) || p.pepper?.boosted || p.prism?.boosted;
+  const beat=p.tempoReady || p.pepperReady || p.prismReady ? 1:confirmed ? 2:0;
   if (beat!==pad.beat) {
     pad.special.classList.toggle('repeat',beat===1);
     pad.special.classList.toggle('confirmed',beat===2);
@@ -2111,7 +2122,7 @@ function keyState(side,action,down,pointerId) {
     match.f[side].drawLatched=false;
     match.f[side].tempoDown=false;
     match.f[side].pearlDown=false;
-    match.f[side].pepperDown=false;
+    match.f[side].pepperDown=match.f[side].prismDown=false;
     if (!side) cancelledOpening=false;
   }
   if (down && inputs[side][action] && (strikeKeys.includes(action) ||
@@ -2665,7 +2676,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(lessonKey).join('');
-    const powers={pepper:'Усиль бросок на ×2',wok:'Подбрось соперника воком',
+    const powers={prism:'Усиль призму на ×2',shell:'Начни разгон издали',
+      pepper:'Усиль бросок на ×2',wok:'Подбрось соперника воком',
       bunny:'Запусти зайца издали',spring:'Достань цель перчаткой',
       flock:'Попади роем летучих мышей',vaultFall:'Брось глыбу с расстояния',
       graffiti:'Накрой соперника краской',uppercut:'Подбрось соперника вблизи',
@@ -2814,7 +2826,7 @@ function requestDash(heading,pointerId) {
 function movementInput(p,input,jump,dash,heading) {
   // Keep cast latches until the real release. A false release here can
   // detonate a pearl or trigger a second special after the queued move.
-  const special=input.special && (p.hammerLatched || p.drawLatched || p.tempoDown || p.pearlDown || p.pepperDown || !!p.pearl);
+  const special=input.special && (p.hammerLatched || p.drawLatched || p.tempoDown || p.pearlDown || p.pepperDown || p.prismDown || !!p.prism || !!p.pearl);
   return {...input,light:false,heavy:false,special,jump,dash,dashDirection:heading};
 }
 function playerControls(side,attack,withTaps) {
@@ -2859,8 +2871,8 @@ function playerControls(side,attack,withTaps) {
   const repeat=!defend && !p.buffer && elapsed+1/120>=attack.end;
   // Keep a held, buffered pearl latched until the physical release. A
   // filtered frame here would turn the hold into a second tap at launch.
-  const cast=p.drawLatched || p.tempoDown || p.pearlDown || p.pepperDown || !!p.pearl || (p.action==='special' &&
-    (doubleTap(p) || p.hero.ability==='pearl' || p.hero.ability==='pepper' || p.hammerLatched));
+  const cast=p.drawLatched || p.tempoDown || p.pearlDown || p.pepperDown || p.prismDown || !!p.prism || !!p.pearl || (p.action==='special' &&
+    (doubleTap(p) || p.hero.ability==='pearl' || p.hero.ability==='pepper' || p.hero.ability==='prism' || p.hammerLatched));
   // On normal timing Siv can also call the quick cut during a successful reel.
   const reel=save.attackBuffer===190 && p.harpoon?.hooked && !defend && fresh.light;
   const out=fresh ? input:{...input};

@@ -103,6 +103,10 @@ const pepperSpec={wind:.30, end:1.10, offset:85, reach:490, duration:.60, open:.
   radius:145, height:120, damage:18, boostDamage:28, push:245, launch:215};
 const wokSpec={start:.125, wind:.375, end:.85, advance:140, range:200, height:170,
   damage:20, guardDamage:28, breaker:true, push:365, launch:595};
+const prismSpec={wind:.25, end:1.20, offset:80, reach:680, speed:1200, radius:45, height:125,
+  y:110, open:.60, close:1.05, back:1.10, damage:14, returnDamage:24, repeatDamage:18, push:95};
+const shellSpec={start:.2, wind:.8, end:1.2, recovery:.4, advance:720, speed:1200,
+  range:145, height:84, unroll:.125, boostAt:360, damage:18, boostDamage:26, push:360, launch:330};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -262,7 +266,13 @@ const heroes = [
     special:'Огненный перец', skill:'Перец взрывается при падении. На ×2 нажми молнию ещё раз, чтобы усилить взрыв с 17 до 27 урона. Выйди из круга или блокируй.' },
   { id:'bao', portrait:'p52', bannerTop:12, sheet:'f52', ability:'wok', aiRange:wokSpec.advance+wokSpec.range,
     name:'Бао', title:'Панда-повар', color:'#6decc5', speed:332, power:1,
-    special:'Удар воком', skill:'Выпад с подбрасыванием наносит 20 урона. Против обычного блока урон растёт до 28. Парируй удар или отступи.' }
+    special:'Удар воком', skill:'Выпад с подбрасыванием наносит 20 урона. Против обычного блока урон растёт до 28. Парируй удар или отступи.' },
+  { id:'ameta', portrait:'p53', bannerTop:103, sheet:'f53', ability:'prism', aiRange:prismSpec.reach+prismSpec.radius,
+    name:'Амета', title:'Чародейка', color:'#db80ff', speed:318, power:.93,
+    special:'Призма', skill:'Вперёд — 13 урона, на возврате — 22. Жми молнию на ×2 для второго удара (+17). Парирование разбивает призму.' },
+  { id:'onyx', portrait:'p54', bannerTop:99, sheet:'f54', ability:'shell', aiRange:shellSpec.advance+shellSpec.range,
+    name:'Оникс', title:'Броненосец', color:'#44ffb7', speed:322, power:1,
+    special:'Нефритовый каток', skill:'Панцирь прокатывается под высокими снарядами. Вблизи наносит 18 урона, после разгона — 26. Перепрыгни или блокируй.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -317,7 +327,9 @@ const arenas = [
   {id:'workshop', name:'Часовая мастерская', art:'a49', thumb:'thumbs/a49'},
   {id:'railway', name:'Игрушечный экспресс', art:'a50', thumb:'thumbs/a50'},
   {id:'bistro', name:'Открытая кухня', art:'a51', thumb:'thumbs/a51'},
-  {id:'market', name:'Ночной рынок', art:'a52', thumb:'thumbs/a52'}
+  {id:'market', name:'Ночной рынок', art:'a52', thumb:'thumbs/a52'},
+  {id:'geode', name:'Аметистовый грот', art:'a53', thumb:'thumbs/a53'},
+  {id:'terrace', name:'Нефритовые террасы', art:'a54', thumb:'thumbs/a54'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
@@ -577,6 +589,17 @@ const kitchenLevels=[
     hint:'Жми молнию, отпусти и нажми ещё раз на ×2.',
     goal:'Попади усиленным перцем',report:m=>'Усиленные взрывы · '+m.stats[0].hotPeppers,earned:m=>m.stats[0].hotPeppers>0}
 ];
+const prismLevels=[
+  {id:'facet',title:'Первая грань',player:'ameta',enemy:'golem',stage:'geode',startGap:420,
+    hint:'Нажми молнию на сигнале «БОЙ!».',
+    goal:'Попади призмой',report:m=>'Попадания призмой · '+m.stats[0].prisms,earned:m=>m.stats[0].prisms>0},
+  {id:'tumble',title:'На полном ходу',player:'onyx',enemy:'tai',stage:'terrace',startGap:640,openingCast:true,
+    hint:'Жми молнию с места, катись под залпом.',
+    goal:'Попади с разгона',report:m=>'С разгоном · '+m.stats[0].fastShells,earned:m=>m.stats[0].fastShells>0},
+  {id:'gleam',title:'Золотой отблеск',player:'ameta',enemy:'atlas',stage:'geode',startGap:480,openingCast:true,
+    hint:'Жми молнию, отпусти и повтори на ×2.',
+    goal:'Задень призмой дважды',report:m=>'Двойные попадания · '+m.stats[0].doublePrisms,earned:m=>m.stats[0].doublePrisms>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
@@ -600,7 +623,8 @@ const trialRoutes=[
   {id:'street',title:'Ритм улиц',short:'Улицы',stages:streetLevels},
   {id:'nocturne',title:'Полуночный замок',short:'Замок',stages:nocturneLevels},
   {id:'toybox',title:'Мастерская чудес',short:'Цех',stages:toyboxLevels},
-  {id:'kitchen',title:'Битва поваров',short:'Вок',stages:kitchenLevels}
+  {id:'kitchen',title:'Битва поваров',short:'Вок',stages:kitchenLevels},
+  {id:'prism',title:'Сердце кристалла',short:'Кристалл',stages:prismLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},

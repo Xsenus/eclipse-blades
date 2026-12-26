@@ -45,7 +45,7 @@ const wk=process.env.WEBKIT==='1';
     await p.evaluate(storm=>{
       save.muted=true;save.storm=storm;save.trialRoute='masks';persist();
     },grades);
-    await p.goto(url+'#trials/kitchen');
+    await p.goto(url+'#trials/prism');
     await p.waitForSelector('.routeKey');
     await size(320,568);
     await shot('menu');
@@ -54,14 +54,14 @@ const wk=process.env.WEBKIT==='1';
     await tap('findRoute');
     await size(320,568);
     await shot('portrait');
-    assert.deepEqual(old,['storm','kitchen','masks',grades]);
+    assert.deepEqual(old,['storm','prism','masks',grades]);
     assert.equal(await field.inputValue(),'');
     assert.ok(await field.evaluate(el=>el===document.activeElement));
     const list=p.locator('#routeMatches button');
     const count=await p.evaluate(()=>trialRoutes.length);
-    assert.ok(count>=23);
+    assert.ok(count>=24);
     assert.equal(await list.count(),count);
-    assert.equal(await list.first().getAttribute('data-do'),'pickRoute:kitchen');
+    assert.equal(await list.first().getAttribute('data-do'),'pickRoute:prism');
     assert.equal(await list.nth(1).getAttribute('data-do'),'pickRoute:storm');
     assert.match(await control('pickRoute:storm').getAttribute('aria-label'),/пройдено 2 из 3, звёзд 1 из 3/);
     assert.equal(await control('pickRoute:tide').locator('.routeScore').innerText(),'3/3');
@@ -74,6 +74,10 @@ const wk=process.env.WEBKIT==='1';
       }).map(r=>r.id);
     }),[]);
     assert.deepEqual([...images],before,'search should not fetch art for other series');
+    for (const query of ['КРИСТАЛЛ','Сердце Кристалла','Амета','Оникс','Аметистовый грот','Нефритовые террасы']) {
+      await field.fill(query);
+      assert.equal(await list.first().getAttribute('data-do'),'pickRoute:prism',query);
+    }
     await field.fill('нет совпадений');
     await field.press('Enter');
     assert.equal(await list.count(),0);

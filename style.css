@@ -262,6 +262,7 @@ input{accent-color:var(--sun)}
   .compactRoute{display:block}
   .trialRules .compactRoute{display:block;color:white;font:1.22em Russo,Arial,sans-serif;margin-bottom:.15em}
   .storm header>.round{grid-area:1/1}
+  .storm .trial{font-size:clamp(12px,1em,1.65dvh)}
   .storm .trialRules{grid-area:1/2;font-size:clamp(11px,3.25vw,15px)}
   .routeStrip{grid-area:2/1/3/-1;width:100%;gap:4px}
   .routeTabs button{
@@ -440,6 +441,10 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .catalog .face{padding:.16em .04em}
   .select .profile p{font-size:11px}
   .maps button{padding:.45em}
+}
+@media(max-aspect-ratio:9/10) and (max-height:700px){
+  .select .profile{padding-block:.45em}
+  .select .profile p{line-height:1.22}
 }
 .loadingText{margin:auto;text-align:center}
 .loadingText .emblem{margin:auto auto 1em}
