@@ -305,6 +305,7 @@ const warningTime=.27;
 
 // One mask per active simulation tick. Keep the order stable for saved tapes.
 const recordingKeys=['left','right','jump','dash','block','light','heavy','special'];
+const mirroredRecordingKeys=['right','left',...recordingKeys.slice(2)];
 const recordingTicks=480,recordingDelay=120;
 const recordingDash=1<<recordingKeys.indexOf('dash'),dashLeftBit=256,dashRightBit=512;
 function recordingMask(input) {
@@ -314,13 +315,13 @@ function recordingMask(input) {
   if (input.dash && input.dashDirection===1) mask|=dashRightBit;
   return mask;
 }
-function recordingInput(mask) {
-  const input={};
-  for (let i=0;i<recordingKeys.length;i++) {
-    if (mask & (1<<i)) input[recordingKeys[i]]=true;
+function recordingInput(mask,mirror=false) {
+  const input={},keys=mirror ? mirroredRecordingKeys:recordingKeys;
+  for (let i=0;i<keys.length;i++) {
+    if (mask & (1<<i)) input[keys[i]]=true;
   }
-  if (mask & dashLeftBit) input.dashDirection=-1;
-  if (mask & dashRightBit) input.dashDirection=1;
+  if (mask & dashLeftBit) input.dashDirection=mirror ? 1:-1;
+  if (mask & dashRightBit) input.dashDirection=mirror ? -1:1;
   return input;
 }
 function validRecording(tape) {
@@ -329,13 +330,43 @@ function validRecording(tape) {
   let active=false;
   for (let i=0;i<recordingTicks;i++) {
     // Reject holes, unknown bits, conflicting headings and a heading without a dash.
-    if (!Object.prototype.hasOwnProperty.call(tape,i)) return false;
-    const mask=tape[i];
+    const mask=Object.getOwnPropertyDescriptor(tape,i)?.value;
     if (!Number.isInteger(mask) || mask<0 || mask>=dashLeftBit+dashRightBit ||
         (mask>=dashLeftBit && !(mask & recordingDash))) return false;
     if (mask) active=true;
   }
   return active;
+}
+
+// Slot zero keeps the original field so a single old recording needs no migration.
+const recordingFields=['recordTape','recordTape2','recordTape3'];
+function recordingField(save,index) {
+  if (!save || typeof save!=='object' || Array.isArray(save)) return null;
+  return Number.isInteger(index) && index>=0 && index<recordingFields.length ? recordingFields[index]:null;
+}
+function recordingAt(save,index) {
+  const key=recordingField(save,index);
+  if (!key) return null;
+  const tape=Object.getOwnPropertyDescriptor(save,key)?.value;
+  return validRecording(tape) ? tape:null;
+}
+function latestRecording(save) {
+  const index=save && Object.getOwnPropertyDescriptor(save,'recordSlot')?.value;
+  if (recordingAt(save,index)) return index;
+  for (let i=0;i<recordingFields.length;i++) if (recordingAt(save,i)) return i;
+  return 0;
+}
+function storeRecording(save,index,tape) {
+  const key=recordingField(save,index);
+  if (!key || !validRecording(tape)) return false;
+  // Check both destinations before replacing a working take or its shortcut.
+  for (const field of [key,'recordSlot']) {
+    const own=Object.getOwnPropertyDescriptor(save,field);
+    if (own ? !own.writable : field in save || !Object.isExtensible(save)) return false;
+  }
+  save[key]=tape.slice();
+  save.recordSlot=index;
+  return true;
 }
 
 function fighter(id,side) {
@@ -527,10 +558,7 @@ class Match {
     if (this.recordPhase==='play') {
       const mask=this.recordTape[this.recordTick];
       if (mask) this.recordLast=mask;
-      const command=recordingInput(mask);
-      if (command.left || command.right) [command.left,command.right]=[command.right,command.left];
-      if (command.dashDirection) command.dashDirection*=-1;
-      return command;
+      return recordingInput(mask,true);
     }
     if (this.recordPhase==='wait' || this.recordPhase==='capture') {
       const mask=recordingMask(input);
