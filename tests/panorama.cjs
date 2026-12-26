@@ -68,6 +68,13 @@ async function check(browser,dpr) {
         match.f[0].time=.01;
         compare();
         if (!stillView.valid) throw Error('Charging interrupted a stationary projection');
+        // A settling camera may reuse subpixel drift only until its total
+        // displacement from the painted projection exceeds the bound.
+        const m=stillView.matrix,offset=stillView.dx;
+        for(const [pixels,expected] of [[1/256,true],[1/128,true],[3/256,false]]) {
+          if (holdsProjection(stillView,m,offset+pixels/m.a)!==expected)
+            throw Error('Incorrect portrait projection tolerance');
+        }
         match.focus+=40;
         compare();
         if (stillView.valid) throw Error('Reused stale parallax');

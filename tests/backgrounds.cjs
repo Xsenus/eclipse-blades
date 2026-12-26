@@ -29,7 +29,7 @@ const {chromium}=require('playwright');
       window.fetch=request;
       const bg=battleImage(name),layer=backdrop.firstElementChild;
       if (view!=='fight' || !(bg instanceof ImageBitmap) || !(layer instanceof HTMLCanvasElement) ||
-          layer.width!==Math.ceil(bg.width/3) || layer.height!==Math.ceil(bg.height/3)) throw Error('Arena did not share the download');
+          layer.width!==Math.ceil(bg.width/24) || layer.height!==Math.ceil(bg.height/24)) throw Error('Arena did not share the download');
       await launch();
       if (battleImage(name)!==bg || backdrop.firstElementChild!==layer) throw Error('Rematch decoded a second arena');
       return url;

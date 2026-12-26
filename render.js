@@ -36,6 +36,7 @@ function fitBattleCanvas() {
     canvas.width=width;
     canvas.height=height;
   }
+  if (dialog==='settings') showFieldSize();
 }
 function adjustResolution(elapsed) {
   if (!elapsed) {
@@ -45,7 +46,9 @@ function adjustResolution(elapsed) {
   }
   if (save.lightGraphics===true || fieldTier[fieldLayout]===2) return false;
   slowFrames=elapsed>.05 ? slowFrames+1:0;
-  if (slowFrames===5) {
+  // On phones three consecutive frames below 20 Hz would otherwise rebuild
+  // the canvas twice in quick succession. Skip the intermediate buffer.
+  if (slowFrames===5 || (slowFrames===3 && phoneBattle.matches && !save.eco && !fieldTier[fieldLayout])) {
     fieldTier[fieldLayout]=2;
     lateBudget=0;
     fitBattleCanvas();
@@ -105,12 +108,16 @@ class BattleImage {
   margins() {
     if (!this.layer) {
       const layer=document.createElement('canvas');
-      // Only the dark, blurred perimeter is visible. Keep the full-size
-      // bitmap for the fighting area and a ninth of the pixels for this layer.
-      layer.width=Math.ceil(this.width/3);
-      layer.height=Math.ceil(this.height/3);
+      // Downsample once. Stretching this small colour field gives the side
+      // bars a soft edge without filtering the whole viewport during combat.
+      layer.width=Math.ceil(this.width/24);
+      layer.height=Math.ceil(this.height/24);
       layer.style.cssText='width:100%;height:100%;object-fit:cover;display:block';
-      layer.getContext('2d')?.drawImage(this.image,0,0,layer.width,layer.height);
+      const g=layer.getContext('2d');
+      if (g) {
+        g.imageSmoothingQuality='high';
+        g.drawImage(this.image,0,0,layer.width,layer.height);
+      }
       this.layer=layer;
     }
     return this.layer;
@@ -1993,8 +2000,9 @@ function lighthouseWeather(stage,t,dx) {
     ctx.beginPath();ctx.moveTo(0,-5);ctx.lineTo(1530,-98);
     ctx.lineTo(1530,98);ctx.lineTo(0,5);ctx.closePath();
     ctx.fillStyle='#ffe78e29';ctx.fill();
-    stageLight(0,0,88,'#ffce4da8');
     ctx.restore();
+    // Only the beam rotates. Keep the radial light in stage coordinates.
+    stageLight(290,70,88,'#ffce4da8');
     ctx.beginPath();
     for(let i=0;i<62;i+=sceneryStep(i)) {
       const y=(i*137+t*(740+i%5*30))%756-32;
@@ -4516,7 +4524,7 @@ function skyLantern(x,y,scale,tilt,alpha) {
 // Never thin out combat warnings, attacks or the interactive HUD.
 function sceneryStep(i=0) {
   const sparse=save.lightGraphics===true ||
-    (fieldTier.portrait===2 && fieldLayout==='portrait' && view==='fight');
+    (view==='fight' && fieldTier[fieldLayout]===2);
   return sparse ? (i%5===0 ? 3:2):1;
 }
 function wharfBackdrop(bg,match,dx,portrait=false) {
@@ -6056,12 +6064,10 @@ function releasePanorama() {
   if (view?.surface) view.surface.canvas.width=0;
   stillView=wideView=null;
 }
-function holdsProjection(view,m,dx,portrait) {
+function holdsProjection(view,m,dx) {
   const p=view.matrix;
   if (!p) return false;
-  if (portrait) return view.dx===dx && m.a===p.a && m.b===p.b && m.c===p.c &&
-    m.d===p.d && m.e===p.e && m.f===p.f;
-  // Landscape zoom and focus approach a resting point asymptotically.
+  // Zoom and focus approach a resting point asymptotically.
   // Bound the change across the entire stage against the *painted* matrix,
   // never the previous frame. Actors and weather keep their exact positions.
   if (p.b || p.c || m.b || m.c) return false;
@@ -6087,7 +6093,7 @@ function drawPanorama(stage,bg,dx,portrait=false) {
     return paintPanorama(ctx,stage,bg,dx);
   }
   const m=ctx.getTransform();
-  if (view.stage!==stage || !holdsProjection(view,m,dx,portrait)) {
+  if (view.stage!==stage || !holdsProjection(view,m,dx)) {
     clearStageLights(view);
     view.matrix=m;
     view.stage=stage;
