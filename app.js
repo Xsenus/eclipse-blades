@@ -1087,10 +1087,13 @@ function randomOther(items,current) {
 function catalog(items,kind,selected) {
   const hero=kind==='hero';
   const pages=[];
+  // Balance whole pages once, before any previews are requested. A rotation
+  // then changes only the shape of the grid, never the cards in a page.
+  const limit=smallDisplay.matches || matchMedia('(any-pointer:coarse)').matches ? 12:15;
+  const total=Math.ceil(items.length/limit);
+  const base=Math.floor(items.length/total),extra=items.length%total;
   for (let start=0;start<items.length;) {
-    // Leave at least six cards for the last page instead of a single orphan.
-    const rest=items.length-start;
-    const count=rest>15 && rest<21 ? 10 : Math.min(rest,15);
+    const count=base+(pages.length<extra?1:0);
     const rows=count<=10 ? 2:3;
     const cols=Math.ceil(count/rows);
     const cards=items.slice(start,start+count).map((item,k)=>{
@@ -1112,13 +1115,29 @@ function catalog(items,kind,selected) {
 function catalogNav() {
   return `<nav class="catalogNav" aria-label="Страницы">
     ${roundBtn('page:-1','Предыдущая страница','back')}
-    <span role="status" aria-live="polite" aria-atomic="true"></span>
+    <button class="pageKey" data-do="openPages" aria-haspopup="dialog" title="Выбрать страницу">
+      <span role="status" aria-live="polite" aria-atomic="true"></span>
+    </button>
     ${roundBtn('page:1','Следующая страница','arrow')}
   </nav>`;
 }
+function openPages() {
+  const strip=$('#catalog'),current=Number(strip.dataset.page);
+  const items=view==='select'?heroes:arenas;
+  const links=[...strip.children].map((page,i)=>{
+    const first=Number(page.firstElementChild.dataset.do.split(':')[1]);
+    const last=first+page.childElementCount-1;
+    return `<button data-do="jumpPage:${i}" aria-current="${current===i?'page':'false'}">
+      <strong>${i+1}</strong><span><b>${first+1}–${last+1}</b>
+      <small>${items[first].name} … ${items[last].name}</small></span>
+    </button>`;
+  });
+  panel('pagePicker','Выбор страницы',`<div class="pageLinks">${links.join('')}</div>`);
+  $('.pageLinks [aria-current="page"]').focus();
+}
 function openCatalog() {
   const strip=$('#catalog'),pages=[...strip.children],nav=$('.catalogNav');
-  const [prev,next]=nav.querySelectorAll('button');
+  const [prev,next]=nav.querySelectorAll('.round');
   const counter=nav.querySelector('span');
   nav.hidden=pages.length<2;
   function load(page) {
@@ -1165,7 +1184,7 @@ function openCatalog() {
     prev.disabled=current===0;
     next.disabled=current===pages.length-1;
     counter.textContent=(current+1)+' / '+pages.length;
-    counter.setAttribute('aria-label','Страница '+(current+1)+' из '+pages.length);
+    counter.parentElement.setAttribute('aria-label','Выбрать страницу. Страница '+(current+1)+' из '+pages.length);
     for (const [i,page] of pages.entries()) {
       for (const button of page.children) button.tabIndex=i===current?0:-1;
     }
@@ -1180,7 +1199,13 @@ function openCatalog() {
     event.preventDefault();
     const delta=event.key==='PageDown'?1:-1;
     const page=pages[Number(strip.dataset.page)+delta];
-    if (page) page.firstElementChild.focus();
+    if (page) {
+      // WebKit can reveal only a single card when focus scrolls implicitly,
+      // causing scroll snap to return to the page the player just left.
+      strip.scrollLeft=page.offsetLeft;
+      update();
+      page.firstElementChild.focus({preventScroll:true});
+    }
   });
   strip.scrollLeft=strip.querySelector('.picked').parentElement.offsetLeft;
   update();
@@ -1632,6 +1657,11 @@ function results() {
     ${story ? btn('campaign','К главам'):btn('select','Выбрать бойцов')}${btn('home','Главное меню')}`,false);
 }
 function dismiss() {
+  if (dialog==='pagePicker') {
+    closeDialog();
+    $('.pageKey')?.focus({preventScroll:true});
+    return;
+  }
   if (dialog==='finder') {
     closeDialog();
     $('header [data-do^="find:"]')?.focus({preventScroll:true});
@@ -1788,6 +1818,16 @@ function activate(command) {
       break;
     }
     case 'player': selecting=n; select(); break;
+    case 'openPages': openPages(); break;
+    case 'jumpPage': {
+      const strip=$('#catalog'),page=strip.children[n];
+      if (dialog==='pagePicker' && page) {
+        closeDialog();
+        strip.scrollLeft=page.offsetLeft;
+        (page.querySelector('.picked') || page.firstElementChild).focus({preventScroll:true});
+      }
+      break;
+    }
     case 'page': {
       const strip=$('#catalog');
       const page=strip.children[Number(strip.dataset.page)+n];

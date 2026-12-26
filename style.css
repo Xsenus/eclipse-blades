@@ -1387,3 +1387,40 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 @media(max-width:365px) and (aspect-ratio > 9/10) {
   .trainingReplay svg{display:none}
 }
+
+/* Tapping the page count jumps across the roster without fetching intermediate art. */
+.catalogNav .pageKey{
+  min-width:44px;height:44px;padding:0 2px;flex-direction:column;gap:5px;
+  color:#ffe1a4;background:#2b2321d9;border:1px solid #e5994f9c;border-radius:10px;
+}
+.pageKey:after{
+  content:'';width:4px;height:4px;background:var(--sun);border-radius:50%;
+  box-shadow:-7px 0 var(--sun),7px 0 var(--sun);
+}
+.panel.pagePicker{
+  width:min(410px,100vw - 2 * max(env(safe-area-inset-left),env(safe-area-inset-right)) - 16px);
+  max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px);
+  margin-block:env(safe-area-inset-top) env(safe-area-inset-bottom);
+  padding:7px 12px 12px;gap:7px;font-size:16px;
+}
+.pagePicker h2{margin:0;line-height:44px;font-size:clamp(16px,4vw,21px)}
+.pagePicker .round{width:44px;height:44px;top:7px;right:8px}
+.pageLinks{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:6px;width:100%;
+  overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
+}
+.pageLinks button{
+  padding:6px 8px;min-height:56px;display:grid;grid-template-columns:38px minmax(0,1fr);
+  background:#0d253b;border:1px solid var(--edge);border-radius:6px;outline-offset:-3px;
+}
+.pageLinks button[aria-current=page]{background:linear-gradient(110deg,#5d3921,#302122);border-color:var(--sun)}
+.pageLinks strong{font:22px Russo,Arial,sans-serif;color:var(--blue);border-right:1px solid var(--edge)}
+.pageLinks [aria-current=page] strong{color:var(--sun)}
+.pageLinks span{text-align:left;display:grid;gap:2px;font-size:15px}
+.pageLinks small{color:#cbdced;line-height:1.2;font-size:13px}
+@media(min-width:480px) and (max-height:500px){
+  .panel.pagePicker{width:min(660px,100vw - 2 * max(env(safe-area-inset-left),env(safe-area-inset-right)) - 12px)}
+  .pageLinks{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pageLinks button{min-height:50px;padding:4px;gap:6px;grid-template-columns:30px minmax(0,1fr)}
+  .pageLinks small{font-size:12px}
+}
