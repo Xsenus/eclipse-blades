@@ -90,7 +90,7 @@ function clearInput() {
     }
   }
   combatPads.forEach(pad=>queueCue(pad,''));
-  document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'));
+  document.querySelectorAll('.held').forEach(el=>el.classList.remove('held','edgeHit'));
 }
 let portraitTimer,fighterTimer;
 const smallDisplay=matchMedia('(max-width:950px)');
@@ -415,6 +415,7 @@ function padTools() {
   return btn('layout','Раскладка',false,'controls')+(save.padStick===true ? btn('stickOptions','Отклик'):'');
 }
 function settings() {
+  const returnFromAttacks=dialog==='attackBuffer';
   if (!['layout','attackBuffer','stickOptions'].includes(dialog)) previousDialog=dialog;
   panel('settings','Настройки',`<div class="settingsGrid"><div class="preferences">
     ${[['music','Музыка'],['fx','Эффекты']].map(([key,text])=>`<label>${text}<input type="range" data-option="${key}" value="${save[key]}" min="0" max="100"><output>${save[key]}</output></label>`).join('')}
@@ -438,6 +439,7 @@ function settings() {
       </button>
       ${btn('close','Готово',true)}
     </div>`);
+  if (returnFromAttacks) $('.settings .bufferSetting').focus({preventScroll:true});
 }
 // The middle preset is the original scaled threshold, including both clamps.
 const stickZones=new Map([[.5,'Малая'],[1,'Обычная'],[1.6,'Широкая']]);
@@ -509,11 +511,15 @@ function bufferSettings() {
   panel('attackBuffer','Атаки и блок',`
     <div class="padToggles">
       <label class="inputOption slideOption">
-        <span>Скольжение<small>Для смены атаки или блока веди палец в центр другой кнопки.</small></span>
+        <span>Скольжение<small>Веди палец в центр другой кнопки атаки или блока.</small></span>
         <input type="checkbox" data-option="padSlide" ${save.padSlide===true?'checked':''}>
       </label>
       <label class="inputOption">
-        <span>Буфер рывка · 1 игрок<small>В последние 150 мс обычного удара или перезарядки можно задать рывок и его направление.</small></span>
+        <span>У края кнопки<small><strong>1 игрок</strong> · Чуть мимо? Сработает ближайший удар или блок.</small></span>
+        <input type="checkbox" data-option="padEdge" ${save.padEdge===true?'checked':''}>
+      </label>
+      <label class="inputOption">
+        <span>Буфер рывка<small><strong>1 игрок</strong> · Задай рывок в последние 150 мс удара или перезарядки.</small></span>
         <input type="checkbox" data-option="dashBuffer" ${save.dashBuffer===true?'checked':''}>
       </label>
     </div>
@@ -525,6 +531,7 @@ function bufferSettings() {
         </button>`).join('')}
     </div>
     <p class="bufferHint">${icon('light')}<span>Блок отменяет очередь. В испытаниях жми молнию на «БОЙ!».</span></p>`);
+  $('.attackBuffer input').focus({preventScroll:true});
 }
 function pause() {
   if (view!=='fight' || match.done) return;
@@ -1418,7 +1425,7 @@ game.addEventListener('input',event=>{
     applyPadOptions();
     if (key==='padStick') $('.padTools').innerHTML=padTools();
     persist();
-  } else if (['eco','shake','vibration','padSlide','dashBuffer'].includes(key)) persist();
+  } else if (['eco','shake','vibration','padSlide','padEdge','dashBuffer'].includes(key)) persist();
   else refreshSound();
 });
 // A tap during the visible “БОЙ!” cue starts the trial on the first active tick.
@@ -1458,7 +1465,10 @@ function keyState(side,action,down,pointerId) {
     } else if (action!=='left' && action!=='right') cancelPrime();
   }
   const button=$('[data-side="'+side+'"][data-control="'+action+'"]');
-  if (button) button.classList.toggle('held',down);
+  if (button) {
+    button.classList.toggle('held',down);
+    if (!down) button.classList.remove('edgeHit');
+  }
 }
 function navigateMenu(code) {
   const root=dialog ? overlay:screenEl;
@@ -1660,7 +1670,9 @@ game.addEventListener('pointerdown',event=>{
     moveStick(event);
     return;
   }
-  const button=event.target.closest('[data-control]');
+  const direct=event.target.closest('[data-control]');
+  const button=save.padEdge===true && event.pointerType==='touch' && view==='fight' && mode!=='versus'
+    ? edgeButton(event,direct):direct;
   if (!button) return;
   event.preventDefault();
   enableSound();
@@ -1669,6 +1681,41 @@ game.addEventListener('pointerdown',event=>{
   fingers.set(event.pointerId,pair);
   keyState(...pair,true,event.pointerId);
 });
+// Touch browsers may already retarget a near miss to a button, even the
+// farther one in a narrow gap. Inspect the physical point on initial contact
+// only. Captured movement still uses the original, stricter slide threshold.
+function edgeButton(event,direct) {
+  if ((direct && !canSlide(direct.dataset.control)) || event.target.closest('[data-do],.lesson')) return direct;
+  const {clientX:x,clientY:y}=event;
+  const hit=document.elementFromPoint(x,y);
+  const exact=hit?.closest('#pads [data-control]');
+  if (exact) return exact;
+  if (!hit || hit.closest('button,input,a,.lesson,.battleTools,.joystick')) return null;
+  const group=combatPads[0].el.querySelector('[data-cluster=attack]');
+  const bounds=group.getBoundingClientRect(),extra=10;
+  if (!bounds.width || x<bounds.left-extra || x>bounds.right+extra ||
+      y<bounds.top-extra || y>bounds.bottom+extra ||
+      Math.abs(x-innerWidth/2)<3 || (x<innerWidth/2)!==(bounds.left<innerWidth/2)) return null;
+  const style=getComputedStyle(group);
+  const inset=side=>parseFloat(style.getPropertyValue('--safe-'+side))||0;
+  if (x<inset('left') || x>innerWidth-inset('right') || y>innerHeight-inset('bottom')) return null;
+
+  let nearest=null,best=Infinity,second=Infinity;
+  for (const key of group.children) {
+    if (!canSlide(key.dataset.control)) continue;
+    const r=key.getBoundingClientRect();
+    const distance=Math.hypot(x-r.x-r.width/2,y-r.y-r.height/2)-Math.min(r.width,r.height)/2;
+    if (distance<best) {
+      second=best;
+      best=distance;
+      nearest=key;
+    } else second=Math.min(second,distance);
+  }
+  // A one-pixel drift at a midpoint must not choose between guard and attack.
+  if (best>extra || second-best<=2) return null;
+  nearest.classList.add('edgeHit');
+  return nearest;
+}
 function canSlide(action) {
   return action==='block' || strikeKeys.includes(action);
 }
