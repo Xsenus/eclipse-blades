@@ -1,6 +1,6 @@
 'use strict';
 // Upgrade an installed build using the actual manifests of both releases.
-// Use FROM_WEST=1, FROM_DRAGON=1, FROM_ORBIT=1, FROM_DEPTHS=1, FROM_HUNT=1, FROM_FLEET=1, FROM_FOX=1, FROM_STEAM=1, FROM_CIRCUS=1, FROM_NEON=1, FROM_NORTH=1, FROM_SANDS=1 or FROM_EMBER=1 to exercise the next release in the same harness.
+// Use FROM_OLYMPUS=1, FROM_WEST=1, FROM_DRAGON=1, FROM_ORBIT=1, FROM_DEPTHS=1, FROM_HUNT=1, FROM_FLEET=1, FROM_FOX=1, FROM_STEAM=1, FROM_CIRCUS=1, FROM_NEON=1, FROM_NORTH=1, FROM_SANDS=1 or FROM_EMBER=1 to exercise the next release in the same harness.
 // Requires Git history. The server only serves resources listed by the game.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -10,6 +10,7 @@ const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),prefix='/eclipse-blades/';
 const upgrades=[
+  ['olympus','f74c27998aea070fbec378738fd903dae811d691',43,{spark:2,bigtop:2,trail:2,skip:2,swoop:2,glimmer:2,breaker:2,bubble:2,bullseye:2,takedown:2,horizon:2,jade:2,lion:2,spire:2,quick:2,charge:2,stampede:2,bolt:2,aftershock:1},'olympus','rhea','summit'],
   ['west','6c6bfa674a607a258723dc108a4204ea1c2fd717',41,{spark:2,bigtop:2,trail:2,skip:2,swoop:2,glimmer:2,breaker:2,bubble:2,bullseye:2,takedown:2,horizon:2,jade:2,lion:2,spire:2,quick:2,charge:2,stampede:1},'olympus','rhea','summit'],
   ['dragon','94e652c1c691a98b7b8f777659200b6745e26a9a',39,{spark:2,bigtop:2,trail:2,skip:2,swoop:2,glimmer:2,breaker:2,bubble:2,bullseye:2,takedown:2,horizon:2,jade:2,lion:2,spire:1},'west','jess','canyon'],
   ['orbit','5e295d05ff69f99d2ab0b5e6f2365705440080f6',37,{spark:2,bigtop:2,trail:2,skip:2,swoop:2,glimmer:2,breaker:2,bubble:2,bullseye:2,takedown:2,horizon:1},'dragon','lin','bamboo'],
@@ -69,6 +70,7 @@ const server=http.createServer((req,res)=>{
       save.trialRoute=selected;
       save.padStick=true;
       save.padSlide=true;
+      if (selected==='olympus') save.jumpBuffer=true;
       persist();
     },{selected,progress});
     await install('сохранить');
@@ -88,8 +90,21 @@ const server=http.createServer((req,res)=>{
     await p.reload();
     await tap('storm');
     assert.deepEqual(await p.evaluate(()=>[route.id,save.storm,save.padStick,save.padSlide]),[selected,progress,true,true]);
-    await tap('route:'+next);
-    await tap('trial:0');
+    if (selected==='olympus') {
+      assert.equal(await p.evaluate(()=>save.jumpBuffer),true);
+      await tap('home');
+      await tap('training');
+      for (const [kind,query] of [['hero','громовержец'],['stage','вершина']]) {
+        if (kind==='stage') await tap('arena');
+        await tap('find:'+kind);
+        await p.locator('.finder input').fill(query);
+        await p.locator('.finderResults button').tap();
+      }
+      await tap('battle');
+    } else {
+      await tap('route:'+next);
+      await tap('trial:0');
+    }
     await p.waitForFunction(()=>view==='fight' && match.clock>0);
     assert.deepEqual(await p.evaluate(()=>[match.f[0].hero.id,arenas[match.arena].id,ready(art[match.f[0].hero.sheet]),ready(art[arenas[match.arena].art])]),
       [hero,stage,true,true]);
