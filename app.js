@@ -1641,5 +1641,16 @@ function animate(now) {
   } else if (!dialog && (view==='home' || view==='scene') && paintDue(now)) embers(now/1000);
   requestDraw();
 }
+// A shared link opens the series, leaving the saved tab and all locks intact.
+// Consume the fragment once so a later reload respects the player's choice.
+function openTrialLink() {
+  const series=trialRoutes.find(r=>location.hash==='#trials/'+r.id);
+  if (!series || dialog || (view && view!=='home' && view!=='storm')) return false;
+  route=series;
+  stormMenu();
+  try { history.replaceState(history.state,'',location.href.split('#')[0]); } catch {}
+  return true;
+}
+window.addEventListener('hashchange',openTrialLink);
 resize();
-home();
+if (!openTrialLink()) home();
