@@ -16,6 +16,10 @@ const wk=process.env.WEBKIT==='1';
     const tap=name=>page.locator('[data-do="'+name+'"]').last().tap();
     const shot=async name=>{
       if (!process.env.SHOTS) return;
+      await page.evaluate(async()=>{
+        const track=document.querySelector('.convoyTrack');
+        if (track) await Promise.allSettled(track.getAnimations({subtree:true}).map(a=>a.finished));
+      });
       const file=(wk?'wk-':'')+name+'-'+page.viewportSize().width;
       await page.screenshot({path:process.env.SHOTS+'/'+file+'.jpg',quality:94,scale:'css'});
     };
