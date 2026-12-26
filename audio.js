@@ -51,8 +51,10 @@ function syncMusic() {
       mixer.duck.gain.value=1;
     }
   }
+  const atWharf=view==='fight' && arenas[match.arena].id==='wharf';
+  const custom=wharfScore.sync(atWharf ? match:null,volume);
   for (const [name,track] of Object.entries(music)) {
-    if (volume && name===(view==='fight' ? 'battle':'theme')) {
+    if (volume && !custom && name===(view==='fight' ? 'battle':'theme')) {
       // Leave at least 0.30 headroom for native audio on file: pages.
       track.volume=!mixer || mixer.local ? volume:1;
       if (track.paused) track.play().catch(error=>{

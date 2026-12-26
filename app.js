@@ -678,12 +678,14 @@ function animate(now) {
     const previousClock=match.clock;
     acc+=elapsed;
     while (acc>=1/120) {
+      const round=match.round;
       if (match.freeze>0 || match.intro>0 || match.outro>0) match.step(1/120,inputs);
       else {
         match.step(1/120,[{...inputs[0],...taps[0]},{...inputs[1],...taps[1]}]);
         taps[0]={};
         taps[1]={};
       }
+      if (round!==match.round) syncMusic();
       acc-=1/120;
     }
     if (arenas[match.arena].id==='wharf' && !match.done && match.outro<=0 && match.intro<=0 &&
