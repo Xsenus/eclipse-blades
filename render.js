@@ -1573,7 +1573,7 @@ function huntingBird(r,color) {
   }
   wing(false);ctx.restore();
 }
-function diveMark(r,color) {
+function falconMark(r,color) {
   const x=r.mark,w=falconSpec.radius;
   const remaining=1-r.elapsed/(falconSpec.turn+falconSpec.dive);
   ctx.save();ctx.translate(x,floorY);
@@ -3637,7 +3637,7 @@ function drawMatch(match,shake,portrait=false) {
   ctx.restore();
   for (const p of match.f) {
     const tint=matchTint(p,match);
-    if (p.falcon) diveMark(p.falcon,tint);
+    if (p.falcon) falconMark(p.falcon,tint);
     if (p.action==='special' && p.hero.ability==='claw' && !p.struck) clawRange(p,tint);
     if (p.action==='special' && p.hero.ability==='anchor' && !p.struck) anchorField(p,tint);
     if (p.recall) recallAnchor(p,tint);

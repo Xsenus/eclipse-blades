@@ -27,6 +27,16 @@ const assert=require('node:assert/strict');
       await p.evaluate(()=>{
         const step=match.step.bind(match);
         match.step=()=>{};
+        // Canvas silently discards NaNs. Check both the position of a marker
+        // and the actual ellipse so a missing target coordinate cannot pass.
+        for (const name of ['translate','ellipse']) {
+          const original=ctx[name].bind(ctx);
+          ctx[name]=(...args)=>{
+            if (!args.slice(0,name==='translate'?2:7).every(Number.isFinite))
+              throw Error('Non-finite '+name+' during '+match.f[0].hero.id+' fight');
+            return original(...args);
+          };
+        }
         window.strike=([side,ticks,gap])=>{
           match.reset(false);match.intro=0;match.clock=0;match.shake=0;
           const center=640;
