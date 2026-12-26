@@ -71,6 +71,8 @@ function change(next,html,bg='cover') {
 }
 function closeDialog() {
   dialog='';
+  last=null;
+  acc=0;
   overlay.hidden=true;
   overlay.innerHTML='';
   screenEl.inert=false;
@@ -254,6 +256,7 @@ async function launch() {
   change('fight',`<div class="battleTools">${roundBtn('pause','Пауза','pause')}</div>${duelBanner()}
     ${mode==='training'?'<div class="lesson"></div>':''}
     <div id="pads" class="${mode==='versus'?'double':''}">${pad(0)}${mode==='versus'?pad(1):''}</div>`,'a'+arena);
+  adjustResolution(0);
   drawMatch(match,save.shake);
   if (document.hidden) pause();
 }
@@ -546,13 +549,15 @@ function showLesson() {
     button.classList.toggle('hint',Boolean(step?.keys.includes(button.dataset.control)));
   });
 }
-let last=0,acc=0;
+let last=null,acc=0;
 function animate(now) {
-  const elapsed=Math.min(.075,(now-last)/1000);
-  last=now;
   if (view==='fight' && !dialog) {
+    // Keep the 120 Hz simulation in sync even when rendering misses frames.
+    const elapsed=last===null ? 0:Math.min(1,(now-last)/1000);
+    last=now;
+    if (elapsed>0) adjustResolution(elapsed);
     acc+=elapsed;
-    while (acc>=1/120) {
+    while (acc>=1/120 && !match.done) {
       if (match.freeze>0 || match.intro>0 || match.outro>0) match.step(1/120,inputs);
       else {
         match.step(1/120,[{...inputs[0],...taps[0]},{...inputs[1],...taps[1]}]);

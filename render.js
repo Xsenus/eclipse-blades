@@ -1,7 +1,21 @@
 'use strict';
 
 const canvas=document.querySelector('#battle');
-const ctx=canvas.getContext('2d');
+const ctx=canvas.getContext('2d',{alpha:false});
+const fullWidth=canvas.width;
+let slowFrames=0;
+function adjustResolution(elapsed) {
+  // Reset on the first frame of each fight. Ignore isolated slow frames.
+  slowFrames=elapsed>.05 ? slowFrames+1:0;
+  if (elapsed!==0 && slowFrames!==5) return;
+  const reduced=slowFrames===5;
+  const width=reduced ? 960:fullWidth;
+  if (canvas.width!==width) {
+    canvas.width=width;
+    canvas.height=width*9/16;
+  }
+  game.classList.toggle('reduced',reduced);
+}
 const art={};
 function loadArt(name) {
   if (!art[name]) {
@@ -217,9 +231,11 @@ function caption(text,x,y,size,color='#fff',align='center') {
   ctx.fillStyle=color;
   ctx.textAlign=align;
   ctx.shadowColor='#03050c';
-  ctx.shadowBlur=6;
+  if (canvas.width===fullWidth) ctx.shadowBlur=6;
+  else ctx.shadowOffsetY=1;
   ctx.fillText(text,x,y);
   ctx.shadowBlur=0;
+  ctx.shadowOffsetY=0;
 }
 function powerBanner(p) {
   const color=p.hero.color;
