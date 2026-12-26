@@ -27,6 +27,10 @@ const mineSpec={wind:.325, end:.75, reach:240, radius:108, height:58, delay:.5, 
 const wheelSpec={start:.15, wind:.85, end:1.2, advance:540, peak:228, range:188, height:145,
   damage:24, push:320, launch:350};
 const trumpSpec={mark:.225, drop:.55, wind:.775, end:1.15, radius:110, damage:23, push:295};
+const gearSpec={wind:.325, end:.75, offset:45, reach:1000, radius:44, height:74, speed:600,
+  boostAt:300, boostSpeed:1320, damage:15, boostDamage:25, push:175};
+const pistonSpec={wind:.35, end:.81, range:248, height:138, damage:18, push:0, launch:245,
+  stun:.33, travel:300, duration:.25, wallDamage:9};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -102,7 +106,13 @@ const heroes = [
     special:'Колесо', skill:'Перелети через низкую атаку и ударь обручем при приземлении. Против Лиры держи блок или отойди.' },
   { id:'felix', portrait:'p24', sheet:'f24', ability:'trump', aiRange:1280,
     name:'Феликс', title:'Иллюзионист', color:'#62eaff', speed:330, power:1,
-    special:'Козырь', skill:'Карта падает с неба и достаёт даже в прыжке. Выйди из отмеченной полосы или поставь блок.' }
+    special:'Козырь', skill:'Карта падает с неба и достаёт даже в прыжке. Выйди из отмеченной полосы или поставь блок.' },
+  { id:'ruta', portrait:'p25', sheet:'f25', ability:'gear', aiRange:gearSpec.reach+gearSpec.radius,
+    name:'Рута', title:'Механик', color:'#ffaf3e', speed:346, power:1,
+    special:'Маховик', skill:'Пускает по полу шестерню. После разгона урон растёт с 15 до 25. Перепрыгни её или поставь блок.' },
+  { id:'bron', portrait:'p26', sheet:'f26', ability:'piston', aiRange:pistonSpec.range,
+    name:'Брон', title:'Машинист', color:'#51f4ff', speed:306, power:1,
+    special:'Поршень', skill:'Удар сжатым воздухом наносит 18 урона и отбрасывает врага. Удар о стену добавляет ещё 9. Спасут блок или прыжок.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -129,7 +139,9 @@ const arenas = [
   {id:'neon', name:'Неоновый проспект', art:'a21', thumb:'thumbs/a21'},
   {id:'reactor', name:'Узел сети', art:'a22', thumb:'thumbs/a22'},
   {id:'ring', name:'Манеж луны', art:'a23', thumb:'thumbs/a23'},
-  {id:'carnival', name:'Звёздная ярмарка', art:'a24', thumb:'thumbs/a24'}
+  {id:'carnival', name:'Звёздная ярмарка', art:'a24', thumb:'thumbs/a24'},
+  {id:'depot', name:'Паровозное депо', art:'a25', thumb:'thumbs/a25'},
+  {id:'express', name:'Крыша экспресса', art:'a26', thumb:'thumbs/a26'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
@@ -235,6 +247,17 @@ const circusLevels=[
     hint:'Нажми молнию, когда Гран поднимет кулак.',
     goal:'Перепрыгни вал Колесом',report:m=>'Прыжки через вал · '+m.stats[0].vaults,earned:m=>m.stats[0].vaults>0}
 ];
+const steamLevels=[
+  {id:'spin',title:'Первый оборот',player:'ruta',enemy:'bron',stage:'depot',startGap:310,
+    hint:'Нажми молнию, пока Брон идёт навстречу.',
+    goal:'Попади Маховиком',report:m=>'Попадания · '+m.stats[0].gears,earned:m=>m.stats[0].gears>0},
+  {id:'buffer',title:'До упора',player:'bron',enemy:'lyra',stage:'express',startGap:200,startCenter:950,
+    hint:'Нажми молнию, пока Лира у края крыши.',
+    goal:'Отбрось Лиру в стену',report:m=>'Удары о стену · '+m.stats[0].walls,earned:m=>m.stats[0].walls>0},
+  {id:'fullsteam',title:'Полный ход',player:'ruta',enemy:'kira',stage:'express',startGap:900,
+    hint:'Пусти шестерню издали, чтобы она разогналась.',
+    goal:'Попади после разгона',report:m=>'С разгоном · '+m.stats[0].boosts,earned:m=>m.stats[0].boosts>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
@@ -244,7 +267,8 @@ const trialRoutes=[
   {id:'sands',title:'Пески времени',short:'Пески',stages:sandsLevels},
   {id:'north',title:'Зов севера',short:'Север',stages:northLevels},
   {id:'neon',title:'Неоновый ливень',short:'Неон',stages:neonLevels},
-  {id:'circus',title:'Лунный цирк',short:'Цирк',stages:circusLevels}
+  {id:'circus',title:'Лунный цирк',short:'Цирк',stages:circusLevels},
+  {id:'steam',title:'Стальной экспресс',short:'Рельсы',stages:steamLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},
