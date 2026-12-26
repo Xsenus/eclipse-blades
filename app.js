@@ -1730,7 +1730,22 @@ function queueCue(pad,queued,heading=0) {
   if (queued) pad.el.querySelector('.'+queued).classList.add('queued');
   pad.queued=queued;
 }
+function updateConvoy(pad) {
+  const t=match.trial,stats=match.stats[0];
+  const n=stats[t.trigger]?stats.escorts:-1;
+  if (pad.escorts===n) return;
+  pad.escorts=n;
+  const goal=$('.trialGoal'),done=n===t.required;
+  goal.classList.add('convoy');
+  goal.classList.toggle('delivered',done);
+  pad.el.classList.toggle('escort',n>=0 && !done);
+  goal.querySelector('span').innerHTML=icon('star')+(done?'Конвой прошёл':
+    n<0?t.call:'Быстрый удар · '+n+'/'+t.required);
+  goal.querySelector('p').textContent=done?'Победи, чтобы получить звезду.':
+    n<0?t.hint:'Зажми подсвеченную кнопку удара.';
+}
 function updatePadCues(pad,i) {
+  if (!i && match.trial?.trigger) updateConvoy(pad);
   const p=match.f[i];
   const opening=i===0 && canPrimeSpecial() && !inputs[0].block && !cancelledOpening;
   if (pad.opening!==opening) {
