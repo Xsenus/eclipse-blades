@@ -462,10 +462,6 @@ function results() {
     <div class="stats">${rows.map(([key,name])=>`<div><b>${match.stats[0][key]}</b>${name}<b>${match.stats[1][key]}</b></div>`).join('')}</div>`;
   if (mode==='storm') {
     const t=match.trial,star=win && t.earned(match);
-    if (win) {
-      save.storm[t.id]=Math.max(grade(t),star?2:1);
-      persist();
-    }
     const last=win && trialIndex===stormLevels.length-1;
     const next=win&&!last ? btn('trial:'+(trialIndex+1),'Следующий уровень',true) : '';
     const message=star?'Звезда получена':win?'Задача на звезду':'Подсказка';
@@ -840,6 +836,14 @@ function animate(now) {
       }
       if (round!==match.round) syncMusic();
       acc-=1/120;
+    }
+    // The victory banner is already actionable. Save before showing its first frame.
+    if (mode==='storm' && match.winner===0) {
+      const t=match.trial,result=t.earned(match)?2:1;
+      if (result>grade(t)) {
+        save.storm[t.id]=result;
+        persist();
+      }
     }
     if (arenas[match.arena].id==='wharf' && !match.done && match.outro<=0 && match.intro<=0 &&
         !match.f.some(p=>moves[p.action])) wharfAmbience(previousClock,match.clock);

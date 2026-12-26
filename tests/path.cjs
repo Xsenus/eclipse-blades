@@ -73,6 +73,17 @@ const assert=require('node:assert/strict');
     await p.locator('.pad0 .special').tap();
     await p.waitForFunction(()=>match.f[1].hp<100);
     await shot('trial');
+    // Leave in the two-second victory animation, before the result panel.
+    await p.evaluate(()=>{match.f[1].hp=0;});
+    await p.waitForFunction(()=>match.winner===0 && match.outro>0);
+    await tap('pause');await tap('storm');
+    assert.equal(await p.locator('.trial:disabled').count(),1,'win lost during victory animation');
+    await p.reload();await tap('storm');
+    assert.equal(await p.locator('.bonus.earned').count(),1);
+    await tap('trial:0');await battle(0);
+    await p.evaluate(()=>{match.intro=0;match.ai=()=>({});});
+    await p.locator('.pad0 .special').tap();
+    await p.waitForFunction(()=>match.stats[0].specials===1);
     await finish(90);await shot('earned');
     await tap('trial:1');await battle(1);await finish(49);
     await tap('trial:2');await battle(2);await finish(19,14);
