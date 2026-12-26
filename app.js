@@ -2,7 +2,7 @@
 
 const $=selector=>document.querySelector(selector);
 const screenEl=$('#screen'), overlay=$('#overlay'), game=$('#game'), backdrop=$('#backdrop');
-const save={music:54,fx:75,muted:false,shake:true,chapter:0,started:false,finals:[],level:1};
+const save={music:54,fx:75,muted:false,shake:true,chapter:0,started:false,finals:[],level:1,records:[0,0,0]};
 const slot='eclipse-v1';
 try { Object.assign(save,JSON.parse(localStorage.getItem(slot))); } catch {}
 function persist() {
@@ -14,6 +14,7 @@ const icons={
   expand:'<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>',
   settings:'<path d="M10 2h4l.7 2.5 2 .9 2.4-1.2 2.2 3.4-1.8 2 .3 2.4 2 1.5-1.1 4-2.7.1-1.7 1.6-.4 2.4H8.1l-.4-2.4L6 17.6l-2.7-.1-1.1-4 2-1.5.3-2.4-1.8-2 2.2-3.4 2.4 1.2 2-.9z"/><circle cx="12" cy="12" r="3.5"/>',
   story:'<path fill="currentColor" stroke="none" d="M6 3.5Q6 2 7.5 3l13 8q1.5 1 0 2l-13 8Q6 22 6 20z"/>',
+  survival:'<path d="M6 3h12v5c0 5-3 7-6 7s-6-2-6-7zM6 5H2v2q0 5 6 5m10-7h4v2q0 5-6 5m-4 3v5m-5 1h10"/>',
   duel:'<path d="M3 3l4 1 11 12-2 2L4 7zM14 19l5-5m-2 3 4 4M14 8l3-4 4-1-1 4-4 4M5 14l5 5m-3-2-4 4m3-5 3-3"/>',
   versus:'<circle cx="9" cy="8" r="3.4"/><path d="M2 20v-2q0-5 7-5t7 5v2m-1-15q5 0 4 4-.4 2-3 2m2 3q4 1 4 5v1"/>',
   training:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>',
@@ -43,7 +44,9 @@ const emblem=`<svg viewBox="0 0 300 64" class="emblem" fill="currentColor" aria-
   </svg>`;
 let view='',dialog='',mode='duel',ids=[0,5],arena=0,selecting=0,match=null;
 let sceneLine=0,ending=-1,previousDialog='',loadToken=0;
+let run=null;
 const inputs=[{},{}], fingers=new Map();
+const heldKeys=new Set();
 const taps=[{},{}];
 function clearInput() {
   inputs[0]={};
@@ -51,9 +54,12 @@ function clearInput() {
   taps[0]={};
   taps[1]={};
   fingers.clear();
+  heldKeys.clear();
+  for (const p of match?.f||[]) p.buffer='';
   document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'));
 }
 function change(next,html,bg='cover') {
+  if (view==='scene' && next!=='scene') backdrop.getAnimations().forEach(animation=>animation.cancel());
   loadToken++;
   view=next;
   game.className=next;
@@ -75,7 +81,7 @@ function home() {
   change('home',`<div class="top">${toolset()}</div>
     <div class="menu">
       <h1>${emblem}<span>Клинки</span><b>Затмения</b></h1>
-      <nav>${btn('story','Кампания',true,'story')}${btn('duel','Дуэль с ИИ',false,'duel')}${btn('versus','Два игрока',false,'versus')}${btn('training','Тренировка',false,'training')}</nav>
+      <nav>${btn('story','Кампания',true,'story')}${btn('duel','Дуэль с ИИ',false,'duel')}${btn('versus','Два игрока',false,'versus')}${btn('survival','Выживание',false,'survival')}${btn('training','Тренировка',false,'training')}</nav>
     </div>${helpBtn}`);
 }
 function panel(name,title,content,closable=true) {
@@ -93,10 +99,10 @@ function controls() {
   panel('controls','Управление',`<div class="guide">
     <div class="keys"><div>Приём<b>Игр. 1</b><b>Игр. 2</b></div>
     ${names.map((name,i)=>`<div>${icon(actions[i])}${name}<kbd>${labels[0][i]}</kbd><kbd>${labels[1][i]}</kbd></div>`).join('')}</div>
-    <div class="tips"><h3>Бой до двух побед</h3>
-    <p>Нажми удар трижды для серии. Удар в прыжке достанет врага сверху.</p>
-    <p>Удерживай блок или нажми его прямо перед попаданием для парирования. Тяжёлый удар пробивает обычный блок.</p>
-    <p>Рывок даёт краткую неуязвимость. Укажи направление, чтобы отступить.</p>
+    <div class="tips"><h3>Тактика боя</h3>
+    <p>Три быстрых удара подбросят врага. Замени третий удар тяжёлым для «Раскола». Одновременные удары клинков отбросят обоих.</p>
+    <p>Держи блок для защиты. Тяжёлый удар пробивает её. Нажми блок при золотой вспышке, чтобы парировать.</p>
+    <p>Рывок даёт краткую неуязвимость. Три стрелки под здоровьем показывают его готовность.</p>
     <p>Спецприём стоит 60 энергии. Полоса под здоровьем станет золотой, когда он готов.</p>
     <p>Пауза — Esc. Вдвоём можно играть на одной клавиатуре или сенсорном экране.</p></div></div>`);
 }
@@ -110,7 +116,9 @@ function settings() {
 }
 function pause() {
   if (view!=='fight' || match.done) return;
-  panel('pause','Пауза',`${btn('close','Продолжить',true,'story')}${btn('retry','Начать заново')}${btn('controls','Управление')}${btn('settings','Настройки')}${btn('home','Главное меню')}`);
+  const restart=mode==='survival'?btn('run','Новая серия'):btn('retry','Начать заново');
+  const free=match.goal ? btn('free','Свободный бой'):'';
+  panel('pause','Пауза',`${btn('close','Продолжить',true,'story')}${restart}${free}${btn('controls','Управление')}${btn('settings','Настройки')}${btn('home','Главное меню')}`);
 }
 function campaign() {
   mode='story';
@@ -126,27 +134,50 @@ function campaign() {
   }
 }
 let chapterIndex=0;
-function startChapter(i) {
+function startChapter(i,resume=false) {
   chapterIndex=i;
   save.started=true;
-  persist();
-  sceneLine=0;
+  const checkpoint=resume && save.resume?.chapter===i ? save.resume:null;
+  sceneLine=checkpoint?.line??0;
   ending=-1;
   ids=[0,chapters[i].enemy];
   arena=chapters[i].stage;
-  scene();
+  if (checkpoint?.battle) launch();
+  else scene();
+}
+function saveChapter(battle) {
+  if (mode!=='story' || chapterIndex!==save.chapter || save.choiceReady) return;
+  save.resume={chapter:chapterIndex,line:sceneLine,battle};
+  persist();
 }
 function scene() {
+  if (ending===-1) saveChapter(false);
   const chapter=chapters[chapterIndex];
   const choice=ending===-2;
   const current=choice ? endingIntro:ending>=0 ? endings[ending][sceneLine]:chapter.lines[sceneLine];
   const [pic,speaker,text]=current;
   const title=choice ? 'Последний выбор':ending>=0 ? 'Эпилог':`Глава ${chapterIndex+1} · ${chapter.title}`;
   const last=ending>=0 && sceneLine===1;
+  const count=choice?0:ending>=0?endings[ending].length:chapter.lines.length;
+  const previous=sceneLine>0 && !choice ? roundBtn('previous','Предыдущая реплика','left'):'';
+  const progress=count ? `<div class="sceneProgress">${Array.from({length:count},(_,i)=>`<i class="${i<=sceneLine?'lit':''}"></i>`).join('')}</div>`:'';
+  const changed=view!=='scene' || backdrop.dataset.pic!==String(pic);
   change('scene',`<header>${roundBtn('campaign','К главам','back')}<span>${title}</span>
     ${ending===-1?'<button class="plain" data-do="battle">К бою '+icon('dash')+'</button>':''}</header>
-    <article><div><h3>${speaker}</h3><p>${text}</p></div>
-    <aside>${choice ? btn('final:0','Отпустить',true)+btn('final:1','Остаться'):btn('next',last?'К главам':'Далее',true)}</aside></article>`,'s'+pic);
+    <article><div>${progress}<h3>${speaker}</h3><p>${text}</p></div>
+    <aside>${choice ? btn('final:0','Отпустить',true)+btn('final:1','Остаться'):`<div class="sceneNav">${previous}${btn('next',last?'К главам':'Далее',true)}</div>`}</aside></article>`,'s'+pic);
+  backdrop.dataset.pic=pic;
+  if (changed) {
+    sound([1,9,10].includes(pic)?'memory':'reveal');
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      backdrop.getAnimations().forEach(animation=>animation.cancel());
+      backdrop.animate([{opacity:.25,transform:'scale(1)'},{opacity:1,offset:.055},{opacity:1,transform:'scale(1.105)'}],{duration:11500,fill:'forwards'});
+    }
+  }
+  if (!choice && sceneLine+1<count) {
+    const lines=ending>=0 ? endings[ending]:chapter.lines;
+    loadArt('s'+lines[sceneLine+1][0]);
+  }
 }
 function nextScene() {
   if (ending===-2) return;
@@ -160,19 +191,21 @@ function difficulty() {
 }
 function select() {
   const hero=heroes[ids[selecting]];
+  const survival=mode==='survival';
   const player=mode==='versus'?'Игрок '+(selecting+1):selecting ? 'Соперник':'Ваш боец';
   change('select',`<header>${roundBtn('home','Назад','back')}<h2>${modes[mode]}</h2>${toolset()}</header>
     <div class="choices"><div class="roster">
-      <div class="tabs">${ids.map((id,i)=>`<button class="${i===selecting?'active':''}" data-do="player:${i}">${mode==='versus'?'Игрок '+(i+1):i?'Соперник':'Ваш боец'} <b>${heroes[id].name}</b></button>`).join('')}</div>
+      ${survival ? `<div class="rules">Один раунд на соперника. После победы +18 здоровья. <strong>Рекорд · ${save.records[save.level]}</strong></div>`:
+      `<div class="tabs">${ids.map((id,i)=>`<button class="${i===selecting?'active':''}" data-do="player:${i}">${mode==='versus'?'Игрок '+(i+1):i?'Соперник':'Ваш боец'} <b>${heroes[id].name}</b></button>`).join('')}</div>`}
       <div class="faces">${heroes.map((h,i)=>`<button class="face ${ids[selecting]===i?'picked':''}" data-do="hero:${i}">
-        <img src="assets/p${i}.webp"><span>${h.name}</span>${ids.map((id,j)=>id===i?'<b class="mark m'+j+'">'+(j+1)+'</b>':'').join('')}</button>`).join('')}</div>
+        <img src="assets/p${i}.webp"><span>${h.name}</span>${ids.map((id,j)=>id===i && (!survival || !j)?'<b class="mark m'+j+'">'+(j+1)+'</b>':'').join('')}</button>`).join('')}</div>
     </div>
     <div class="profile" style="--hero:${hero.color}">
       <img src="assets/p${ids[selecting]}.webp">
       <div><small>${player} · ${hero.title}</small><h2>${hero.name}</h2>
       <h3>${icon('special')}${hero.special}</h3><p>${hero.skill}</p></div>
     </div></div>
-    <footer>${mode==='duel'?difficulty():helpBtn}${btn('arena','Выбор арены',true)}</footer>`, 'a'+arena);
+    <footer>${mode==='duel'||survival?difficulty():helpBtn}${survival?btn('run','Начать серию',true):btn('arena','Выбор арены',true)}</footer>`, 'a'+arena);
 }
 function stages() {
   change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${toolset()}</header>
@@ -184,6 +217,23 @@ function pad(i) {
 }
 function duelBanner() {
   return `<div class="duelBanner">${ids.map(id=>`<div><img src="assets/p${id}.webp"><b>${heroes[id].name}</b><small>${heroes[id].special}</small></div>`).join('<em>VS</em>')}</div>`;
+}
+function startRun() {
+  run={wins:0,hp:100,energy:40,order:[],best:save.records[save.level]};
+  nextOpponent();
+}
+function nextOpponent() {
+  if (!run.order.length) {
+    run.order=heroes.map((_,i)=>i).filter(id=>id!==ids[0]);
+    for (let i=run.order.length-1;i>0;i--) {
+      const j=Math.floor(Math.random()*(i+1));
+      [run.order[i],run.order[j]]=[run.order[j],run.order[i]];
+    }
+    if (run.wins>0 && run.order.at(-1)===ids[1]) run.order.reverse();
+  }
+  ids=[ids[0],run.order.pop()];
+  arena=(5+run.wins)%arenas.length;
+  launch();
 }
 async function launch() {
   change('loading',`<div class="loadingText">${emblem}<h2>${arenas[arena]}</h2><p>Подготовка арены…</p></div>`,'a'+arena);
@@ -199,7 +249,8 @@ async function launch() {
     return;
   }
   if (loadToken!==token) return;
-  match=new Match(mode,ids,arena,save.level,sound);
+  saveChapter(true);
+  match=new Match(mode,ids,arena,save.level,sound,mode==='survival'?run:null);
   change('fight',`<div class="battleTools">${roundBtn('pause','Пауза','pause')}</div>${duelBanner()}
     ${mode==='training'?'<div class="lesson"></div>':''}
     <div id="pads" class="${mode==='versus'?'double':''}">${pad(0)}${mode==='versus'?pad(1):''}</div>`,'a'+arena);
@@ -211,11 +262,30 @@ function results() {
   const story=mode==='story';
   const title=mode==='versus'?'Победа игрока '+(match.winner+1):win?'Победа':'Поражение';
   if (story && win) {
+    if (chapterIndex===save.chapter) delete save.resume;
     save.chapter=Math.max(save.chapter,Math.min(chapterIndex+1,4));
     if (chapterIndex===4) save.choiceReady=true;
     persist();
   }
-  panel('result',title,`<div class="score">${heroes[ids[0]].name} <strong>${match.wins.join(' : ')}</strong> ${heroes[ids[1]].name}</div>
+  const rows=[['hits','Попадания'],['best','Лучшая серия'],['parries','Парирования'],['specials','Спецприёмы']];
+  const summary=`<div class="score">${heroes[ids[0]].name} <strong>${match.wins.join(' : ')}</strong> ${heroes[ids[1]].name}</div>
+    <div class="stats">${rows.map(([key,name])=>`<div><b>${match.stats[0][key]}</b>${name}<b>${match.stats[1][key]}</b></div>`).join('')}</div>`;
+  if (mode==='survival') {
+    if (win) {
+      run.wins++;
+      run.hp=Math.min(100,match.f[0].hp+18);
+      run.energy=match.f[0].energy;
+      save.records[save.level]=Math.max(run.wins,save.records[save.level]);
+      persist();
+    }
+    const record=run.wins>run.best ? 'Новый рекорд':'Побед подряд';
+    panel('result',win?'Победа':'Серия окончена',`${summary}
+      <h3>${record} · ${run.wins}</h3>
+      ${win?`<p>Здоровье в следующем бою · ${run.hp}</p>`+btn('advance','Следующий бой',true):btn('run','Новая серия',true)}
+      ${btn('home','Главное меню')}`,false);
+    return;
+  }
+  panel('result',title,`${summary}
     ${story && win?btn('after',chapterIndex===4?'Финал':'Следующая глава',true):btn('retry','Реванш',true)}
     ${story ? btn('campaign','К главам'):btn('select','Выбрать бойцов')}${btn('home','Главное меню')}`,false);
 }
@@ -260,9 +330,10 @@ function activate(command) {
     case 'chapter': startChapter(n); break;
     case 'continue':
       if (save.choiceReady || save.finals.length) finalChoice();
-      else startChapter(save.chapter);
+      else startChapter(save.chapter,true);
       break;
     case 'next': nextScene(); break;
+    case 'previous': if (sceneLine>0 && ending!==-2) {sceneLine--;scene();} break;
     case 'after':
       if (chapterIndex===4) finalChoice();
       else startChapter(chapterIndex+1);
@@ -278,9 +349,17 @@ function activate(command) {
       save.level=(save.level+1)%3;
       persist();
       $('.level').outerHTML=difficulty();
+      if (mode==='survival') $('.rules strong').textContent='Рекорд · '+save.records[save.level];
       break;
+    case 'free':
+      match.lesson=lessons.length;
+      closeDialog();
+      break;
+    case 'run': startRun(); break;
+    case 'advance': nextOpponent(); break;
     case 'duel':
     case 'versus':
+    case 'survival':
     case 'training':
       mode=action;
       ids=[0,mode==='training' ? 3:5];
@@ -305,7 +384,11 @@ game.addEventListener('click',event=>{
   if (button && !button.disabled) {
     enableSound();
     sound('click');
+    const previous=view;
     activate(button.dataset.do);
+    if (!event.detail && previous===view && !button.isConnected) {
+      (dialog ? overlay:screenEl).querySelector('[data-do="'+button.dataset.do+'"]')?.focus();
+    }
   } else if (event.target===overlay) dismiss();
 });
 game.addEventListener('pointerover',event=>{
@@ -319,10 +402,41 @@ game.addEventListener('input',event=>{
   refreshSound();
 });
 function keyState(side,action,down) {
+  if (!down && (heldKeys.has(mappings[side][actions.indexOf(action)]) ||
+      Array.from(fingers.values()).some(pair=>pair[0]===side && pair[1]===action))) return;
   inputs[side][action]=down;
   if (down && match.intro<=0 && match.outro<=0) taps[side][action]=true;
   const button=$('[data-side="'+side+'"][data-control="'+action+'"]');
   if (button) button.classList.toggle('held',down);
+}
+function navigateMenu(code) {
+  const root=dialog ? overlay:screenEl;
+  const controls=[...root.querySelectorAll('button:enabled,input')];
+  const active=document.activeElement;
+  if (!controls.includes(active)) {
+    const first=root.querySelector('.bar.gold')||root.querySelector('.active,.current,.picked')||controls[0];
+    first?.focus();
+    return;
+  }
+  const horizontal=code==='ArrowLeft'||code==='ArrowRight';
+  const sign=code==='ArrowDown'||code==='ArrowRight'?1:-1;
+  const center=el=>{
+    const r=el.getBoundingClientRect();
+    return horizontal?[r.x+r.width/2,r.y+r.height/2]:[r.y+r.height/2,r.x+r.width/2];
+  };
+  const [from,axis]=center(active);
+  let closest=null,best=Infinity;
+  for (const control of controls) {
+    const [to,offset]=center(control);
+    const distance=(to-from)*sign;
+    if (distance<1) continue;
+    const score=distance+Math.abs(offset-axis)*2;
+    if (score<best) {
+      best=score;
+      closest=control;
+    }
+  }
+  closest?.focus();
 }
 function keyboard(event) {
   const down=event.type==='keydown';
@@ -332,11 +446,30 @@ function keyboard(event) {
     back();
     return;
   }
-  if (view!=='fight' || dialog) return;
+  if (view==='scene' && !dialog && down && ending!==-2 && !event.target.closest?.('button')) {
+    if (['Space','Enter','ArrowRight','ArrowLeft'].includes(event.code)) {
+      event.preventDefault();
+      activate(event.code==='ArrowLeft'?'previous':'next');
+    }
+    return;
+  }
+  if (view!=='fight' || dialog) {
+    if (!down || event.target.type==='range') return;
+    if (event.code.startsWith('Arrow')) {
+      event.preventDefault();
+      navigateMenu(event.code);
+    } else if (event.code==='Enter' && event.target===document.body) {
+      event.preventDefault();
+      (dialog ? overlay:screenEl).querySelector('.bar.gold')?.click();
+    }
+    return;
+  }
   mappings.forEach((map,side)=>{
     const k=map.indexOf(event.code);
     if (k<0 || (side && mode!=='versus')) return;
     event.preventDefault();
+    if (down) heldKeys.add(event.code);
+    else heldKeys.delete(event.code);
     keyState(side,actions[k],down);
   });
 }
@@ -352,10 +485,21 @@ game.addEventListener('pointerdown',event=>{
   fingers.set(event.pointerId,pair);
   keyState(...pair,true);
 });
+game.addEventListener('pointermove',event=>{
+  const pair=fingers.get(event.pointerId);
+  if (!pair || !['left','right'].includes(pair[1])) return;
+  const el=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-control]');
+  if (!el || Number(el.dataset.side)!==pair[0]) return;
+  const action=el.dataset.control;
+  if (action===pair[1] || !['left','right'].includes(action)) return;
+  fingers.set(event.pointerId,[pair[0],action]);
+  keyState(...pair,false);
+  keyState(pair[0],action,true);
+});
 function release(event) {
   const pair=fingers.get(event.pointerId);
-  if (pair) keyState(...pair,false);
   fingers.delete(event.pointerId);
+  if (pair) keyState(...pair,false);
 }
 game.addEventListener('lostpointercapture',release);
 game.addEventListener('pointerup',release);
@@ -388,6 +532,20 @@ function embers(t) {
     fx.fillRect(x,y,size*1.6,size);
   }
 }
+function showLesson() {
+  const lesson=$('.lesson');
+  const index=match.lesson;
+  if (lesson.dataset.step===String(index)) return;
+  lesson.dataset.step=index;
+  const step=lessons[index];
+  if (step) {
+    const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
+    lesson.innerHTML=`<b>${index+1}/${lessons.length}</b>${keys}<span>${step.text}</span>`;
+  } else lesson.textContent='Свободный бой';
+  document.querySelectorAll('.padkey').forEach(button=>{
+    button.classList.toggle('hint',Boolean(step?.keys.includes(button.dataset.control)));
+  });
+}
 let last=0,acc=0;
 function animate(now) {
   const elapsed=Math.min(.075,(now-last)/1000);
@@ -404,18 +562,7 @@ function animate(now) {
       acc-=1/120;
     }
     drawMatch(match,save.shake);
-    if (mode==='training') {
-      const message=['Начни движение','Нанеси удар','Выполни тяжёлый удар','Поставь блок','Сделай рывок','Подпрыгни','Примени спецприём','Приёмы изучены · Свободный бой'][match.lesson];
-      const key=['A / D','F','G','S','R','W','H',''][match.lesson];
-      const text=key ? key+'  ·  '+message:message;
-      const lesson=$('.lesson');
-      if (lesson.textContent!==text) {
-        lesson.textContent=text;
-        document.querySelectorAll('.padkey').forEach(button=>{
-          button.classList.toggle('hint',key.includes(button.textContent));
-        });
-      }
-    }
+    if (mode==='training') showLesson();
     if (match.done) results();
   } else if (view==='home' || view==='scene') embers(now/1000);
   requestAnimationFrame(animate);

@@ -32,6 +32,7 @@ function pose(p,t) {
     case 'hurt': return [12,-2.16];
     case 'down': return [13,.02];
     case 'win': return [15,-2.12];
+    case 'finisher': return n<.17 ? [4,-2.6]:n<.34 ? [5,-2+(n-.17)*16]:[6,.18];
     case 'heavy': return n<.28 ? [8,-2.6]:n<.4 ? [7,-2.25+(n-.28)*21]:[6,.31];
     case 'light': return n<.066 ? [4,-2.3]:n<.19 ? [5,-1.55+(n-.066)*15]:[6,.28];
     case 'second': return n<.08 ? [6,.11]:n<.22 ? [5,.66-(n-.08)*14]:[7,-1.3];
@@ -125,8 +126,9 @@ function fighterArt(p,t,mirror) {
   if (p.action==='block' || p.shield>0) {
     ctx.beginPath();
     ctx.ellipse(6,-68,71,87,0,-1.25,1.25);
-    ctx.strokeStyle='#c4faff';
-    ctx.fillStyle='#6caaff44';
+    const parry=p.action==='block' && p.time<parryWindow;
+    ctx.strokeStyle=parry ? '#fff5aa':'#c4faff';
+    ctx.fillStyle=parry ? '#ffcb4277':'#6caaff44';
     ctx.lineWidth=2;
     ctx.fill();
     ctx.stroke();
@@ -135,6 +137,16 @@ function fighterArt(p,t,mirror) {
   ctx.drawImage(sheet,frame%4*384,Math.floor(frame/4)*384,384,384,-75,-148,150,150);
   ctx.filter='none';
   blade(p,frame,angle,color);
+  if (attack?.breaker && p.time<attack.wind) {
+    const flash=p.time>=attack.wind-warningTime;
+    const [x,y]=hands[p.id][frame];
+    ctx.translate(x-75,y-148);
+    glow(0,0,flash?58:27,flash?'#fff397':'#ff772d');
+    if (flash) {
+      line(-41,0,41,0,2,'white');
+      line(0,-18,0,18,2,'white');
+    }
+  }
   ctx.restore();
 }
 function particles(effect) {
@@ -143,7 +155,9 @@ function particles(effect) {
   ctx.save();
   ctx.translate(x,floorY-y);
   ctx.globalAlpha=1-u;
-  if (type==='sparks') {
+  if (type==='damage') {
+    caption('−'+effect.damage,0,-u*66,26,'#ffeec0');
+  } else if (type==='sparks') {
     if (u<.32) glow(0,0,113*(1-u),'#fff9df');
     for (let i=0;i<30;i++) {
       const angle=seed+i*2.4;
@@ -176,11 +190,23 @@ function particles(effect) {
 }
 function weather(stage,t) {
   const rain=stage===0;
+  if (stage===4) {
+    const beacon=.45+.3*Math.sin(t*3);
+    ctx.globalAlpha=beacon;
+    for (let i=0;i<6;i++) glow(40+240*i,586,32,'#87ecff');
+    ctx.globalAlpha=1;
+    return;
+  }
   for (let i=0;i<95;i++) {
     const x=(i*1973+(stage===2 ? 33:77)*t)%1280;
     const y=((i*337+(rain ? 860:stage===2 ? 42:-68)*t)%720+720)%720;
     if (rain) line(x,y,x-3,y+18,1,'#c4e6ff59');
-    else {
+    else if (stage===5) {
+      ctx.fillStyle=i%2 ? '#ff94cec2':'#ffd1e5ba';
+      ctx.beginPath();
+      ctx.ellipse(x+30*Math.sin(i+t),720-y,2,5,i+t*1.5,0,TAU);
+      ctx.fill();
+    } else {
       ctx.fillStyle=stage===2 ? '#dffaff99':'#ffad54cb';
       ctx.fillRect(x,y,1+i%3,1+i%3);
     }
@@ -194,6 +220,37 @@ function caption(text,x,y,size,color='#fff',align='center') {
   ctx.shadowBlur=6;
   ctx.fillText(text,x,y);
   ctx.shadowBlur=0;
+}
+function powerBanner(p) {
+  const color=p.hero.color;
+  ctx.save();
+  const progress=clamp(p.time/.61,0,1);
+  const reveal=Math.min(progress*7,(1-progress)*4,1);
+  ctx.translate(p.side ? 1280:0,138);
+  if (p.side) ctx.scale(-1,1);
+  ctx.translate((reveal-1)*502,0);
+  ctx.beginPath();
+  ctx.moveTo(0,0);
+  ctx.lineTo(500,0);
+  ctx.lineTo(427,84);
+  ctx.lineTo(0,84);
+  ctx.closePath();
+  ctx.clip();
+  ctx.fillStyle='#07101ef2';
+  ctx.fillRect(0,0,500,84);
+  const portrait=art['p'+p.id];
+  ctx.drawImage(portrait,0,104,500,250,0,0,189,91);
+  const fade=ctx.createLinearGradient(100,0,204,0);
+  fade.addColorStop(0,'#07101e00');
+  fade.addColorStop(1,'#07101e');
+  ctx.fillStyle=fade;
+  ctx.fillRect(100,0,103,84);
+  line(0,1,500,1,3,color);
+  line(0,83,430,83,3,color);
+  ctx.translate(310,0);
+  if (p.side) ctx.scale(-1,1);
+  caption(p.hero.special.toUpperCase(),0,51,24,color);
+  ctx.restore();
 }
 function hud(match) {
   const shade=ctx.createLinearGradient(0,0,0,160);
@@ -216,6 +273,8 @@ function hud(match) {
     ctx.fillStyle='#080e1cd9';
     ctx.fillRect(116,55,431,31);
     ctx.fillRect(116,88,337,13);
+    ctx.fillStyle='#ffc37b';
+    ctx.fillRect(117,58,427*p.trailHp/100,25);
     ctx.fillStyle=p.hp<=25 ? '#ff4449':color;
     ctx.fillRect(117,58,427*p.hp/100,25);
     ctx.fillStyle='#ffffff7a';
@@ -224,7 +283,17 @@ function hud(match) {
     ctx.fillRect(117,90,333*p.energy/100,9);
     ctx.fillStyle='#101522';
     ctx.fillRect(315,90,3,9);
-    if (!match.practice) {
+    ctx.fillStyle=p.cooldown>0 ? '#f6f9ff6b':color;
+    for (let segment=0;segment<3;segment++) {
+      const x=502+segment*15;
+      const ready=1-p.cooldown/.86;
+      if (ready<(segment+1)/3) break;
+      line(x,91,x+6,96,3,ctx.fillStyle);
+      line(x+6,96,x,101,3,ctx.fillStyle);
+    }
+    if (match.mode==='survival') {
+      if (!i) caption('БОЙ '+match.round,540,45,18,'#ffd184','right');
+    } else if (!match.practice) {
       for (let q=0;q<2;q++) {
         ctx.save();
         ctx.translate(535-q*24,39);
@@ -243,14 +312,15 @@ function hud(match) {
     caption(p.hero.name.toUpperCase(),i ? 1154:126,48,24,'white',align);
     caption(p.hp,i ? 1148:132,78,18,'#fff',align);
     caption(Math.floor(p.energy),i ? 820:460,102,16,p.energy>=60 ? '#ffd478':'#e4eeff',align);
-    if (p.labelTime>0 && !match.outro) {
+    if (p.action==='special' && p.time<.61) powerBanner(p);
+    else if (p.labelTime>0 && !match.outro) {
       const x=(p.x-match.focus)*match.zoom+match.focus;
       caption(p.label,clamp(x,135,1145),Math.max(155,286-p.y-i*30),21,'#fff2c9');
     }
   });
-  caption(match.practice ? '∞':Math.ceil(match.time),640,83,54);
+  caption(match.practice ? '∞':Math.ceil(match.time),640,83,54,match.time<=10?'#ff8155':'#fff');
   if (match.intro>0 || match.outro>0) {
-    const msg=match.intro>0 ? (match.intro>.6 ? 'РАУНД '+match.round:'БОЙ!'):
+    const msg=match.intro>0 ? (match.intro>.6 ? (match.mode==='survival'?'ВЫЖИВАНИЕ · ':'РАУНД ')+match.round:'БОЙ!'):
       (match.winner===-1 ? 'НИЧЬЯ':match.f[match.winner].hero.name.toUpperCase()+' ПОБЕЖДАЕТ');
     ctx.fillStyle='#04091495';
     ctx.fillRect(0,243,1280,105);
@@ -268,7 +338,8 @@ function drawMatch(match,shake) {
   const bg=art['a'+match.arena];
   const dx=(match.focus-640)*.21;
   ctx.drawImage(bg,-457-dx,-8,2194,736);
-  ctx.fillStyle='#04071238';
+  const charging=match.f.some(p=>p.action==='special' && p.time<moves.special.wind);
+  ctx.fillStyle=charging?'#04071294':'#04071238';
   ctx.fillRect(-10,-10,1300,740);
   weather(match.arena,match.clock);
   for (const p of match.f) fighterArt(p,match.clock,p.side && match.ids[0]===match.ids[1]);

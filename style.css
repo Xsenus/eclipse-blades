@@ -45,12 +45,12 @@ footer{justify-content:space-between}
 .plain{font-size:1em;color:#dbe6f4;letter-spacing:.035em;text-shadow:0 2px 10px #040914}
 .plain svg{width:1.53em;height:1.53em}
 .home .help{position:absolute;bottom:2.1em;left:6.25vw}
-.menu{position:absolute;left:6.15vw;top:47.5%;width:26.5em;transform:translateY(-50%);display:flex;align-items:center;flex-direction:column;gap:2.6em}
+.menu{position:absolute;left:6.15vw;top:46.5%;width:26.5em;transform:translateY(-50%);display:flex;align-items:center;flex-direction:column;gap:1.85em}
 .menu h1{text-align:center;text-transform:uppercase;line-height:.91;display:flex;flex-direction:column;align-items:center;font-size:1em;margin:0;filter:drop-shadow(0 .22em .3em #0009);transform:skew(-8deg)}
 .emblem{width:17em;height:3.7em;color:#ffb24e;margin-bottom:.55em;filter:drop-shadow(0 0 .65em #ff882333)}
 .menu h1 span,.menu h1 b{background:linear-gradient(#fff 15%,#eff6ff 54%,#a5bbd4 100%);background-clip:text;color:transparent;font-size:5.65em;letter-spacing:-.032em;transform:scaleX(1.065)}
 .menu h1 b{font-size:3.57em;letter-spacing:.078em;font-weight:400;line-height:1.08;background:linear-gradient(#ffd38a,#ffb240 46%,#ff7e28);background-clip:text;padding-left:.08em}
-nav{width:93%;display:grid;gap:.69em;align-self:flex-start}
+nav{width:93%;display:grid;gap:.54em;align-self:flex-start}
 .bar {
   isolation:isolate;width:100%;min-height:3.18em;font-size:1.1em;letter-spacing:.046em;
   padding:.35em 1.16em;gap:1em;clip-path:var(--cut);text-transform:uppercase;
@@ -62,8 +62,10 @@ nav{width:93%;display:grid;gap:.69em;align-self:flex-start}
 .bar.gold{color:#171008;background:linear-gradient(145deg,#fff3bc,#ffb34d,#ffe49c)}
 .bar.gold:before{background:linear-gradient(110deg,#ffbd58,#ffa22d 75%,#ff8c23)}
 .bar.gold svg:last-child{color:#2d170a}
-.menu .bar{font-size:1.16em;min-height:3.05em}
-.menu .bar.gold{min-height:3.39em;font-size:1.27em}
+.bar:focus-visible{outline:0;background:var(--blue)}
+.bar:focus-visible:before{inset:3px}
+.menu .bar{font-size:1.12em;min-height:2.88em}
+.menu .bar.gold{min-height:3.22em;font-size:1.22em}
 .menu .bar:not(.gold)>svg:first-child{color:#d2e5ff}
 footer .bar{width:16.8em}
 @media(hover:hover) {
@@ -110,18 +112,23 @@ input{accent-color:var(--sun)}
 .level button{min-width:9em;justify-content:space-between}
 .level svg{width:.87em}
 .endings b,em{font-style:normal;margin:0 .6em;color:var(--sun)}
-.scene #backdrop{animation:zoom 18s ease-out both}
-@keyframes zoom{from{transform:scale(1)}to{transform:scale(1.09)}}
+.sceneProgress,.sceneNav{display:flex;align-items:center;gap:.6em}
+.sceneNav .round{flex:none}
+.sceneProgress{width:10em;margin-bottom:1em;gap:.3em}
+.sceneProgress i{background:#cedae96b;height:.17em;flex:1}
+.sceneProgress .lit{background:var(--sun)}
 .scene #backdrop:after{backdrop-filter:none;background:linear-gradient(#030816da,transparent 20%,transparent 43%,#020816e5 83%,#030811)}
 .scene header{letter-spacing:.12em;text-transform:uppercase}
 .scene header .plain{margin-left:auto;letter-spacing:0;text-transform:none}
 article{display:flex;width:100%;align-items:flex-end;gap:3em;justify-content:space-between;padding:0 1.4em 1.55em;animation:enter .43s}
 article h3{font-size:1.5em;color:var(--sun);letter-spacing:.07em;text-transform:uppercase;margin-bottom:.5em}
 article p{font-size:1.3em;max-width:36em;text-shadow:0 2px 5px #000}
-article aside{flex:none;width:14em;display:grid;gap:.6em}
+article aside{flex:none;width:16em;display:grid;gap:.6em}
 .choices{display:grid;grid-template-columns:1.2fr 1fr;width:100%;gap:2em;height:min(29em,63dvh)}
 .roster,.profile{display:flex;flex-direction:column}
 .tabs{gap:.65em;margin-bottom:.85em}
+.rules{display:flex;align-items:center;gap:1em;padding:.83em 1em;margin-bottom:.86em;font-size:.92em;background:#07172dcc;border-left:3px solid var(--sun)}
+.rules strong{white-space:nowrap;color:var(--sun);margin-left:auto}
 .tabs button{flex:1;color:#bdcde4}
 .tabs b{font-weight:400;color:#fff}
 .tabs .active{border-color:var(--sun);color:var(--sun);background:#423226ad}
@@ -139,20 +146,28 @@ article aside{flex:none;width:14em;display:grid;gap:.6em}
 .profile h3{display:flex;gap:.3em;align-items:center}
 .profile h3 svg{width:1em}
 .profile p{font-size:.95em;min-height:3em;margin-top:.3em}
-.maps{display:grid;width:100%;gap:1em;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;height:min(29em,63dvh)}
+.maps{display:grid;width:100%;gap:1em;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;height:min(29em,63dvh)}
 .maps button{justify-content:flex-start;padding:1.3em}
 .maps span{font-size:1.45em}
 .loadingText{margin:auto;text-align:center}
 .loadingText .emblem{margin:auto auto 1em}
 .loadingText p{margin-top:1em}
-.score{width:100%;justify-content:space-evenly;margin-bottom:1em}
+.score{width:100%;justify-content:space-between}
+.stats{width:100%;font-size:.95em;margin-bottom:.5em}
+.stats div{display:flex;justify-content:space-between;padding:.6em 0;border-bottom:1px solid var(--edge);color:#c6d8e9}
+.stats b{color:var(--blue);min-width:2.3em;text-align:center}
+.stats b:last-child{color:#ff976b}
 .score strong{font:2em Russo;color:var(--sun)}
 .fight{background:#02060e}
 .fight #backdrop:after{backdrop-filter:blur(20px);background:#020713a8}
 .duelBanner{display:none}
 #battle{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .battleTools{position:absolute;top:16%;left:50%;transform:translateX(-50%);font-size:.81em}
-.lesson{position:absolute;top:24%;left:50%;transform:translateX(-50%);background:#061329c9;padding:.6em 1.1em;border-left:3px solid var(--sun);white-space:nowrap}
+.lesson{position:absolute;top:23%;left:50%;transform:translateX(-50%);background:#061329e6;padding:.6em 1em;border-left:3px solid var(--sun);white-space:nowrap;display:flex;align-items:center;gap:.5em}
+.lesson b{color:var(--sun);margin-right:.3em}
+.lesson kbd{display:flex;width:auto;padding:.26em .42em;gap:.28em}
+.lesson kbd svg{width:1.2em;height:1.2em}
+.lesson span{margin-left:.36em}
 #pads{position:absolute;bottom:.95em;width:100%;display:flex;justify-content:center;pointer-events:none}
 .pad{display:flex;justify-content:center;gap:.48em;width:100%}
 .padkey{pointer-events:auto;border:1px solid #b5c9e555;background:#061329b3;border-radius:.4em;padding:.36em .55em;color:#e6f2ff;gap:.4em;touch-action:none}
@@ -194,10 +209,10 @@ article aside{flex:none;width:14em;display:grid;gap:.6em}
   body{font-size:calc(2.07 * var(--u))}
   .home #backdrop{background-size:auto 67%;background-position:69% top;background-repeat:no-repeat;background-color:#040b15}
   .home #backdrop:after{background:linear-gradient(transparent 22%,#040b15aa 47%,#040b15 66%)}
-  .home .menu{left:50%;top:auto;bottom:11%;transform:translateX(-50%);width:88%;max-width:26em;gap:1.85em}
+  .home .menu{left:50%;top:auto;bottom:10%;transform:translateX(-50%);width:88%;max-width:26em;gap:1.2em}
   .menu h1{font-size:.93em}
   .menu .emblem{height:3em;margin-bottom:.3em}
-  .menu .bar,.menu .bar.gold{min-height:3.26em}
+  .menu .bar,.menu .bar.gold{min-height:2.87em}
   nav{width:100%}
   .home .help{bottom:4%;left:50%;transform:translateX(-50%)}
   .top{top:1.3em;right:1.3em}
@@ -223,8 +238,9 @@ article aside{flex:none;width:14em;display:grid;gap:.6em}
   .profile img{object-position:center 22%}
   .profile h2{font-size:1.6em;margin-bottom:.2em}
   .profile:after{background:linear-gradient(0deg,#081222 14%,#05101edb 50%,transparent)}
-  .maps{grid-template-columns:1fr;grid-template-rows:repeat(4,1fr);gap:.65em;height:70%}
-  .maps span{font-size:1.15em}
+  .maps{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(3,1fr);gap:.65em;height:70%}
+  .maps button{padding:.9em;text-align:left}
+  .maps span{font-size:1.07em}
   .scene #backdrop{background-position:center 25%;background-size:auto 61%;background-repeat:no-repeat}
   .scene #backdrop:after{background:linear-gradient(#020812 10%,transparent 25%,transparent 40%,#020812 70%)}
   article{flex-direction:column;align-items:start;gap:1.3em;padding:0 0 1em}
@@ -237,7 +253,8 @@ article aside{flex:none;width:14em;display:grid;gap:.6em}
   .guide{grid-template-columns:1fr;gap:1.2em}
   .tips p{margin-top:.55em}
   .battleTools{top:2%;font-size:1.2em}
-  .lesson{top:auto;bottom:29%;font-size:.92em}
+  .lesson{top:auto;bottom:24%;font-size:.9em;justify-content:center;width:90%;flex-wrap:wrap;white-space:normal}
+  .lesson span{flex-basis:100%;text-align:center}
   #battle{top:40%;bottom:auto;height:auto;transform:translateY(-50%);box-shadow:0 0 2em #000a}
   .duelBanner{position:absolute;top:2%;display:flex;justify-content:space-between;width:90%;align-items:center;text-align:center}
   .duelBanner img{display:block;width:3.4em;aspect-ratio:1;margin:0 auto .3em;border:1px solid var(--blue)}

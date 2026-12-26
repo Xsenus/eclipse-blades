@@ -56,6 +56,21 @@ function tone(type,start,end,duration,volume,delay=0) {
 function sound(name) {
   switch (name) {
     case 'tick': tone('sine',760,550,.07,.08); break;
+    case 'success':
+      tone('triangle',523,523,.28,.19);
+      tone('sine',784,784,.39,.16,.08);
+      break;
+    case 'warning':
+      tone('sine',905,1520,.18,.16);
+      break;
+    case 'memory':
+      tone('noise',3200,700,.82,.15);
+      tone('sine',780,392,.83,.08);
+      break;
+    case 'reveal':
+      tone('noise',320,3000,.82,.15);
+      tone('sine',143,68,.95,.3);
+      break;
     case 'click':
       tone('triangle',560,360,.15,.18);
       tone('sine',1120,950,.17,.07,.045);

@@ -4,22 +4,25 @@ const moves = {
   light:  { wind:.115, end:.325, range:228, damage:8, push:130 },
   second: { wind:.12, end:.34, range:236, damage:9, push:150 },
   third:  { wind:.17, end:.48, range:250, damage:13, push:470, launch:350 },
+  finisher:{ wind:.28, end:.73, range:274, damage:21, push:680, breaker:true, launch:240 },
   heavy:  { wind:.37, end:.76, range:257, damage:20, push:480, breaker:true },
   air:    { wind:.12, end:.46, range:233, damage:14, push:330 },
   special:{ wind:.35, end:.81, range:300, damage:24, push:410 },
   bolt:   { damage:8, push:70 }
 };
 const clamp = (n,lo,hi) => Math.min(hi, Math.max(lo,n));
+const parryWindow=.21;
+const warningTime=.27;
 function fighter(id,side) {
   return {
     id, side, hero:heroes[id], x:side ? 940:340, y:0, dir:side ? -1:1, vx:0, vy:0,
-    hp:100, energy:40, action:'idle', time:0, cooldown:0, combo:0, comboTime:0,
+    hp:100, trailHp:100, energy:40, action:'idle', time:0, cooldown:0, combo:0, comboTime:0,
     stun:0, buffer:'', bufferTime:0, chain:0, chainTime:0, flash:0, shield:0,
     think:0, intent:{}, invincible:0, heading:0, label:'', labelTime:0, lastBlock:0
   };
 }
 class Match {
-  constructor(mode, ids, arena, level, sound) {
+  constructor(mode, ids, arena, level, sound, run=null) {
     this.mode=mode;
     this.ids=ids;
     this.arena=arena;
@@ -27,9 +30,12 @@ class Match {
     this.sound=sound;
     this.practice=mode==='training';
     this.wins=[0,0];
-    this.round=1;
+    this.round=run ? run.wins+1:1;
+    this.checkpoint=run;
     this.clock=0;
     this.lesson=0;
+    this.targetWins=mode==='survival' ? 1:2;
+    this.stats=ids.map(()=>({hits:0, best:0, parries:0, specials:0}));
     this.reset();
   }
   reset() {
@@ -45,9 +51,14 @@ class Match {
     this.done=false;
     this.zoom=1;
     this.focus=640;
+    if (this.mode==='survival' && this.checkpoint) {
+      this.f[0].hp=this.f[0].trailHp=this.checkpoint.hp;
+      this.f[0].energy=this.checkpoint.energy;
+    }
     if (this.practice) {
       this.f[0].energy=100;
-      this.f[1].x=650;
+      this.f[1].x=705;
+      this.drillTime=0;
     }
     this.sound('round');
   }
@@ -61,9 +72,31 @@ class Match {
   set(p,action) {
     p.action=action;
     p.time=0;
+    p.struck=false;
+  }
+  get goal() {
+    return this.practice ? lessons[this.lesson]?.goal : null;
+  }
+  complete(goal) {
+    if (goal!==this.goal) return;
+    this.lesson++;
+    this.drillTime=0;
+    this.sound('success');
+    if (this.goal==='power') this.f[0].energy=100;
+  }
+  trainer(p,o,dt) {
+    if (!this.goal || this.goal==='walk') return {};
+    const distance=Math.abs(o.x-p.x);
+    if (distance>183 && p.action!=='heavy') return o.x<p.x ? {left:true}:{right:true};
+    if (this.goal==='break') return {block:true};
+    if (this.goal!=='guard' && this.goal!=='parry') return {};
+    this.drillTime+=dt;
+    if (this.drillTime<1.35 || p.stun>0) return {};
+    this.drillTime=0;
+    return this.goal==='guard' ? {light:true}:{heavy:true};
   }
   ai(p,o,dt) {
-    if (this.practice) return {};
+    if (this.practice) return this.trainer(p,o,dt);
     p.think-=dt;
     if (p.think>0) return p.intent;
     const level=this.level;
@@ -93,8 +126,10 @@ class Match {
     if (o.invincible>0 || o.hp<=0) return;
     const blocking=o.action==='block' && !unblockable;
     const contact=(p.x+o.x)/2;
-    if (blocking && o.time<.16) {
+    if (blocking && o.time<parryWindow) {
       this.say(o,'ПАРИРОВАНИЕ');
+      this.stats[o.side].parries++;
+      if (!o.side) this.complete(this.goal==='guard'?'guard':'parry');
       o.energy=Math.min(100,o.energy+22);
       if (attack!==moves.bolt) {
         this.set(p,'hurt');
@@ -108,6 +143,7 @@ class Match {
       return;
     }
     if (blocking && !attack.breaker) {
+      if (!o.side) this.complete('guard');
       this.say(o,'БЛОК');
       o.energy=Math.min(100,o.energy+6);
       o.shield=.16;
@@ -126,11 +162,22 @@ class Match {
     o.flash=.14;
     this.set(o,'hurt');
     o.chain=0;
+    o.comboTime=0;
     p.chain++;
     p.chainTime=.84;
+    const stats=this.stats[p.side];
+    stats.hits++;
+    stats.best=Math.max(stats.best,p.chain);
+    if (p.side===0) {
+      if (attack===moves.bolt || p.action==='special') this.complete('power');
+      else if (p.action==='third' && p.chain>=3) this.complete('combo');
+      else if (attack.breaker && blocking) this.complete('break');
+      else this.complete(p.action);
+    }
     if (blocking) this.say(o,'ПРОБОЙ');
     else if (p.chain>1) this.say(p,p.chain+' × КОМБО');
     this.effect('sparks',o,p.hero.color,o.x+o.dir*32);
+    this.effects.push({type:'damage',x:o.x,y:o.y+193,color:p.hero.color,age:0,damage});
     this.shake=damage>=15 ? 13:6;
     this.freeze=damage>=15 ? .085:.05;
     this.sound(damage>=15 ? 'crash':'hit');
@@ -139,6 +186,7 @@ class Match {
     const distance=Math.abs(o.x-p.x);
     const strike={...moves.special};
     this.sound('power');
+    this.stats[p.side].specials++;
     switch (p.id) {
       case 0:
         this.effect('dash',p);
@@ -186,12 +234,17 @@ class Match {
       this.effect('charge',p);
     } else {
       if (p.y>0) key='air';
+      else if (key==='heavy' && p.comboTime>0 && p.combo===1) {
+        key='finisher';
+        this.say(p,'РАСКОЛ');
+      }
       else if (key==='light') {
         p.combo=p.comboTime>0 ? (p.combo+1)%3:0;
         p.comboTime=.71;
         key=['light','second','third'][p.combo];
       }
-      this.sound(key==='heavy' ? 'heavy':'swing');
+      if (!['light','second'].includes(key)) p.comboTime=0;
+      this.sound(moves[key].breaker ? 'heavy':'swing');
     }
     this.set(p,key);
   }
@@ -207,13 +260,13 @@ class Match {
     p.vx*=Math.exp(-6*dt);
     p.y=Math.max(0,p.y+p.vy*dt);
     p.vy=p.y>0 ? p.vy-2090*dt:0;
-    if (p.stun>0) return;
     const direction=Number(!!input.right)-Number(!!input.left);
     const pressed=['special','heavy','light','dash','jump'].find(key=>input[key]);
     if (pressed) {
       p.buffer=pressed;
-      p.bufferTime=.14;
+      p.bufferTime=.19;
     }
+    if (p.stun>0) return;
     if (p.action==='dash' && p.time<.2) {
       p.x+=p.heading*1180*dt;
       return;
@@ -221,11 +274,8 @@ class Match {
     const attack=moves[p.action];
     if (attack) {
       if (p.time<attack.wind && p.action!=='special') p.x+=p.dir*140*dt;
-      if (p.time>=attack.wind && p.time-dt<attack.wind) {
-        if (p.action==='special') this.ability(p,o);
-        else if ((o.x-p.x)*p.dir>=0 && Math.abs(o.x-p.x)<=attack.range &&
-          Math.abs(o.y-p.y)<(p.action==='air' ? 216:152)) this.hit(p,o,attack);
-      }
+      const signal=attack.wind-warningTime;
+      if (attack.breaker && p.time>=signal && p.time-dt<signal) this.sound('warning');
       if (p.time<attack.end) return;
     }
     p.dir=Math.sign(o.x-p.x)||p.dir;
@@ -251,7 +301,7 @@ class Match {
     } else if (input.block && !p.y) {
       if (p.action!=='block') {
         this.set(p,'block');
-        if (p.lastBlock>0) p.time=.17;
+        if (p.lastBlock>0) p.time=parryWindow;
         p.lastBlock=.48;
       }
     } else {
@@ -259,7 +309,47 @@ class Match {
       if (p.action!==state) this.set(p,state);
       p.x+=direction*p.hero.speed*dt;
     }
-    if (this.practice && p.side===0 && p.action===['walk','light','heavy','block','dash','jump','special'][this.lesson]) this.lesson++;
+    if (p.side===0 && this.practice) {
+      if (p.action==='walk' && Math.abs(p.x-o.x)<202) this.complete('walk');
+      if (p.action==='dash') this.complete('dash');
+    }
+  }
+  resolveAttacks() {
+    // Both players have moved and raised their guards before contact is evaluated.
+    const [a,b]=this.f;
+    const active=p=>{
+      const attack=moves[p.action];
+      return attack && p.time>=attack.wind && !p.struck;
+    };
+    if (!active(a) && !active(b)) return;
+    const distance=Math.abs(a.x-b.x);
+    const threatening=(p,o)=>{
+      const attack=moves[p.action];
+      return attack && p.action!=='special' && !p.struck && attack.wind-p.time<=.03 &&
+        (o.x-p.x)*p.dir>=0 && distance<=attack.range &&
+        Math.abs(o.y-p.y)<(p.action==='air' ? 216:152);
+    };
+    if ((threatening(a,b) && threatening(b,a)) || (active(a) && active(b) && distance<255)) {
+      for (const p of this.f) {
+        this.set(p,'hurt');
+        p.stun=.28;
+        p.vx=-p.dir*510;
+        p.comboTime=0;
+        p.chain=0;
+      }
+      this.effect('sparks',a,'#ffe993',(a.x+b.x)/2,130+(a.y+b.y)/2);
+      this.freeze=.105;
+      this.shake=6;
+      this.sound('parry');
+      return;
+    }
+    for (const p of this.f) {
+      if (!active(p)) continue;
+      const o=this.f[1-p.side];
+      if (p.action==='special') this.ability(p,o);
+      else if (threatening(p,o)) this.hit(p,o,moves[p.action]);
+      p.struck=true;
+    }
   }
   separate() {
     const [left,right]=this.f.slice().sort((a,b)=>a.x-b.x);
@@ -274,6 +364,9 @@ class Match {
   step(dt,inputs) {
     this.clock+=dt;
     const [a,b]=this.f;
+    for (const p of this.f) {
+      p.trailHp=Math.max(p.hp,p.trailHp-42*dt);
+    }
     const focus=(a.x+b.x)/2;
     this.focus+=(focus-this.focus)*dt*7;
     const target=1+.18*clamp((650-Math.abs(a.x-b.x))/400,0,1);
@@ -289,9 +382,9 @@ class Match {
     if (this.outro>0) {
       this.outro-=dt;
       if (this.outro<=0) {
-        if (this.wins.includes(2)) this.done=true;
+        if (this.wins.includes(this.targetWins)) this.done=true;
         else {
-          this.round++;
+          if (this.mode!=='survival') this.round++;
           this.reset();
         }
       }
@@ -303,13 +396,11 @@ class Match {
     }
     if (!this.practice) this.time=Math.max(0,this.time-dt);
     const opponent=this.mode==='versus' ? inputs[1]:this.ai(b,a,dt);
-    // Alternate processing order so simultaneous attacks do not always favour player one.
-    const first=Math.floor(this.clock*120)%2;
-    for (const side of [first,1-first]) {
-      const p=this.f[side];
-      if (p.hp>0) this.control(p,this.f[1-side],side ? opponent:inputs[0],dt);
-      this.separate();
-    }
+    this.control(a,b,inputs[0],dt);
+    this.control(b,a,opponent,dt);
+    this.separate();
+    this.resolveAttacks();
+    this.separate();
     this.bolts=this.bolts.filter(bolt=>{
       if ((bolt.delay-=dt)>0) return true;
       bolt.x+=dt*830*bolt.dir;
@@ -321,7 +412,9 @@ class Match {
       return bolt.x>0 && bolt.x<1280;
     });
     if (this.practice) {
-      if (b.hp===0 || (b.action==='idle' && b.time>1.6)) b.hp=100;
+      for (const p of this.f) {
+        if (p.hp===0 || (p.action==='idle' && p.time>1.6)) p.hp=100;
+      }
       return;
     }
     if (this.time===0 || !a.hp || !b.hp) {
