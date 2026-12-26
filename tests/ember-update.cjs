@@ -1,6 +1,6 @@
 'use strict';
 // Upgrade an installed build using the actual manifests of both releases.
-// Use FROM_TOYBOX=1, FROM_NOCTURNE=1, FROM_STREET=1, FROM_NILE=1, FROM_OLYMPUS=1, FROM_WEST=1, FROM_DRAGON=1, FROM_ORBIT=1, FROM_DEPTHS=1, FROM_HUNT=1, FROM_FLEET=1, FROM_FOX=1, FROM_STEAM=1, FROM_CIRCUS=1, FROM_NEON=1, FROM_NORTH=1, FROM_SANDS=1 or FROM_EMBER=1 to exercise the next release in the same harness.
+// Use FROM_KITCHEN=1, FROM_TOYBOX=1, FROM_NOCTURNE=1, FROM_STREET=1, FROM_NILE=1, FROM_OLYMPUS=1, FROM_WEST=1, FROM_DRAGON=1, FROM_ORBIT=1, FROM_DEPTHS=1, FROM_HUNT=1, FROM_FLEET=1, FROM_FOX=1, FROM_STEAM=1, FROM_CIRCUS=1, FROM_NEON=1, FROM_NORTH=1, FROM_SANDS=1 or FROM_EMBER=1 to exercise the next release in the same harness.
 // Requires Git history. The server only serves resources listed by the game.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -10,6 +10,7 @@ const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),prefix='/eclipse-blades/';
 const upgrades=[
+  ['kitchen','9e545b7fd6f79fb8f26d85e3ff7464ecf144b011',53,{spark:2,leap:2,spice:2,stir:2,heat:1},'kitchen','rosa','bistro'],
   ['toybox','7d12ff502fdc637b39e70c144b34bce5bb9079dd',51,{spark:2,bigtop:2,aftershock:2,mural:2,boxing:2,followup:1,bats:2,ruins:2,drain:1,windup:2,punch:2,leap:1},'kitchen','rosa','bistro'],
   ['nocturne','b9dea102ddc6de7d41d493b2c177afcb47393a4c',49,{spark:2,bigtop:2,aftershock:2,mural:2,boxing:2,followup:1,bats:2,ruins:2,drain:1},'toybox','nina','workshop'],
   ['street','4461c5cfdcaa6cd7b00adecbeef9285631f3387d',47,{spark:2,bigtop:2,trail:2,skip:2,aftershock:2,beetle:2,bite:2,sunrise:1,mural:2,boxing:2,followup:1},'nocturne','eliza','castle'],
@@ -112,6 +113,18 @@ const server=http.createServer((req,res)=>{
     await p.waitForFunction(()=>view==='fight' && match.clock>0);
     assert.deepEqual(await p.evaluate(()=>[match.f[0].hero.id,arenas[match.arena].id,ready(art[match.f[0].hero.sheet]),ready(art[arenas[match.arena].art])]),
       [hero,stage,true,true]);
+    if (selected==='kitchen') {
+      await tap('pause');await tap('home');
+      await p.evaluate(()=>{location.hash='#training/record';});
+      await tap('newRecord');
+      await p.locator('.pad0 .light').tap();
+      await p.waitForFunction(()=>save.recordTape?.length===480);
+      await p.reload();
+      await tap('training');await tap('trainingReplay');
+      await p.waitForFunction(()=>match?.recordPhase==='play' && match.f[0].hp<100);
+      assert.deepEqual(await p.evaluate(()=>[match.f[1].hero.id,save.storm,save.padStick,save.padSlide]),['shen',progress,true,true]);
+      console.log('Recorded and replayed after an offline reload');
+    }
     assert.deepEqual(errors,[]);
     console.log(selected+' → current, old stars, joystick and offline fight OK.',
       downloads.length,'updated files,',changes.reduce((sum,file)=>sum+file.bytes,0),'bytes');

@@ -1,6 +1,7 @@
 'use strict';
 // node tests/phone-perf.cjs [pairs=3] [report.json]
-// PHONE_BASELINE=7d12ff5 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
+// PHONE_CPU=4 adds 4× CPU throttling in Chromium and records long tasks and long animation frames.
+// PHONE_BASELINE=9e545b7 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
 // PHONE_CONTROL=844 or 390 repeats the paired arena at just that screen width.
 // Set PHONE_COMPARE=canopy to compare Yara's dive in two revisions with the Hunt release.
 // Add PHONE_STAGE=bistro,market to include only those specials alongside the control pairs.
@@ -24,6 +25,8 @@ const compareHead=Boolean(process.env.PHONE_BASELINE);
 const dwell=Number(process.env.STAGE_HOLD_MS||0);
 assert.ok(Number.isFinite(dwell)&&dwell>=0);
 const slow=process.env.PHONE_SLOW==='1';
+const cpuSlowdown=Number(process.env.PHONE_CPU||1);
+assert.ok(Number.isFinite(cpuSlowdown) && cpuSlowdown>=1 && cpuSlowdown<=20,'Expected PHONE_CPU from 1 to 20');
 const light=process.env.PHONE_LIGHT==='1';
 if (light) assert.equal(baseline,head,'Use PHONE_BASELINE=HEAD to isolate light graphics');
 const control=Number(process.env.PHONE_CONTROL||0);
@@ -108,6 +111,10 @@ if (selectedStages) for (const stage of selectedStages)
 async function measure(browser,key,viewport,stage='roofs') {
   const page=await browser.newPage({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:2});
   try {
+    if (cpuSlowdown>1) {
+      const cpu=await page.context().newCDPSession(page);
+      await cpu.send('Emulation.setCPUThrottlingRate',{rate:cpuSlowdown});
+    }
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('response',r=>{if(!r.ok() && r.url().includes('/assets/')) errors.push(r.url());});
@@ -119,7 +126,7 @@ async function measure(browser,key,viewport,stage='roofs') {
         offline:false,latency:140,downloadThroughput:900000,uploadThroughput:300000,connectionType:'cellular3g'
       }));
     }
-    const sample=await page.evaluate(async ({stage,dwell,pair,gap,counter,volley,hold,slow,lite})=>{
+    const sample=await page.evaluate(async ({stage,dwell,pair,gap,counter,volley,hold,slow,lite,cpuSlowdown})=>{
       if (lite) save.lightGraphics=true;
       const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
       const ready=async()=>{
@@ -178,6 +185,14 @@ async function measure(browser,key,viewport,stage='roofs') {
       const observer=new MutationObserver(records=>writes+=records.length);
       observer.observe(document.querySelector('.duelBanner'),{subtree:true,childList:true,characterData:true,attributes:true});
       const frames=[],draws=[],draw=drawFight;
+      const longFrames=[],longTasks=[];
+      const collect=(list,out)=>{for (const e of list) out.push(e.toJSON())};
+      const events=cpuSlowdown>1?[['long-animation-frame',longFrames],['longtask',longTasks]]:[];
+      const observers=events.filter(([type])=>PerformanceObserver.supportedEntryTypes.includes(type)).map(([type,out])=>{
+        const observer=new PerformanceObserver(list=>collect(list.getEntries(),out));
+        observer.observe({type});
+        return {observer,out};
+      });
       drawFight=()=>{
         const t=performance.now();
         draw();
@@ -222,14 +237,18 @@ async function measure(browser,key,viewport,stage='roofs') {
       if (stage==='launch' && match.stats[0].bullseyes!==1) throw Error('Missed charged shot');
       if (stage==='lunar' && match.stats[0].grapples!==1) throw Error('Missed throw');
       drawFight=draw;
+      for (const {observer,out} of observers) {
+        collect(observer.takeRecords(),out);
+        observer.disconnect();
+      }
       writes+=observer.takeRecords().length;
       observer.disconnect();
       const requests=performance.getEntries().filter(r=>
         ['navigation','resource'].includes(r.entryType) && r.transferSize>0 && !r.name.endsWith('/favicon.ico'));
-      return {nextFrame,menuMs,menuArtBytes,previewArtBytes,readyMs,first,draws,spacing:frames.slice(1).map((t,i)=>t-frames[i]),writes,
+      return {...(cpuSlowdown>1 ? {longFrames,longTasks,frames}:{}),nextFrame,menuMs,menuArtBytes,previewArtBytes,readyMs,first,draws,spacing:frames.slice(1).map((t,i)=>t-frames[i]),writes,
         requests:requests.length,bytes:requests.reduce((sum,r)=>sum+r.transferSize,0),
         width:canvas.width,height:canvas.height,damage:100-match.f[1].hp};
-    },{stage,dwell,slow,lite:light && key==='after',...scenes[stage]});
+    },{stage,dwell,slow,cpuSlowdown,lite:light && key==='after',...scenes[stage]});
     if (light && key==='after') assert.ok(sample.width<=960 && sample.width*sample.height<=960*541);
     assert.deepEqual(errors,[]);
     assert.ok(sample.damage>0 && sample.spacing.length>2);
@@ -259,7 +278,7 @@ function summary(rows) {
   let browser;
   try {
     browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'});
-    const meta={baseline,head,compareHead,dirty:git('status','--porcelain').toString(),chromium:browser.version(),pairs,dwell,control,comparison,focusStage,slow,light,dpr:2};
+    const meta={cpuSlowdown,baseline,head,compareHead,dirty:git('status','--porcelain').toString(),chromium:browser.version(),pairs,dwell,control,comparison,focusStage,slow,light,dpr:2};
     const rows={},stats={};
     for (const [width,height] of sizes) {
       for (let i=0;i<pairs;i++) for (const key of (i%2?['after','before']:['before','after'])) {

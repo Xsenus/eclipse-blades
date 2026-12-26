@@ -36,6 +36,12 @@ const {chromium}=require('playwright');
       for (let n=0;n<count;n++) tick(ms);
       return [canvas.width,canvas.height,game.classList.contains('reduced')];
     },[count,ms]);
+    const rotate=async(width,height)=>{
+      await page.setViewportSize({width,height});
+      // Mobile WebKit may dispatch the media query change after resize.
+      await page.waitForFunction(portrait=>portraitFight.matches===portrait &&
+        fieldLayout===(portrait?'portrait':'wide'),width<height,{polling:10,timeout:3000});
+    };
     const native=[1392,783,false],balanced=[1120,630,false];
     const portraits=await start();
     for (const [id,size] of portraits) {
@@ -62,10 +68,9 @@ const {chromium}=require('playwright');
       drawFight();
     });
     if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/adaptive.png',scale:'css'});
-    await page.setViewportSize({width:390,height:844});
-    assert.equal(await page.evaluate(()=>{resize();drawFight();return canvas.width;}),784);
-    await page.setViewportSize({width:844,height:390});
-    await page.evaluate(()=>resize());
+    await rotate(390,844);
+    assert.equal(await page.evaluate(()=>canvas.width),784);
+    await rotate(844,390);
     assert.deepEqual(await frames(1,17),balanced);
     // Two isolated long frames and a recovery must not reduce the field.
     assert.deepEqual(await frames(2,33),balanced);
@@ -81,12 +86,73 @@ const {chromium}=require('playwright');
     assert.deepEqual(await frames(1,17),native);
     await page.evaluate(()=>{save.eco=true;});
     assert.deepEqual(await frames(12,1000/30),native);
+    // Portrait is already narrower than 960. Both tiers must still reduce
+    // actual pixel work without resizing HUD, inputs or the visible stage.
+    const layout=()=>page.evaluate(()=>['#battle','.duelBanner','.pad0 .light'].map(selector=>{
+      const {x,y,width,height}=document.querySelector(selector).getBoundingClientRect();
+      return [x,y,width,height];
+    }));
+    const shot=async name=>{
+      if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/adaptive-portrait-'+name+'.png',scale:'css'});
+    };
+    await rotate(390,844);
+    await page.evaluate(async()=>{
+      save.eco=false;
+      await launch();
+      match.intro=0;
+      match.f[1].x=match.f[0].x+170;
+      tick(0);
+    });
+    const boxes=await layout();
+    const full=await frames(1,90);
+    assert.equal(full[0],784);
+    assert.equal(await page.evaluate(()=>sceneryStep()),1);
+    assert.deepEqual(await frames(8,17),full);
+    assert.deepEqual(await frames(2,33),full);
+    await shot('full');
+    const [x,y,w,h]=boxes[2];
+    await page.touchscreen.tap(x+w/2,y+h/2);
+    const middle=await frames(1,33);
+    assert.equal(middle[0],672);
+    assert.equal(middle[2],false);
+    assert.equal(await page.evaluate(()=>match.f[0].action),'light');
+    assert.deepEqual(await layout(),boxes);
+    await shot('balanced');
+    assert.deepEqual(await frames(8,33),middle);
+    const low=await frames(1,33);
+    assert.equal(low[0],560);
+    assert.equal(low[2],true);
+    assert.ok(low[0]*low[1]<full[0]*full[1]*.52);
+    assert.deepEqual(await layout(),boxes);
+    await shot('reduced');
+    assert.deepEqual(await page.evaluate(()=>[match.f[1].hp,sceneryStep(),!!save.lightGraphics]),[92,3,false]);
+    assert.deepEqual(await frames(12,17),low);
+    await rotate(844,390);
+    assert.deepEqual(await frames(1,17),native);
+    await rotate(390,844);
+    assert.deepEqual(await frames(1,17),low);
+    // Rematch restores native. Manual light graphics starts at the lowest
+    // tier directly, whereas the 30 FPS cap alone must not force it.
+    await page.evaluate(async()=>{save.eco=true;await launch();tick(0);});
+    assert.deepEqual(await frames(15,1000/30),full);
+    assert.deepEqual(await frames(5,80),low);
+    await page.evaluate(async()=>{save.lightGraphics=true;await launch();tick(0);});
+    assert.deepEqual(await frames(1,17),low);
+    // Resizing the same portrait should recompute from the new viewport,
+    // never compound the reduction. Include a width below the native floor.
+    for (const [width,height,expected] of [[320,568,512],[430,932,608],[390,844,560]]) {
+      await page.setViewportSize({width,height});
+      await page.waitForFunction(w=>canvas.width===w,expected,{polling:10,timeout:3000});
+      const [w,h]=await frames(1,17);
+      assert.ok(w>=width && w*h<=960*540);
+    }
+    await page.evaluate(()=>{save.eco=false;save.lightGraphics=false;});
     // A larger display needs the full portrait for a crisp, wider banner.
     await page.evaluate(()=>home());
     await page.setViewportSize({width:915,height:440});
     const larger=await start();
     assert.ok(larger.every(([,size])=>size===504));
     assert.deepEqual(errors,[]);
-    console.log('Native → balanced → reduced, rematch, rotation, tap, HUD and 30 Hz OK');
+    console.log('Wide and portrait tiers, rematch, rotation, tap, HUD and 30 Hz OK', {full,middle,low});
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
