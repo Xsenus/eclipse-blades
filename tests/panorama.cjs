@@ -17,7 +17,7 @@ async function check(browser,dpr) {
     if (runs) await client.send('Performance.enable',{timeDomain:'threadTicks'});
     const cpu=async()=>(await client.send('Performance.getMetrics')).metrics.find(m=>m.name==='TaskDuration').value;
     // A translucent panorama and a two-part opaque one exercise both paths.
-    for (const stage of ['roofs','express']) {
+    for (const stage of ['roofs','express','shrine','falls']) {
       const result=await page.evaluate(async id=>{
         await document.fonts.ready;
         activate('versus');

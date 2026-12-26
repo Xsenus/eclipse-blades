@@ -1,4 +1,5 @@
 'use strict';
+// FOX=1 runs Aya and Goro on Lantern Bridge with the solo dash buffer enabled.
 // From the browser timestamp on a floating-stick move until Canvas commands
 // for the first step have been submitted. Excludes hardware sensing and display.
 const {chromium}=require('playwright');
@@ -11,12 +12,12 @@ async function check(browser,width,height,eco) {
   page.on('pageerror',error=>errors.push(error.message));
   try {
     await page.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
-    await page.evaluate(async eco=>{
-      Object.assign(save,{padStick:true,padFloating:true,padGestures:true,eco});
+    await page.evaluate(async ({eco,fox})=>{
+      Object.assign(save,{padStick:true,padFloating:true,padGestures:true,dashBuffer:fox,eco});
       applyPadOptions();
       mode='training';
-      ids=[heroIndex('ruta'),heroIndex('bron')];
-      arena=arenaIndex('depot');
+      ids=(fox?['aya','goro']:['ruta','bron']).map(heroIndex);
+      arena=arenaIndex(fox?'shrine':'depot');
       await launch();
       match.intro=0;
       const hero=match.f[0],draw=drawFight;
@@ -38,7 +39,7 @@ async function check(browser,width,height,eco) {
           record={sign,done:value=>{clearTimeout(timer);resolve(value);}};
         });
       };
-    },eco);
+    },{eco,fox:process.env.FOX==='1'});
     const session=await page.context().newCDPSession(page);
     const touch=(type,points)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:points});
     const box=await page.locator('.joystick').boundingBox();
