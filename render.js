@@ -124,6 +124,8 @@ const sheetImage=hero=>battleImage(hero.sheet);
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  mari:[[109,84],[106,87],[118,86],[111,61],[80,61],[128,70],[128,128],[109,28],[74,24],[89,143],[126,90],[104,88],[58,97],[98,142],[49,105],[20,72],[111,60],[128,61],[134,54],[108,15]],
+  kai:[[102,83],[107,83],[116,82],[105,56],[80,55],[130,65],[129,129],[103,25],[69,21],[81,143],[126,86],[93,89],[54,103],[92,141],[39,105],[19,65],[46,86],[140,78],[72,13],[132,142]],
   yara:[[107,85],[105,86],[119,85],[108,56],[78,61],[128,66],[129,125],[109,31],[78,25],[94,143],[125,87],[103,89],[63,106],[97,142],[47,104],[24,67],[102,50],[114,25],[97,17],[99,94]],
   tar:[[113,83],[109,81],[114,79],[112,55],[75,55],[131,60],[131,123],[110,22],[76,20],[92,139],[127,84],[105,83],[58,97],[86,136],[50,94],[22,64],[127,91],[76,42],[106,12],[138,76]],
   kess:[[110,86],[105,87],[120,88],[111,58],[79,62],[128,67],[130,125],[112,31],[76,21],[90,144],[126,89],[107,89],[56,102],[94,143],[44,103],[22,73],[109,73],[111,86],[104,57],[100,81]],
@@ -176,6 +178,16 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if (p.hero.ability==='pearl') {
+        if (n+1e-9<pearlSpec.wind) return [16,0];
+        return n<.39?[17,0]:n<.56?[18,0]:[19,0];
+      }
+      if (p.hero.ability==='surge') {
+        if (n+1e-9<surgeSpec.wind) return [16,-.34+n*.85];
+        if (n<.49) return [17,-.07];
+        if (n+1e-9<surgeSpec.second) return [18,-.95+(n-.49)*7];
+        return n<.87?[19,.055]:[16,-.28];
+      }
       if (p.hero.ability==='falcon') {
         if (n+.000001<falconSpec.wind) return [16,-1.1];
         return n<.345?[17,-.58]:n<.54?[18,-.28]:[19,.3];
@@ -1587,6 +1599,130 @@ function falconMark(r,color) {
   }
   ctx.restore();
 }
+const shellEdge=new Path2D('M4 5 Q23 9 37 3 L32 -1 L49 -1 L44 -5 L57 -9 L46 -18 L43 -12 Q14 -11 4 -5 Z');
+const tridentHead=new Path2D('M52 -4 Q59 -15 78 -14 L76 -19 L95 -11 L75 -6 L79 -10 Q66 -10 61 -3 L92 -3 L88 -7 L108 0 L88 7 L92 3 L61 3 Q66 10 79 10 L75 6 L95 11 L76 19 L78 14 Q59 15 52 4 Z');
+function pearlOrb(r,color) {
+  glow(0,0,68,color+'bb');
+  ctx.scale(r/24,r/24);
+  ctx.fillStyle='#7e365e';
+  ctx.beginPath();ctx.arc(0,0,24,0,TAU);ctx.fill();
+  ctx.strokeStyle='#fff3c8';ctx.lineWidth=2.8;ctx.stroke();
+  glow(-7,-8,34,'#ffd5fc');
+  ctx.beginPath();ctx.arc(0,0,18,.17,Math.PI*.83);
+  ctx.lineWidth=5;ctx.strokeStyle='#a9f9fe';ctx.stroke();
+  ctx.fillStyle='#fffaf1';
+  ctx.beginPath();ctx.ellipse(-6,-8,10,6,-.7,0,TAU);ctx.fill();
+}
+function depthsWeapon(p,frame,color) {
+  ctx.lineJoin='round';
+  const pearl=p.hero.ability==='pearl';
+  if (pearl && frame>=16) {
+    if (frame===16) pearlOrb(7+Math.min(1,p.time/pearlSpec.wind)*11,color);
+    else if (p.pearl) glow(0,0,28,color+'dd');
+    return;
+  }
+  if (!pearl) {
+    if (p.surgeBoost && frame>=17) glow(79,0,52,color+'bf');
+    line(-44,0,63,0,7,'#14162d');
+    line(-44,0,63,0,4,'#ffc662');
+    line(-34,-1,48,-1,2,'#29a8b1');
+    for (let i=-2;i<=2;i++) line(i*4-1,-3,i*4+1,3,3,'#39222c');
+  }
+  const blade=pearl?shellEdge:tridentHead;
+  ctx.strokeStyle='#201529';ctx.lineWidth=4;ctx.stroke(blade);
+  ctx.fillStyle=pearl?'#fff2dd':'#ffe098';ctx.fill(blade);
+  ctx.strokeStyle=color;ctx.lineWidth=1.3;ctx.stroke(blade);
+  if (pearl) {
+    line(3,0,40,-7,2,color);
+    line(3,-10,4,9,4,'#edab5b');
+  } else line(58,0,97,0,2,'#168396');
+}
+// Before the second tap the ring marks the automatic burst. A queued
+// detonation moves it to the first armed position even during wind-up.
+function pearlMark(p,o,color) {
+  const r=p.pearl;
+  const start=r?r.start:p.x;
+  const dir=r?r.dir:Math.sign(o.x-p.x)||p.dir;
+  const range=p.pearlQueued?pearlSpec.arm:pearlSpec.reach;
+  const x=clamp(start+dir*range,35,1245);
+  const w=pearlSpec.radius;
+  const progress=r?clamp(Math.abs(r.x-start)/Math.max(1,Math.abs(x-start)),0,1):0;
+  ctx.save();ctx.translate(x,floorY-3);
+  ctx.fillStyle=color+'42';ctx.lineWidth=3;ctx.strokeStyle=color;
+  ctx.beginPath();ctx.ellipse(0,0,w,16,0,0,TAU);ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#fff9db';ctx.lineWidth=5;
+  ctx.beginPath();ctx.ellipse(0,0,w,16,0,-Math.PI/2,-Math.PI/2+TAU*progress);ctx.stroke();
+  for (const sign of [-1,1]) {
+    line(sign*w,-17,sign*w,4,4,'#fff4d5');
+    line(sign*w,-17,sign*(w-13),-12,4,color);
+  }
+  ctx.restore();
+}
+function pearlFlight(r,color) {
+  ctx.save();ctx.translate(r.x,floorY-r.y);ctx.scale(r.dir,1);
+  for (let i=1;i<=5;i++) {
+    const y=Math.sin(4*i+16*r.elapsed)*13;
+    line(-16*i,y,-16*i-8,y,8-i,i%2?color:'#fffae0');
+  }
+  ctx.rotate(r.elapsed*4);
+  ctx.beginPath();ctx.ellipse(0,0,42,14,-.6,0,TAU);
+  ctx.strokeStyle='#fff9bb';ctx.lineWidth=2;ctx.stroke();
+  pearlOrb(23,color);
+  ctx.restore();
+}
+const waveLip=new Path2D('M0 0 Q72 -11 152 -72 C217 -120 213 -199 302 -175 Q349 -158 336 -83 C330 -126 291 -138 284 -113 Q273 -84 338 0Z');
+function depthsImpact({type,dir,seed},u,color) {
+  ctx.scale(dir,1);
+  if (type==='surgeWave' || type==='surgeCrest') {
+    const strong=type==='surgeCrest';
+    ctx.save();
+    ctx.scale(.91+.09*Math.min(1,7*u),(strong?1:.66)*(1-u*u));
+    ctx.fillStyle=strong?'#008cb599':'#12648194';ctx.fill(waveLip);
+    ctx.strokeStyle=color;ctx.lineWidth=9;ctx.stroke(waveLip);
+    ctx.strokeStyle='#edffff';ctx.lineWidth=4;ctx.stroke(waveLip);
+    for (let i=0;i<11;i++) {
+      const x=114+Math.sin(seed+11*i)*94+123*u;
+      ctx.beginPath();ctx.moveTo(x,-6);
+      ctx.quadraticCurveTo(x+65,-37,x+88,-91-i%3*21);
+      ctx.lineWidth=3;ctx.strokeStyle=i%2?'#d9ffff':color;ctx.stroke();
+    }
+    ctx.restore();
+    ctx.translate(252,-93);
+  } else if(type==='surgeThrust') {
+    for (let i=-1;i<=1;i++) {
+      const l=i?173:surgeSpec.range;
+      line(44,i*21,l+u*48,i*28,9,color+'cd');
+      line(57,i*21,l+u*48,i*28,3,'#fffee4');
+    }
+    return;
+  } else if(type.endsWith('Wind')) {
+    // Converging motes during preparation.
+    for (let i=0;i<6;i++) {
+      const a=i*TAU/6+u*3,d=98*(1-u);
+      line(48+Math.cos(a)*d,Math.sin(a)*d,48+Math.cos(a)*(d+14),Math.sin(a)*(d+14),4,color);
+    }
+    return;
+  }
+  const burst=type==='pearlPop' || type==='pearlBurst';
+  const r=burst?pearlSpec.radius:type==='pearlPrime'?55:74;
+  const spread=1-(1-u)**3;
+  if (burst || type==='pearlPrime') {
+    glow(0,0,burst?163:61,color+'dc');
+    ctx.lineWidth=5*(1-u);
+    ctx.beginPath();ctx.arc(0,0,r*(.62+.38*spread),0,TAU);
+    ctx.strokeStyle=type==='pearlPop'?'#7dffec':'#fff4dd';ctx.stroke();
+    if (burst) for (let i=0;i<8;i++) {
+      const a=i*Math.PI/4+u;
+      const k=r*(i%2?.74:1);
+      line(Math.cos(a)*k*.3,Math.sin(a)*k*.3,Math.cos(a)*k,Math.sin(a)*k,6,'#fff8ed');
+    }
+  }
+  for (let i=0;i<10;i++) {
+    const a=seed+i*TAU/10,d=(r+i%4*12)*spread;
+    ctx.beginPath();ctx.arc(Math.cos(a)*d,Math.sin(a)*d-42*u,3+i%5,0,TAU);
+    ctx.strokeStyle=i%2?color:'#fafafa';ctx.lineWidth=2.6;ctx.stroke();
+  }
+}
 const plumeBlade=new Path2D('M0 -5 Q38 -2 56 -22 Q47 7 0 6Z');
 function huntWeapon(p,frame,color) {
   ctx.lineJoin='round';
@@ -2091,6 +2227,11 @@ function blade(p,frame,angle,color) {
     ctx.restore();
   }
   ctx.lineCap='round';
+  if (p.hero.ability==='pearl' || p.hero.ability==='surge') {
+    depthsWeapon(p,frame,color);
+    ctx.restore();
+    return;
+  }
   if (p.hero.ability==='falcon' || p.hero.ability==='claw') {
     huntWeapon(p,frame,color);
     ctx.restore();
@@ -2241,7 +2382,7 @@ function fighterArt(p,t,mirror) {
   if (p.action==='hurt') ctx.rotate(-.12*Math.sin(Math.min(1,p.time/.24)*Math.PI));
   if (p.wheel && frame>=17) wheelFlight(p,color);
   else if (p.piston || p.action==='dash' ||
-      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw'].includes(p.hero.ability))) {
+      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge'].includes(p.hero.ability))) {
     glow(0,-78,123,color+'77');
     for (let i=1;i<=3;i++) {
       ctx.globalAlpha=.21/i;
@@ -2376,6 +2517,8 @@ function particles(effect) {
   ctx.globalAlpha=1-u;
   if (type.startsWith('tempo') || type.startsWith('sand')) {
     sandsEffect(effect,u,color);
+  } else if (type.startsWith('pearl') || type.startsWith('surge')) {
+    depthsImpact(effect,u,color);
   } else if (type.startsWith('falcon') || type.startsWith('claw')) {
     huntImpact(effect,u,color);
   } else if (type.startsWith('cannon') || type.startsWith('anchor')) {
@@ -2986,6 +3129,49 @@ function northWeather(stage,t,dx) {
   ctx.restore();
 }
 const mapleLeaf=new Path2D('M0 7L-1 2L-8 2L-5 0L-9 -4L-3 -3L-2 -7L0 -4L3 -11L4 -3L9 -5L6 0L8 1L1 3Z');
+// One shoal crosses the reef. The gate's current follows the carved ring.
+// The arena clock also pauses during hit stop.
+const reefFish=new Path2D('M-15 1 Q-3 -12 17 -1 Q6 9 -8 4 L-19 8 L-16 1 L-20 -7 L-9 -3Z');
+function depthsWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  ctx.save();
+  ctx.translate(-dx,0);
+  const reef=stage==='reef';
+  if (reef) {
+    ctx.fillStyle='#0b4262';
+    for(let i=0;i<10;i++) {
+      const x=(47*t+i*41)%1860-250, y=230+Math.sin(8*i)*45+Math.cos(1.8*t+i)*11;
+      ctx.save();
+      ctx.translate(x,y);ctx.globalAlpha=.63;
+      ctx.scale(.72+.19*Math.cos(i*7.7+t*7),.48+i%4*.1);
+      ctx.fill(reefFish);
+      ctx.fillStyle='#ffd572';ctx.fillRect(7,-3,3,3);
+      ctx.restore();
+    }
+  } else {
+    ctx.save();ctx.translate(640,376);
+    ctx.scale(1,1.23);ctx.rotate(-.7*t);
+    for(let i=0;i<3;i++) {
+      ctx.rotate(TAU/3);
+      ctx.beginPath();ctx.arc(0,0,164,0,.91);
+      ctx.strokeStyle='#ffd8a9ab';ctx.lineWidth=2;ctx.stroke();
+      ctx.fillStyle='#fffbe2';ctx.fillRect(161,-3,6,6);
+      glow(164,0,26,'#ffa4f8dd');
+    }
+    ctx.restore();
+  }
+  ctx.lineWidth=1.8;
+  ctx.strokeStyle=reef?'#f3ffffa6':'#bea7ffb8';
+  ctx.beginPath();
+  for(let i=0;i<26;i++) {
+    const y=578-(t*(25+(i%4)*9)+i*149)%608;
+    const x=(i*293)%1470-105+Math.sin(2.4*i+t)*11;
+    const r=2+(i%4);
+    ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,TAU);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
 function huntWeather(stage,t,dx) {
   if (reduceWharfMotion.matches) return;
   ctx.save();ctx.translate(-dx,0);
@@ -3226,6 +3412,7 @@ function neonWeather(stage,t,dx) {
   ctx.restore();
 }
 function weather(stage,t,dx) {
+  if (stage==='reef' || stage==='abyss') return depthsWeather(stage,t,dx);
   if (stage==='canopy' || stage==='cenote') return huntWeather(stage,t,dx);
   if (stage==='flagship' || stage==='haven') return fleetWeather(stage,t,dx);
   if (stage==='shrine' || stage==='falls') return forestWeather(stage,t,dx);
@@ -3483,6 +3670,10 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
     include(p.gear?.x,gearSpec.radius);
     include(p.recall?.x,121);
     if (p.ball) include(p.ball.x,cannonSpec.radius);
+    if (p.pearl) {
+      include(p.pearl.x,pearlSpec.radius);
+      if (!p.pearlQueued) include(p.pearl.end,pearlSpec.radius);
+    }
     if (p.falcon) {
       include(p.falcon.x,76);
       include(p.falcon.mark,falconSpec.radius);
@@ -3522,7 +3713,7 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
   return {left,zoom:1280/width};
 }
 // Source Y where the far edge of the playable floor begins in each panorama.
-const boardEdges={canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
+const boardEdges={reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
 function paintPanorama(g,stage,bg,dx) {
   if (boardEdges[stage.id]) {
     const edge=boardEdges[stage.id];
@@ -3637,6 +3828,8 @@ function drawMatch(match,shake,portrait=false) {
   ctx.restore();
   for (const p of match.f) {
     const tint=matchTint(p,match);
+    if (p.pearl || (p.action==='special' && p.hero.ability==='pearl' && !p.struck))
+      pearlMark(p,match.f[1-p.side],tint);
     if (p.falcon) falconMark(p.falcon,tint);
     if (p.action==='special' && p.hero.ability==='claw' && !p.struck) clawRange(p,tint);
     if (p.action==='special' && p.hero.ability==='anchor' && !p.struck) anchorField(p,tint);
@@ -3676,6 +3869,7 @@ function drawMatch(match,shake,portrait=false) {
       sunShield(p,matchTint(p,match));
     if (p.trumpX!=null) fallingTrump(p,matchTint(p,match));
     for (const r of p.chimes) chimeWave(r,matchTint(p,match));
+    if (p.pearl) pearlFlight(p.pearl,matchTint(p,match));
     if (p.falcon) huntingBird(p.falcon,matchTint(p,match));
     if (p.ball) roundShot(p.ball,matchTint(p,match));
     if (p.gear) rollingGear(p.gear,matchTint(p,match));
