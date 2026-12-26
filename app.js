@@ -2046,7 +2046,7 @@ let last=null,acc=0,pendingDraw=null,nextPaint=null;
 function paintDue(now,firstStep=false) {
   if (save.eco!==true) return true;
   const interval=1000/30;
-  // Let the first stride use the next slot up to half a frame early. Keep
+  // Let the first stride or dash use the next slot up to half a frame early. Keep
   // the regular deadline below, so repeated presses cannot add extra paints.
   if (nextPaint!==null && now+.5<nextPaint-(firstStep?interval/2:0)) return false;
   if (nextPaint===null || now-nextPaint>=interval) nextPaint=now;
@@ -2182,6 +2182,7 @@ function animate(now) {
   if (document.hidden) return;
   if (view==='fight' && !dialog) {
     const previousClock=match.clock;
+    const firstDashing=match.f[0].action==='dash',secondDashing=match.f[1].action==='dash';
     // Keep the 120 Hz simulation in sync even when rendering misses frames.
     const elapsed=last===null ? 0:Math.min(1,(now-last)/1000);
     last=now;
@@ -2205,7 +2206,10 @@ function animate(now) {
         !match.f.some(p=>moves[p.action])) wharfAmbience(previousClock,match.clock);
     combatFeedback();
     const firstStep=stick?.firstStep && match.f[0].action==='walk';
-    if (paintDue(now,firstStep) || resized || match.done) {
+    // Give a new dash the same early slot as the first stick movement.
+    const dashStarted=(!firstDashing && match.f[0].action==='dash') ||
+      (mode==='versus' && !secondDashing && match.f[1].action==='dash');
+    if (paintDue(now,firstStep || dashStarted) || resized || match.done) {
       if (firstStep) stick.firstStep=false;
       drawFight();
     }

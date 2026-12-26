@@ -64,6 +64,26 @@ const {chromium}=require('playwright');
       assert.deepEqual(sample,{...regular,paints,first:{action:'light',paints:hz<=30?1:0}});
       console.log(hz+' Hz:',paints,'paints, identical time, damage and resolution');
     }
+    // At 60 Hz, the first dash gets the next frame without raising the
+    // 30-paint budget. A held dash must not keep advancing frame deadlines.
+    for (const side of [0,1]) {
+      const dash=await page.evaluate(side=>{
+        match.reset(false);match.intro=0;
+        nextPaint=null;tick(0);
+        let paints=0;
+        const draw=drawFight;
+        drawFight=()=>{paints++;draw();};
+        keyState(side,'dash',true);
+        tick(1000/60);
+        const first=[match.f[side].action,paints];
+        for (let i=1;i<60;i++) tick(1000/60);
+        keyState(side,'dash',false);
+        drawFight=draw;
+        return {first,paints};
+      },side);
+      assert.deepEqual(dash,{first:['dash',1],paints:30});
+    }
+    console.log('Early dash paint on both sides, 30 paints per second');
     const resumed=await page.evaluate(()=>{
       activate('pause');
       const clock=match.clock;
