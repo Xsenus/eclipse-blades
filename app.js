@@ -452,6 +452,9 @@ function stickOptions() {
     <div class="bufferChoices" role="group" aria-label="Нейтральная зона">
       ${[...stickZones].map(([factor,label])=>`<button data-zone="${factor}">${label}<small></small></button>`).join('')}
     </div>
+    ${save.padGestures===true?`<label class="repeatOption"><span>Повтор жестов
+      <small>Верни палец ${save.padFloating===true?'к точке касания':'в центр'} на 0,1 с. Бирюзовый контур — жест готов.</small></span>
+      <input type="checkbox" data-option="padRepeat" ${save.padRepeat===true?'checked':''}></label>`:''}
     <div class="stickDemo">
       <div class="joystick" role="group" aria-label="Проверка джойстика">
         <span class="padkey left">${icon('left')}</span><span class="padkey right">${icon('right')}</span><i></i>
@@ -462,8 +465,8 @@ function stickOptions() {
   const track=$('.stickDemo .joystick'),status=$('.stickDemo output');
   let sample;
   const stop=()=>{
+    clearTrack(track,sample);
     sample=null;
-    clearTrack(track);
     for (const key of track.children) key.classList.remove('held');
     status.textContent='Проведи по джойстику';
   };
@@ -475,12 +478,14 @@ function stickOptions() {
     if (direction===sample.direction) return;
     sample.direction=direction;
     for (const side of ['left','right']) track.querySelector('.'+side).classList.toggle('held',direction===side);
+    if (sample.swipe?.action && sample.swipe.centerY!=null) return;
     status.textContent=direction==='left'?'← Влево':direction==='right'?'Вправо →':'Нейтраль';
   };
   track.onpointerdown=event=>{
     event.preventDefault();
     if (sample) return;
     sample=startTrack(track,event);
+    sample.status=status;
     move(event);
   };
   track.onpointermove=move;
@@ -1443,6 +1448,9 @@ game.addEventListener('input',event=>{
     applyPadOptions();
     if (key==='padStick') $('.padTools').innerHTML=padTools();
     persist();
+  } else if (key==='padRepeat') {
+    $('.stickDemo .joystick').onresize();
+    persist();
   } else if (['eco','shake','vibration','padSlide','padEdge','dashBuffer'].includes(key)) persist();
   else refreshSound();
 });
@@ -1555,13 +1563,15 @@ function keyboard(event) {
 window.addEventListener('keydown',keyboard);
 window.addEventListener('keyup',keyboard);
 // A single captured pointer owns the stick. Other fingers can still attack or pause.
-function clearTrack(track) {
+function clearTrack(track,state) {
+  clearTimeout(state?.swipe?.timer);
+  delete track.dataset.repeat;
   track.classList.remove('engaged');
   for (const prop of ['--offset','--origin-x','--origin-y']) track.style.removeProperty(prop);
 }
 function resetStick() {
   if (!stick) return;
-  clearTrack(stick.track);
+  clearTrack(stick.track,stick);
   stick=null;
 }
 function startTrack(track,event) {
@@ -1579,6 +1589,10 @@ function startTrack(track,event) {
     state.swipe={x:event.clientX,y:event.clientY,samples:[],
       lift:clamp(height*.48,22,36),edge:floating?clamp(height*.85,36,64):width/2+3,
       travel:Math.min(width*.2,24)};
+    if (save.padRepeat===true) {
+      state.swipe.centerY=floating?event.clientY:top+height/2;
+      track.dataset.repeat='ready';
+    }
   }
   track.setPointerCapture(event.pointerId);
   track.classList.add('engaged');
@@ -1602,15 +1616,49 @@ function dashFlick(swipe,x,y,time) {
   points.push({x,y,time});
   return flick;
 }
+// A quick pass across the middle is still a direction change. Re-arm only
+// after resting at the anchor, even when a stationary finger sends no events.
+function repeatGesture(state,x,event) {
+  const {swipe,track,status}=state;
+  if (Math.abs(x)>Math.max(state.dead,7) || Math.abs(event.clientY-swipe.centerY)>state.height*.22) {
+    if (swipe.timer) {
+      clearTimeout(swipe.timer);
+      swipe.timer=null;
+      track.dataset.repeat='spent';
+      if (status) status.textContent='Верни палец в центр';
+    }
+    return false;
+  }
+  swipe.x=event.clientX;
+  swipe.y=event.clientY;
+  if (!swipe.timer) {
+    track.dataset.repeat='waiting';
+    if (status) status.textContent='Задержи палец';
+    swipe.timer=setTimeout(()=>{
+      swipe.timer=null;
+      swipe.action=null;
+      // The anchor is stationary. Discard the prior flick's speed and path.
+      swipe.samples=[{x:swipe.x-state.center,y:swipe.y,time:-Infinity}];
+      track.dataset.repeat='ready';
+      if (status) status.textContent='Жест готов';
+    },100);
+  }
+  return true;
+}
 // Both the sample and the real stick lock steering above the slide
 // threshold. The first sample that triggers a gesture also carries its aim.
 function stickIntent(state,event) {
   const x=event.clientX-state.center,swipe=state.swipe;
+  if (swipe?.action && swipe.centerY!=null && repeatGesture(state,x,event)) return {x:0};
   if (swipe && !swipe.action) {
     const dx=event.clientX-swipe.x,up=swipe.y-event.clientY;
     const jump=up>=swipe.lift && up>=Math.abs(dx)*.55;
     if (jump || dashFlick(swipe,x,event.clientY,event.timeStamp)) {
       swipe.action=jump?'jump':'dash';
+      if (swipe.centerY!=null) {
+        state.track.dataset.repeat='spent';
+        if (state.status) state.status.textContent=jump?'Прыжок · верни палец':'Рывок · верни палец';
+      }
       return {x,action:swipe.action};
     }
   }
@@ -1629,7 +1677,11 @@ function moveStick(event) {
       steerStick(keys,x);
       if (canPrimeSpecial()) cancelPrime();
       if (match.intro<=0 && match.outro<=0) {
+        // A long hit stop can outlast the dwell. Do not stack two gestures
+        // on the same simulation step or lose the first on pointercancel.
+        if (stick.swipe.pending?.queue===taps[0]) return;
         if (!jump && dashBufferOn()) return requestDash(Math.sign(x),event.pointerId);
+        if (stick.swipe.centerY!=null) stick.swipe.pending={queue:taps[0],action};
         if (jump && match.f[0].nextDash) match.f[0].nextDash=0;
         taps[0][action]=true;
         // A finger can lift or recenter before the buffered action executes.
@@ -1804,7 +1856,9 @@ function release(event) {
     match.f[0].dashPointer=null;
   }
   if (stick?.id===event.pointerId) {
-    const action=stick.swipe?.action;
+    const swipe=stick.swipe;
+    const action=swipe?.centerY==null?swipe?.action:
+      swipe.pending?.queue===taps[0]?swipe.pending.action:null;
     if (event.type!=='pointerup' && action) {
       if (action==='dash') delete taps[0].dashDirection;
       if (!inputs[0][action]) delete taps[0][action];
