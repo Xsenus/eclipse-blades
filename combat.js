@@ -554,6 +554,8 @@ class Match {
     this.feedback='';
     this.seriesStage=name==='series' ? 'wait':null;
     this.recordTape=tape||[];
+    // Per-loop contacts, separate from the cumulative fight statistics.
+    this.recordDefense=tape ? {parries:0,blocks:0,hits:0}:null;
     this.recordPhase=recording ? (tape?'ready':'wait'):null;
     this.recordTick=this.recordLast=0;
     if (recording) {
@@ -1187,6 +1189,7 @@ class Match {
     if (blocking && o.time<parryWindow) {
       this.say(o,'ПАРИРОВАНИЕ');
       this.stats[o.side].parries++;
+      if (!o.side && this.recordDefense) this.recordDefense.parries++;
       if (!o.side) this.parryResult('ВОВРЕМЯ',true);
       if (!o.side) this.complete(this.goal==='guard'?'guard':'parry');
       o.energy=this.trial?.parryCharge ? 100:Math.min(100,o.energy+22);
@@ -1226,6 +1229,7 @@ class Match {
       return;
     }
     if (blocking && !attack.breaker) {
+      if (!o.side && this.recordDefense) this.recordDefense.blocks++;
       if (!o.side) this.complete('guard');
       // Chip damage cannot finish a round or earn a direct hit.
       if (attack.chip && o.hp>1) {
@@ -1282,6 +1286,7 @@ class Match {
     p.chainTime=.84;
     const stats=this.stats[p.side];
     stats.hits++;
+    if (!o.side && this.recordDefense) this.recordDefense.hits++;
     if (pollen) {
       stats.pollens++;
       if (attack!==pollenSpec) stats.manualPollens++;

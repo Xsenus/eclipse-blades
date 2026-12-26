@@ -854,7 +854,10 @@ function showRecording(lesson) {
   const trail=match.recordTrail||'';
   const seconds=Math.ceil(((phase==='ready'||phase==='tail'?recordingDelay:recordingTicks)-tick)/12);
   const upcoming=nextRecordKey();
-  const key=index+'-'+phase+'-'+seconds+'-'+trail+'-'+upcoming;
+  const defense=phase==='play'||phase==='tail'?match.recordDefense:null;
+  const stopped=defense?defense.blocks+defense.parries:0;
+  const total=stopped+(defense?.hits||0);
+  const key=index+'-'+phase+'-'+seconds+'-'+trail+'-'+upcoming+'-'+total;
   if (lesson.dataset.step===key) return;
   lesson.dataset.step=key;
   if (!lesson.classList.contains('recBar') || lesson.dataset.slot!==String(index)) {
@@ -868,17 +871,25 @@ function showRecording(lesson) {
     for (const pad of document.querySelectorAll('.padkey.hint')) pad.classList.remove('hint');
   }
   const status=lesson.querySelector('.recStatus');
-  if (lesson.dataset.phase!==phase) {
+  const caption=total?'Защита '+stopped+'/'+total:phase==='tail'?'Без контакта':recordCaptions[phase];
+  if (lesson.dataset.phase!==phase || lesson.dataset.caption!==caption) {
     lesson.dataset.phase=phase;
-    status.querySelector('strong').textContent=recordCaptions[phase];
+    lesson.dataset.caption=caption;
+    status.querySelector('strong').textContent=caption;
+    if (total) lesson.dataset.defense=stopped===total?'clean':'hit';
+    else delete lesson.dataset.defense;
   }
   const timed=phase==='capture'||phase==='play';
   status.querySelector('time').textContent=timed ? (seconds/10).toFixed(1).replace('.',',')+' с':'';
   status.style.setProperty('--elapsed',phase==='wait'?1:1-seconds/(timed?40:10));
   const keys=lesson.querySelector('.recInput div');
-  const cue=phase+'-'+trail+'-'+upcoming;
+  const cue=phase+'-'+trail+'-'+upcoming+'-'+(phase==='tail'?total:0);
   if (keys.dataset.cue===cue) return;
   keys.dataset.cue=cue;
+  if (phase==='tail' && total) {
+    keys.textContent='Парировано '+defense.parries;
+    return;
+  }
   if (!trail && upcoming<0) {
     keys.textContent=phase==='wait'?'Ударь дважды':phase==='ready'?'Жди атаки':'…';
     return;

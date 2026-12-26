@@ -1353,6 +1353,9 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   width:min(96%,358px);padding:0;border:0;gap:6px;flex-wrap:nowrap;
   background:transparent;pointer-events:none;white-space:nowrap;
 }
+.recBar[data-defense=clean] .recStatus{color:#83ffbd;border-color:#44c991}
+.recBar[data-defense=hit] .recStatus{color:#ffb38b;border-color:#e4784a}
+.recBar[data-phase=tail] .recInput div{font-size:12px;font-weight:700;color:#ffdc8b}
 .recBar[data-phase=capture]{--ink:#ffa37e}
 .recBar[data-phase=wait],.recBar[data-phase=ready]{--ink:#ffd37e}
 .recStatus,.recInput{
