@@ -1717,6 +1717,21 @@ function blade(p,frame,angle,color) {
   glow(16,0,22,color+'92');
   ctx.restore();
 }
+// Canvas filters can allocate an intermediate surface covering the entire
+// current clip. Limit the flash to the transformed sprite, rounded outwards
+// to device pixels. A brightness filter doesn't spread beyond the image.
+function clipHitFlash() {
+  const m=ctx.getTransform();
+  // The 150 by 150 sprite spans [-75,75] by [-148,2]. Transform its centre
+  // and half extents after camera motion, facing and the tilt from the hit.
+  const x=m.e-73*m.c,y=m.f-73*m.d;
+  const w=75*(Math.abs(m.a)+Math.abs(m.c)),h=75*(Math.abs(m.b)+Math.abs(m.d));
+  const box=new Path2D();
+  box.rect(Math.floor(x-w)-1,Math.floor(y-h)-1,Math.ceil(w*2)+3,Math.ceil(h*2)+3);
+  ctx.resetTransform();
+  ctx.clip(box);
+  ctx.setTransform(m);
+}
 function fighterArt(p,t,mirror) {
   const color=mirror ? '#ff6845':p.hero.color;
   const sheet=sheetImage(p.hero);
@@ -1764,10 +1779,14 @@ function fighterArt(p,t,mirror) {
     ctx.stroke();
   }
   if (p.dive) wingFins(p,color);
-  const flashing=p.flash>0 && p.action==='hurt';
-  if (flashing) ctx.filter='brightness(2.8)';
+  const flashing=p.flash>0 && p.action==='hurt' && 'filter' in ctx;
+  if (flashing) {
+    ctx.save();
+    clipHitFlash();
+    ctx.filter='brightness(2.8)';
+  }
   ctx.drawImage(sheet,frame%4*384,Math.floor(frame/4)*384,384,384,-75,-148,150,150);
-  if (flashing) ctx.filter='none';
+  if (flashing) ctx.restore();
   if (p.hero.ability==='beacon' && p.retreating && p.action==='walk') {
     const [x,y]=hands[p.hero.id][frame];
     ctx.beginPath();
