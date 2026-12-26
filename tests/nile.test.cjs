@@ -280,3 +280,21 @@ test('Бои Нила доступны с полного здоровья на �
     assert.equal(wins,5,t.title);
   }
 });
+
+test('Себек ловит Астру в начале снижения, пока она не прошла половину пути',()=>{
+  for (const side of [0,1]) for (const startAt of [12,40]) {
+    const m=bout(sebek,400,id('astra'),side),astra=m.f[1-side];
+    for (let i=0;i<=65;i++) {
+      const a=i===0?special:{},b=i===startAt?special:{};
+      step(m,1,...(side?[b,a]:[a,b]));
+    }
+    const descending=startAt===12;
+    assert.equal(astra.dive.turned,descending);
+    assert.ok(astra.dive.progress<.5 && astra.y>0);
+    const previous=astra.y;
+    step(m);
+    assert.equal(astra.y<previous,descending);
+    assert.equal(astra.hp,descending?71:80);
+    assert.equal(m.stats[side].fangs,Number(descending));
+  }
+});

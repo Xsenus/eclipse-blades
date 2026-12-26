@@ -53,7 +53,7 @@ function inBiteReach(p,o) {
   return ahead>0 && ahead<=s.range+left+1e-9 && o.y<=s.height;
 }
 // Scripted dives and flips follow arcs rather than the ordinary jump velocity.
-const falling=p=>p.y>0 && (p.vy<0 || p.dive?.progress>.5 || p.wheel?.progress>.5 || p.jaws?.progress>.5);
+const falling=p=>p.y>0 && (p.vy<0 || (p.dive && p.time>diveSpec.apex+1e-9) || p.wheel?.progress>.5 || p.jaws?.progress>.5);
 const javelinCore={...javelinSpec,damage:javelinSpec.coreDamage,push:405,launch:370};
 const doubleTap=p=>p.hero.ability==='tempo' || p.hero.ability==='stomp';
 function aftershockArrival(p,o) {
