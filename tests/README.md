@@ -2,6 +2,10 @@
 
 Для запуска игры сборка не нужна. Браузерные проверки используют Node.js, пакет `playwright` и Chromium. Запусти из корня проекта `python3 -m http.server 4173 --bind 127.0.0.1` и выполняй команды ниже во втором терминале. Адрес и путь к браузеру можно задать через `GAME_URL` и `CHROMIUM`.
 
+## Защита при повторе команд
+
+Запусти `node --test tests/defense-report.test.cjs`, затем `node tests/defense-report.cjs` и `WEBKIT=1 node tests/defense-report.cjs` с локальным сервером. Проверены пропуск атаки, блок, парирование, смена стороны и позднее попадание после последней команды. В эмуляции Chromium и WebKit проверены четыре размера в обеих ориентациях. Бой пошаговый, первый удар записан касанием, для удержания щита после касания использована клавиша S.
+
 ## Сад великанов
 
 [Открыть серию](https://xsenus.github.io/eclipse-blades/#trials/bloom) · [Поиск новинок](../docs/play/bloom-recent.png) · [Окно для подрыва](../docs/play/bloom-gold.jpg) · [Бросок в улье](../docs/play/bloom-lift.jpg)
