@@ -516,6 +516,8 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 #pads .special:is(.detonate,.primed) svg{display:none}
 #pads .special.detonate::before{content:'ЕЩЁ';font:.78em Russo,Arial,sans-serif}
 #pads .special.primed::before{content:'✓';font:bold 1.2em Arial,sans-serif}
+/* A 200 ms menu transition would hide almost the entire timing window in PvP. */
+#pads .special{transition:none}
 #pads .special.repeat{background:#ffe08b;color:#321a08;box-shadow:0 0 1.2em #ffae2a;border-color:white}
 #pads .special.repeat.pollenWait{background:#17364d;color:#b4fff8;box-shadow:none;border-color:#72e5db}
 #pads .special.repeat.pollenNear{background:#78ffeb;color:#0a2938;box-shadow:0 0 .85em #64ffe899}

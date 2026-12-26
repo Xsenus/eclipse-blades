@@ -115,6 +115,11 @@ const useWebKit=process.env.WEBKIT==='1';
               Math.min(1280,r.x+pollenSpec.radius)>left+1280/zoom+.1)) throw Error('Blast outside camera');
           if (r) {
             const delta=Math.abs(target.x-r.x);
+            const fill=getComputedStyle(pad).backgroundColor;
+            if (delta<=pollenSpec.core && fill!=='rgb(255, 202, 53)')
+              throw Error('Core cue should turn gold on the current frame, got '+fill);
+            if (delta>pollenSpec.core && delta<=pollenSpec.radius && fill!=='rgb(120, 255, 235)')
+              throw Error('Outer cue should turn turquoise immediately, got '+fill);
             if (pad.matches('.pollenWait')!==(delta>pollenSpec.radius) ||
                 pad.matches('.pollenNear')!==(delta>pollenSpec.core && delta<=pollenSpec.radius) ||
                 pad.matches('.pollenCore')!==(delta<=pollenSpec.core) || !pad.matches('.repeat'))
