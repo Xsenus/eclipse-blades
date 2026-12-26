@@ -1,8 +1,8 @@
 'use strict';
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
-const series=['street','nile','olympus','west','dragon','orbit','depths','hunt','fleet','fox','steam','circus'].find(id=>process.env[id.toUpperCase()]==='1') || 'neon';
-const previous={street:'nile',nile:'olympus',olympus:'west',west:'dragon',dragon:'orbit',orbit:'depths',depths:'hunt',hunt:'fleet',fleet:'fox',fox:'steam',steam:'circus',circus:'neon',neon:'north'}[series];
+const series=['nocturne','street','nile','olympus','west','dragon','orbit','depths','hunt','fleet','fox','steam','circus'].find(id=>process.env[id.toUpperCase()]==='1') || 'neon';
+const previous={nocturne:'street',street:'nile',nile:'olympus',olympus:'west',west:'dragon',dragon:'orbit',orbit:'depths',depths:'hunt',hunt:'fleet',fleet:'fox',fox:'steam',steam:'circus',circus:'neon',neon:'north'}[series];
 const prime=series!=='neon';
 
 (async()=>{
@@ -20,18 +20,23 @@ const prime=series!=='neon';
     };
     const old={spark:2,surf:2,mirror:1,silk:2,flight:2,kiln:2,rhythm:2,grains:2,escape:2,tow:2,cleave:2,haul:2};
     if (prime) Object.assign(old,{skid:2,circuit:2,under:2});
-    if (['steam','fox','fleet','hunt','depths','orbit','dragon','west','olympus','nile','street'].includes(series)) Object.assign(old,{bigtop:2,ace:2,vault:2});
-    if (['fox','fleet','hunt','depths','orbit','dragon','west','olympus','nile','street'].includes(series)) Object.assign(old,{spin:2,buffer:2,fullsteam:2});
-    if (['fleet','hunt','depths','orbit','dragon','west','olympus','nile','street'].includes(series)) Object.assign(old,{trail:2,bell:2,resonance:2});
-    if (['hunt','depths','orbit','dragon','west','olympus','nile','street'].includes(series)) Object.assign(old,{skip:2,breakwater:2,returnfire:2});
-    if (series==='depths' || ['orbit','dragon','west','olympus','nile','street'].includes(series)) Object.assign(old,{swoop:2,talon:2,ambush:2});
-    if (['orbit','dragon','west','olympus','nile','street'].includes(series)) Object.assign(old,{glimmer:2,breaker:2,bubble:2});
-    if (['dragon','west','olympus','nile','street'].includes(series)) Object.assign(old,{bullseye:2,takedown:2,horizon:2});
-    if (['west','olympus','nile','street'].includes(series)) Object.assign(old,{jade:2,lion:2,spire:2});
-    if (['olympus','nile','street'].includes(series)) Object.assign(old,{quick:2,charge:2,stampede:2});
-    if (['nile','street'].includes(series)) Object.assign(old,{bolt:2,tremor:2,aftershock:2});
-    if (series==='street') Object.assign(old,{beetle:2,bite:2,sunrise:2});
-    const trials=series==='street'?[
+    if (['steam','fox','fleet','hunt','depths','orbit','dragon','west','olympus','nile','street','nocturne'].includes(series)) Object.assign(old,{bigtop:2,ace:2,vault:2});
+    if (['fox','fleet','hunt','depths','orbit','dragon','west','olympus','nile','street','nocturne'].includes(series)) Object.assign(old,{spin:2,buffer:2,fullsteam:2});
+    if (['fleet','hunt','depths','orbit','dragon','west','olympus','nile','street','nocturne'].includes(series)) Object.assign(old,{trail:2,bell:2,resonance:2});
+    if (['hunt','depths','orbit','dragon','west','olympus','nile','street','nocturne'].includes(series)) Object.assign(old,{skip:2,breakwater:2,returnfire:2});
+    if (series==='depths' || ['orbit','dragon','west','olympus','nile','street','nocturne'].includes(series)) Object.assign(old,{swoop:2,talon:2,ambush:2});
+    if (['orbit','dragon','west','olympus','nile','street','nocturne'].includes(series)) Object.assign(old,{glimmer:2,breaker:2,bubble:2});
+    if (['dragon','west','olympus','nile','street','nocturne'].includes(series)) Object.assign(old,{bullseye:2,takedown:2,horizon:2});
+    if (['west','olympus','nile','street','nocturne'].includes(series)) Object.assign(old,{jade:2,lion:2,spire:2});
+    if (['olympus','nile','street','nocturne'].includes(series)) Object.assign(old,{quick:2,charge:2,stampede:2});
+    if (['nile','street','nocturne'].includes(series)) Object.assign(old,{bolt:2,tremor:2,aftershock:2});
+    if (['street','nocturne'].includes(series)) Object.assign(old,{beetle:2,bite:2,sunrise:2});
+    if (series==='nocturne') Object.assign(old,{mural:2,boxing:2,followup:2});
+    const trials=series==='nocturne'?[
+      ['bats','eliza','golem','castle',500,'flocks',16],
+      ['ruins','grim','shen','chapel',600,'rocks',14],
+      ['drain','eliza','atlas','castle',385,'drained',16]
+    ]:series==='street'?[
       ['mural','zoe','golem','yard',450,'paints',19],
       ['boxing','roc','lyra','rooftop',250,'uppercuts',30],
       ['followup','zoe','roc','yard',185,'paintHits',26]
@@ -177,7 +182,7 @@ const prime=series!=='neon';
         await p.waitForFunction(()=>match.outro>0 && save.storm[match.trial.id]===2);
         if (prime) assert.deepEqual(await p.evaluate(()=>match.testFirst),[true,false,'special']);
         assert.deepEqual(await p.evaluate(stat=>[match.winner,match.trial.earned(match),match.stats[0][stat],
-          match.stats[0].specials,match.f[0].hp],trial[5]),[0,true,1,1,100]);
+          match.stats[0].specials,match.f[0].hp],trial[5]),trial[0]==='drain'?[0,true,8,1,83]:[0,true,1,1,100]);
         if (trial[0]==='resonance') assert.deepEqual(await p.evaluate(()=>[
           match.stats[0].absorbs,match.stats[0].chimes,match.stats[1].specials,match.stats[1].gears]),[1,1,1,0]);
         if (trial[0]==='returnfire') assert.deepEqual(await p.evaluate(()=>[

@@ -890,7 +890,10 @@ function centerTrialRoute() {
   const item=rail.querySelector('[aria-pressed=true]');
   // Use whole tiles, including after rotation. Avoid a clipped label at either edge.
   const count=rail.children.length, width=rail.clientWidth;
-  const shown=Math.min(count,Math.max(1,Math.floor((width+5)/(innerWidth<=520?68:79))));
+  // Full series names need more space than compact labels. Keep paging
+  // available on large screens as the route count grows.
+  const tile=innerWidth>=1580 ? clamp(innerWidth*.075,130,164):innerWidth<=520?68:79;
+  const shown=Math.min(count,Math.max(1,Math.floor((width+5)/tile)));
   rail.style.setProperty('--shown',shown);
   const index=[...rail.children].indexOf(item);
   rail.scrollLeft=Math.round(clamp(index-Math.floor(shown/2),0,count-shown)*(width+5)/shown);
@@ -1348,6 +1351,8 @@ function updatePadCues(pad,i) {
       else if (p.tempoQueued && !p.struck) cue=' · волна готова';
     }
     if (pad.lock!==cue) {
+      if (ability==='flock') pad.special.classList.toggle('healing',cue===' · лечение');
+      if (ability==='vaultFall') pad.special.classList.toggle('direct',cue===' · прямой удар');
       if (ability==='scarab') pad.special.classList.toggle('sunrise',cue===' · на взлёте');
       pad.special.classList.toggle('inRange',!!cue && p.action!=='special');
       pad.special.setAttribute('aria-label',p.hero.special+cue);

@@ -245,8 +245,7 @@ input{accent-color:var(--sun)}
 .routeTabs .compactRoute{display:block}
 .trialRules .compactRoute{display:inline;margin-right:1em;color:#fff}
 @media(min-width:1580px){
-  .routeStrip>button{display:none}
-  .routeTabs button{flex:1 1 0;font-size:clamp(14px,.89vw,19px)}
+  .routeTabs button{font-size:clamp(14px,.89vw,19px)}
   .routeTabs button span:first-child{display:block}
   .routeTabs .compactRoute{display:none}
 }
@@ -488,7 +487,18 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 #pads .special.inRange.sunrise:not(.held,.opening,.queued){
   background:#ffdb62;color:#3f2100;border-color:#ffffcd;box-shadow:0 0 1em #ffd036ca
 }
-#pads .special.inRange.sunrise:not(.held,.queued) svg{outline-style:solid}
+#pads .special.inRange:is(.sunrise,.direct):not(.held,.queued) svg{outline-style:solid}
+#pads .special.inRange.direct:not(.held,.opening,.queued){
+  color:#062a38;background:#78ffdf;border-color:#ecffff;box-shadow:0 0 .85em #60edff96
+}
+#pads .special.inRange.healing:not(.held,.opening,.queued){
+  background:#114634;color:#a3ffca;box-shadow:0 0 .8em #6dffb880
+}
+#pads .special.inRange.healing:not(.held,.opening,.queued)::before{
+  content:'+';position:absolute;top:0;right:0;display:grid;place-items:center;
+  border-radius:50%;width:1em;height:1em;font:bold 1em/1 Arial,sans-serif;
+  background:#88ffb9;color:#092f28;pointer-events:none
+}
 #pads .special.detonate{color:#420b28;background:#ffb1c6;border-color:#fff4ec;box-shadow:0 0 1em #ff557588}
 #pads .special.primed{color:#042626;background:#8affe1;border-color:white}
 #pads .special:is(.detonate,.primed) svg{display:none}
