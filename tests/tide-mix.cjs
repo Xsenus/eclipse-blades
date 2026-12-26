@@ -27,7 +27,9 @@ const {chromium}=require('playwright');
       'pearlWind','pearlLaunch','pearlPrime','pearlPop','pearlBurst',
       'surgeWind','surgeThrust','surgeWave','surgeCrest','surgeHit',
       'railWind','railAim','railShot','railHit','railCrit',
-      'grappleWind','grappleReach','grappleCatch','grappleLift','grappleSlam'];
+      'grappleWind','grappleReach','grappleCatch','grappleLift','grappleSlam',
+      'wyrmWind','wyrmFirst','wyrmSecond','wyrmThird','wyrmHit',
+      'roarWind','roarGuard','roarCatch','roarWave','roarBoost','roarHit'];
     const result=await page.evaluate(async names=>{
       const rate=48000;
       const bytes=await (await fetch('assets/battle.mp3')).arrayBuffer();
@@ -108,7 +110,8 @@ const {chromium}=require('playwright');
         ['kess',{}],['brig',{}],['brig',{special:true},0,500],['brig',{special:true},0,480],
         ['yara',{}],['tar',{}],['tar',{special:true}],
         ['mari',{}],['mari',{},0,'manual'],['kai',{}],['kai',{},0,'far'],
-        ['vega',{}],['vega',{},0,'far'],['atlas',{block:true}]]) {
+        ['vega',{}],['vega',{},0,'far'],['atlas',{block:true}],
+        ['lin',{},0,0],['lin',{},0,1],['lin',{},0,2],['shen',{}],['shen',{light:true}]]) {
         const reflectionGap=hero==='brig' && variant;
         const manual=variant==='manual',far=variant==='far';
         const timeline=new Map();
@@ -117,7 +120,7 @@ const {chromium}=require('playwright');
         // mine under a stationary opponent so the discharge and KO overlap.
         const rival={kira:'tai',lyra:'golem',ruta:'bron',bron:'lyra',goro:'ruta',kess:'aya',brig:reflectionGap?'kess':'goro',
           yara:'brig',tar:reply.special?'yara':'kess',mari:manual?'kai':'tar',kai:'yara',
-          vega:far?'atlas':'golem',atlas:'mari'}[hero];
+          vega:far?'atlas':'golem',atlas:'mari',lin:variant===2?'atlas':'golem',shen:'tar'}[hero];
         const opponent=rival?heroIndex(rival):0;
         const m=new Match('versus',[heroIndex(hero),opponent],0,1,name=>{
           if (!timeline.has(tick)) timeline.set(tick,[]);
@@ -132,11 +135,12 @@ const {chromium}=require('playwright');
         if (hero==='bron') m.f[0].x=850;
         const gap={siv:600,kira:640,volt:240,lyra:620,felix:240,ruta:795,bron:200,
           aya:150,goro:560,kess:710,brig:reflectionGap||195,yara:320,tar:reply.special?525:220,mari:manual?235:620,kai:far?370:275,
-          vega:far?940:610,atlas:210};
-        if (hero==='vega') m.f[0].x=640-gap.vega/2;
+          vega:far?940:610,atlas:210,lin:[350,505,870][variant],shen:reply.light?180:210};
+        if (hero==='vega' || hero==='lin') m.f[0].x=640-gap[hero]/2;
         m.f[1].x=m.f[0].x+(gap[hero]||170);
         m.f[1].hp=({rin:25,zar:30,veya:28,siv:22,ulf:25,kira:23,volt:22,lyra:24,felix:23,ruta:25,bron:27,aya:30,goro:28,kess:25,brig:reflectionGap?28:24,
-          yara:23,tar:reply.special?29:21,mari:manual?22:24,kai:far?12:27,vega:far?15:26,atlas:25})[hero]||10;
+          yara:23,tar:reply.special?29:21,mari:manual?22:24,kai:far?12:27,vega:far?15:26,atlas:25,
+          lin:[16,21,27][variant],shen:reply.light?29:21})[hero]||10;
         const cleanse=hero==='veya' && reply.light;
         if (cleanse) m.f[0].hp=6;
         for (;tick<240 && !m.outro;tick++) {
@@ -178,6 +182,20 @@ const {chromium}=require('playwright');
           const slam=[...timeline.values()].find(group=>group.includes('grappleSlam'));
           if (!reach?.includes('grappleCatch') || !slam?.includes('finish'))
             throw Error('Expected a grab through held guard and a finishing slam');
+        }
+        if (hero==='lin') {
+          const jets=['wyrmFirst','wyrmSecond','wyrmThird'];
+          const hit=[...timeline.values()].find(group=>group.includes('wyrmHit'));
+          const played=[...timeline.values()].flat().filter(name=>jets.includes(name));
+          if (!hit?.includes(jets[variant]) || played.join()!==jets.slice(0,variant+1).join())
+            throw Error('Expected a finishing hit on each successive fire column');
+        }
+        if (hero==='shen') {
+          const waves=[...timeline.values()].find(group=>group.includes('roarHit'));
+          const caught=[...timeline.values()].some(group=>group.includes('roarCatch'));
+          if (caught!==!!reply.light || !waves?.includes(caught?'roarBoost':'roarWave') ||
+              waves.includes(caught?'roarWave':'roarBoost'))
+            throw Error('Expected exactly one roar variant on impact');
         }
         const web=await render(timeline,{music:true});
         const local=await render(timeline,{music:true,local:true});
