@@ -26,6 +26,12 @@ function ridgeArrival(p,r) {
   if (gap < -ridgeSpec.radius || gap>Math.abs(r.end-r.x)+ridgeSpec.radius) return Infinity;
   return Math.max(0,gap-ridgeSpec.radius)/ridgeSpec.speed;
 }
+// A gold cue invites a new block now. The player must be free to act and
+// past the repeated-block penalty, even if the wave is already in reach.
+function canParryRidge(p,r) {
+  return !!r && !p.y && !p.stun && !p.invincible && !p.lastBlock && !p.buffer &&
+    (p.action==='idle' || p.action==='walk') && ridgeArrival(p,r)<parryWindow;
+}
 function inFanReach(p,o) {
   const attack=attackFor(p);
   const travel=p.fanPhase ? 0:fanSpeed*Math.max(0,fansSpec.wind-Math.max(fanStart,p.time));

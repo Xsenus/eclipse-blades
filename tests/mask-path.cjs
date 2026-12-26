@@ -44,6 +44,21 @@ const assert=require('node:assert/strict');
         match.f[1].hp=i===1?24:26;
         match.ai=()=>({});
         if (i!==2) return;
+        // A premature block, a held block and an unfinished heavy hit all
+        // prevent a fresh parry. Reproduce the actual 96-tick approach.
+        for(const key of ['block','hold','heavy']) {
+          const probe=new Match('versus',ids,arena,0,()=>{});
+          probe.intro=0;
+          probe.f[1].x=probe.f[0].x+400;
+          probe.f[1].energy=60;
+          for(let n=0;n<96;n++) {
+            const input=key==='hold'?{block:true}:n===91?{[key]:true}:{};
+            probe.step(1/120,[input,n===0?{special:true}:{}]);
+          }
+          const [player,enemy]=probe.f;
+          if (!(ridgeArrival(player,enemy.ridge)<parryWindow) || canParryRidge(player,enemy.ridge))
+            throw Error('Invalid parry cue during '+key);
+        }
         const step=match.step.bind(match);
         match.step=()=>{};
         match.f[0].energy=0;

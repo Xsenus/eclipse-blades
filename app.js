@@ -562,8 +562,7 @@ function drawFight() {
   if (portrait) updateBanner();
   // Project the wave from its current position, including either direction.
   const [player,enemy]=match.f;
-  game.classList.toggle('ridgeCue',!!enemy.ridge && mode!=='versus' && !player.y &&
-    !player.stun && !player.invincible && ridgeArrival(player,enemy.ridge)<parryWindow);
+  game.classList.toggle('ridgeCue',mode!=='versus' && canParryRidge(player,enemy.ridge));
   drawMatch(match,save.shake,portrait);
 }
 portraitFight.addEventListener('change',()=>{

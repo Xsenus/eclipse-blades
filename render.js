@@ -411,7 +411,7 @@ function jadeRidge(r,color,target) {
   ctx.save();
   ctx.translate(r.x,floorY);ctx.scale(r.dir,1);
   glow(0,-18,103,color+'99');
-  if (!target.y && ridgeArrival(target,r)<parryWindow) {
+  if (canParryRidge(target,r)) {
     color='#ffda62';
     glow(0,-48,104,'#ffcf50cb');
     line(-24,-99,24,-99,3,'#fffde2');
