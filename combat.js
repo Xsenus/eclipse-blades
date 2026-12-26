@@ -12,6 +12,7 @@ const moves = {
 };
 const clamp = (n,lo,hi) => Math.min(hi, Math.max(lo,n));
 const quakeRange=485, quakeHeight=45;
+const lungeGap=112;
 const parryWindow=.21;
 const warningTime=.27;
 function fighter(id,side) {
@@ -209,28 +210,29 @@ class Match {
     this.freeze=damage>=15 ? .085:.05;
     this.sound(damage>=15 ? 'crash':'hit');
   }
+  // Prepare the cast against the original target. No movement or damage yet.
   ability(p,o) {
     const distance=Math.abs(o.x-p.x);
     const strike={...moves.special};
-    this.sound('power');
-    this.stats[p.side].specials++;
+    const plan={};
     switch (p.id) {
       case 0:
-        this.effect('dash',p);
-        p.x+=p.dir*Math.min(490,Math.max(0,distance-112));
+        plan.lunge=Math.min(490,Math.max(0,distance-lungeGap));
+        plan.x=p.x+p.dir*plan.lunge;
+        plan.effect='dash';
         strike.launch=540;
         break;
       case 1:
-        for (let i=0;i<3;i++) this.bolts.push({p,x:p.x+p.dir*94,y:95+i*26,dir:p.dir,delay:i*.14});
-        return;
+        return {volley:true};
       case 2:
-        this.effect('ring',p);
-        p.x=clamp(o.x+p.dir*122,70,1210);
-        if (Math.abs(o.x-p.x)<85) p.x=o.x-p.dir*110;
-        p.dir=Math.sign(o.x-p.x);
+        plan.effect='ring';
+        plan.x=clamp(o.x+p.dir*122,70,1210);
+        if (Math.abs(o.x-plan.x)<85) plan.x=o.x-p.dir*110;
+        plan.dir=Math.sign(o.x-plan.x);
+        plan.unblockable=true;
         break;
       case 3:
-        p.hp=Math.min(100,p.hp+16);
+        plan.heal=16;
         strike.damage=11;
         strike.range=370;
         break;
@@ -240,19 +242,32 @@ class Match {
         strike.quake=true;
         strike.launch=450;
         strike.breaker=true;
-        this.effect('quake',p,p.hero.color,p.x,0);
-        if (o.y>quakeHeight) return;
+        plan.effect='quake';
+        if (o.y>quakeHeight) return plan;
         break;
       case 5:
-        if (o.invincible>0) return;
-        o.x=p.x+p.dir*132;
+        if (o.invincible>0) return plan;
+        plan.pull=p.x+p.dir*132;
         strike.push=0;
         strike.damage=15;
         strike.stun=.95;
         break;
     }
-    this.effect('ring',p);
-    if (Math.abs(o.x-p.x)<strike.range && o.y<240) this.hit(p,o,strike,p.id===2);
+    plan.ring=true;
+    if (Math.abs((plan.pull??o.x)-(plan.x??p.x))<strike.range && o.y<240) plan.hit=strike;
+    return plan;
+  }
+  cast(p,plan) {
+    this.sound('power');
+    this.stats[p.side].specials++;
+    if (plan.volley) {
+      for (let i=0;i<3;i++) this.bolts.push({p,x:p.x+p.dir*94,y:95+i*26,dir:p.dir,delay:i*.14});
+    }
+    if (plan.heal) p.hp=Math.min(100,p.hp+plan.heal);
+    if (plan.effect) this.effect(plan.effect,p,p.hero.color,p.x,plan.effect==='quake'?0:p.y+100);
+    p.x=plan.x??p.x;
+    p.dir=plan.dir??p.dir;
+    if (plan.ring) this.effect('ring',p);
   }
   startAttack(p,key) {
     if (key==='special') {
@@ -360,7 +375,26 @@ class Match {
         (o.x-p.x)*p.dir>=0 && distance<=attack.range &&
         Math.abs(o.y-p.y)<(p.action==='air' ? 216:152);
     };
-    if ((threatening(a,b) && threatening(b,a)) || (active(a) && active(b) && distance<255)) {
+    const plans=this.f.map(p=>{
+      if (!active(p)) return null;
+      const o=this.f[1-p.side];
+      if (p.action==='special') return this.ability(p,o);
+      return {hit:threatening(p,o) ? moves[p.action] : null};
+    });
+    const [first,second]=plans;
+    // Two lunges can meet even when neither would reach a stationary target.
+    const meeting=first?.lunge!=null && second?.lunge!=null &&
+      (b.x-a.x)*a.dir>0 && a.dir===-b.dir &&
+      distance-first.lunge-second.lunge<moves.special.range;
+    if ((threatening(a,b) && threatening(b,a)) || (first && second && distance<255) ||
+        (first?.hit && second?.hit) || meeting) {
+      if (meeting) {
+        const travel=Math.min(first.lunge,second.lunge,Math.max(0,(distance-lungeGap)/2));
+        for (const p of this.f) {
+          this.effect('dash',p);
+          p.x+=p.dir*travel;
+        }
+      }
       for (const p of this.f) {
         this.set(p,'hurt');
         p.stun=.28;
@@ -374,13 +408,17 @@ class Match {
       this.sound('clash');
       return;
     }
+    // Release both casts before a pull or a hit can interrupt either fighter.
     for (const p of this.f) {
-      if (!active(p)) continue;
-      const o=this.f[1-p.side];
-      if (p.action==='special') this.ability(p,o);
-      else if (threatening(p,o)) this.hit(p,o,moves[p.action]);
-      p.struck=true;
+      const plan=plans[p.side];
+      if (plan && p.action==='special') this.cast(p,plan);
     }
+    if (first?.pull!=null) b.x=first.pull;
+    if (second?.pull!=null) a.x=second.pull;
+    if (first?.hit) this.hit(a,b,first.hit,first.unblockable);
+    if (second?.hit) this.hit(b,a,second.hit,second.unblockable);
+    if (first) a.struck=true;
+    if (second) b.struck=true;
   }
   separate() {
     const [left,right]=this.f.slice().sort((a,b)=>a.x-b.x);
