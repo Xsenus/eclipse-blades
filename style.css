@@ -192,7 +192,7 @@ input{accent-color:var(--sun)}
 @media(max-aspect-ratio:9/10) and (min-height:520px){
   .trialGoal{
     position:absolute;top:calc(var(--arena-y) + var(--arena-h));
-    bottom:calc(var(--solo-key)*2 + var(--solo-gap) + var(--pad-foot));
+    bottom:calc(var(--solo-key)*2 + var(--solo-gap) + var(--pad-foot) + var(--rise,0px));
     width:88%;display:flex;flex-direction:column;align-items:center;justify-content:center;
     gap:.45em;text-align:center;container-type:size;color:#deebff;font-size:max(13px,1em)
   }
@@ -461,7 +461,7 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
   .panel.controls{width:93%;font-size:.9em}
   .guide{grid-template-columns:1fr;gap:1.2em}
   .tips p{margin-top:.55em}
-  .fight{
+  .fight,.layoutStage{
     --arena-h:min(56.25vw,100dvh - 290px);
     --arena-y:max(110px + env(safe-area-inset-top),40dvh - var(--arena-h)/2);
     --key:clamp(44px,min(15vw,8.2dvh),80px);
@@ -511,7 +511,7 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
   .double .pad1{--pad-color:#ff906b}
   .double .padkey{border-color:var(--pad-color);width:var(--key);height:var(--key)}
   .lesson{
-    top:calc((var(--arena-y) + var(--arena-h) + 100dvh - var(--solo-key,var(--key))*2 - var(--pad-gap) - var(--pad-foot))/2);
+    top:calc((var(--arena-y) + var(--arena-h) + 100dvh - var(--solo-key,var(--key))*2 - var(--pad-gap) - var(--pad-foot) - var(--rise,0px))/2);
     transform:translate(-50%,-50%);font-size:max(12px,.95em);
     justify-content:center;width:90%;flex-wrap:wrap;white-space:normal;
   }
@@ -523,30 +523,37 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
 }
 /* Keep the two thumb zones out of the centre of the fight. */
 .settingsGrid{width:100%}
-.padOptions,.joystick i,.stickTip,[data-stick] .arrowTip{display:none}
-[data-stick] .stickTip{display:block}
+.padOptions,.joystick i{display:none}
+[data-cluster]{display:contents}
+.solo .dash{order:1}
+.solo .special{order:2}
 .joystick{display:contents}
 @media(any-pointer:coarse),(max-width:950px),(max-aspect-ratio:9/10) {
-  .fight{
+  .fight,.layoutStage{
     --pad-foot:max(3dvh,env(safe-area-inset-bottom) + 5px);
     --pad-side:clamp(10px,2.8vw,42px);
     --solo-key:clamp(44px,min(15dvh,10.5vw,78px)*var(--pad-scale),90px);
     --solo-gap:clamp(5px,1.6dvh,11px);
   }
-  #pads{
+  #pads,.previewPad{
     bottom:var(--pad-foot);
     padding-left:max(var(--pad-side),env(safe-area-inset-left) + 6px);
     padding-right:max(var(--pad-side),env(safe-area-inset-right) + 6px);
   }
-  /* A swipe to Dash must never cross the opposite arrow. */
   .pad.solo{
+    display:flex;justify-content:space-between;gap:0;
+    opacity:var(--pad-opacity,1);
+  }
+  [data-mirror] .pad.solo{flex-direction:row-reverse}
+  .solo [data-cluster]{
     display:grid;gap:var(--solo-gap);
-    grid-template-columns:repeat(2,var(--solo-key)) 1fr repeat(2,var(--solo-key));
-    grid-template-areas:"jump dash . block special" "left right . light heavy";
+    grid-template-columns:repeat(2,var(--solo-key));grid-template-rows:repeat(2,var(--solo-key));
   }
-  [data-mirror] .pad.solo{
-    grid-template-areas:"special block . dash jump" "heavy light . left right";
-  }
+  /* A swipe to Dash must never cross the opposite arrow. */
+  [data-cluster=move]{grid-template-areas:"jump dash" "left right"}
+  [data-cluster=attack]{grid-template-areas:"block special" "light heavy"}
+  [data-mirror] [data-cluster=move]{grid-template-areas:"dash jump" "left right"}
+  [data-mirror] [data-cluster=attack]{grid-template-areas:"special block" "heavy light"}
   .solo .padkey{
     width:var(--solo-key);height:var(--solo-key);margin:0;padding:0;
     background:linear-gradient(160deg,#234265da,#081529db);border:1px solid #8ec5eb;
@@ -602,11 +609,10 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
   .settings output{min-width:3em;text-align:right}
   .settings .padOptions{display:grid;padding-top:.7em;border-top:1px solid var(--edge)}
   .padOptions h3{font-size:1em;color:var(--sun)}
-  .padOptions p{font-size:.87em;color:#bacfe5}
   .settings .bar{width:100%}
 }
 @media(max-aspect-ratio:9/10),(max-width:470px) {
-  .fight{
+  .fight,.layoutStage{
     --solo-gap:var(--pad-gap,5px);
     --solo-key:clamp(44px,min(16.4vw,9.2dvh,76px)*var(--pad-scale),87px);
   }
@@ -645,4 +651,88 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
   .episode .bar{font-size:.89em;gap:.5em}
   .journal #backdrop{background-size:auto 43%;background-position:center 18%;background-repeat:no-repeat}
   .journal #backdrop:after{background:linear-gradient(#020812 6%,transparent 18%,transparent 32%,#020812 52%)}
+}
+
+/* Layout editor and combat share identical safe zones. Only the two groups move. */
+@media(any-pointer:coarse),(max-width:950px),(max-aspect-ratio:9/10) {
+  .fight,.layoutStage{
+    --span:calc(2*var(--solo-key) + var(--solo-gap));
+    --inset:max(var(--pad-side),env(safe-area-inset-left) + 6px,env(safe-area-inset-right) + 6px);
+    --travel-x:clamp(0px,50vw - var(--inset) - var(--span) - 7px,18vw);
+    --ceiling:max(45dvh,152px);
+    --travel-y:clamp(0px,100dvh - var(--ceiling) - var(--pad-foot) - var(--span),23dvh);
+    --rise:calc(var(--travel-y)*max(var(--moveY),var(--attackY)));
+  }
+  .solo [data-cluster=move]{--x:var(--moveX);--y:var(--moveY);--sign:1}
+  .solo [data-cluster=attack]{--x:var(--attackX);--y:var(--attackY);--sign:-1}
+  [data-mirror] .solo [data-cluster=move]{--sign:-1}
+  [data-mirror] .solo [data-cluster=attack]{--sign:1}
+  .solo [data-cluster]{transform:translate(calc(var(--sign)*var(--travel-x)*var(--x)),calc(-1*var(--travel-y)*var(--y)))}
+}
+@media(max-aspect-ratio:9/10) {
+  .fight,.layoutStage{--ceiling:calc(var(--arena-y) + var(--arena-h) + max(78px,min(20vw,10.5dvh)))}
+}
+.settings .padOptions .bar{padding:.3em .85em;color:var(--blue);font-size:.92em}
+.panel.layout{
+  position:absolute;inset:0;width:100%;height:100%;padding:max(12px,env(safe-area-inset-top)) 0 0;
+  font-size:clamp(14px,min(3.9vw,2.8dvh),20px);border:0;gap:0;animation:none;
+  background:linear-gradient(#020b1bef,#0b203ac2 52%,#020919dd),url(assets/a1.webp) center/cover;
+}
+.panel.layout:before{display:none}
+.panel.layout .round{
+  right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));
+  width:44px;height:44px;font-size:16px;z-index:1;
+}
+.layout h2{margin:0;font-size:1.55em}
+.layoutTools{width:min(90%,25em);text-align:center}
+.orientation{display:block;color:var(--blue);font-size:.86em;margin:.2em 0 1.4em}
+.layoutTools p{font-size:1.02em;text-wrap:balance}
+.layoutTools label{display:flex;align-items:center;gap:.7em;margin:1em 0}
+.layoutTools input{flex:1;min-width:0;height:40px}
+.layoutTools output{min-width:3em;text-align:right}
+.layoutActions{display:flex;gap:.6em}
+.layoutActions .bar{min-height:44px;padding:.5em;letter-spacing:.02em;font-size:.93em}
+.layoutActions .bar svg{display:none}
+.layoutActions .bar span{margin:0}
+.layoutStage{position:absolute;inset:0;pointer-events:none}
+.previewPad{position:absolute;width:100%;display:flex;justify-content:space-between}
+.previewPad .boundary{
+  position:relative;flex:none;align-self:flex-end;width:calc(var(--span) + var(--travel-x));
+  height:calc(var(--span) + var(--travel-y));border:1px dashed #99e9ff99;
+  background:#71ceff0e;border-radius:15px;outline:3px solid #0b203599;
+}
+.previewPad .solo{position:absolute;inset:auto 0 0;width:auto;padding:inherit}
+.previewPad [data-cluster]{pointer-events:auto;touch-action:none;cursor:grab}
+.previewPad [data-cluster] *{pointer-events:none!important}
+.previewPad [data-cluster].dragging{cursor:grabbing;filter:drop-shadow(0 0 6px #80faff)}
+@media(max-height:520px) {
+  .panel.layout{padding-top:max(4px,env(safe-area-inset-top))}
+  .layout h2{font-size:1.25em}
+  .layoutTools{width:min(78%,460px);display:grid;grid-template-columns:auto 1fr;gap:.25em .6em;align-items:center}
+  .orientation{margin:0;text-align:right}
+  .layoutTools p{font-size:.9em}
+  .layoutTools label,.layoutActions{grid-column:1/-1;margin:0}
+  .layoutTools input{height:32px}
+}
+.previewPad .boundary{--zone:#9be6ff;border-color:var(--zone)}
+.previewPad .boundary:before{
+  content:'Движение';position:absolute;bottom:calc(100% + 6px);left:0;width:100%;
+  font:13px Russo,Arial,sans-serif;text-align:center;color:var(--zone);text-shadow:0 1px 4px #000;
+}
+.previewPad .boundary:nth-child(2):before,[data-mirror] .previewPad .boundary:first-child:before{content:'Атака'}
+.previewPad .boundary:nth-child(2),[data-mirror] .previewPad .boundary:first-child{--zone:#ffbe86}
+[data-mirror] .previewPad .boundary:nth-child(2){--zone:#9be6ff}
+[data-mirror] .previewPad .boundary:nth-child(2):before{content:'Движение'}
+.layoutTools .rotateTip{font-size:.91em;color:#c5dcf3;margin:1.35em auto 0;max-width:21em}
+@media(max-height:520px) {
+  .layoutTools .rotateTip{display:none}
+  .layoutTools p{justify-self:center}
+  .previewPad .boundary:before{font-size:12px;bottom:calc(100% + 3px)}
+}
+@media(max-aspect-ratio:9/10) {
+  .panel.settings{margin-block:env(safe-area-inset-top) env(safe-area-inset-bottom)}
+}
+@media(max-width:479px) and (max-height:530px) {
+  .panel.settings{font-size:13px;padding:.6em 1em}
+  .settings label{min-height:34px}
 }
