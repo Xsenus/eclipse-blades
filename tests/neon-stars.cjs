@@ -1,7 +1,7 @@
 'use strict';
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
-const series=process.env.STEAM==='1'?'steam':process.env.CIRCUS==='1'?'circus':'neon';
+const series=['fox','steam','circus'].find(id=>process.env[id.toUpperCase()]==='1') || 'neon';
 
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'});
@@ -43,7 +43,7 @@ const series=process.env.STEAM==='1'?'steam':process.env.CIRCUS==='1'?'circus':'
           if (trial.id==='buffer' && (player.x!==850 || enemy.x!==1050))
             throw Error('Expected the fighters by the right wall for '+scenario);
 
-          // Neon taps on frame one. Circus and Steam already released during the cue.
+          // Neon taps on frame one. Other routes already released during the cue.
           for (let i=0;i<12000 && !match.outro;i++) {
             if (!prime && i===0) keyState(0,'special',true);
             if (!prime && i===8) keyState(0,'special',false);
@@ -54,6 +54,8 @@ const series=process.env.STEAM==='1'?'steam':process.env.CIRCUS==='1'?'circus':'
           }
           if (!match.outro) throw Error('Unfinished round '+scenario);
           if (match.winner===0 && trial.earned(match)) {
+            if (trial.id==='resonance' && (!match.stats[0].absorbs || !match.stats[0].resonances))
+              throw Error('Expected absorption and a boosted hit in '+scenario);
             wins.push({seed,hp:player.hp,seconds:Math.round((stormRules.time-match.time)*10)/10,
               report:trial.report(match)});
           }
@@ -61,10 +63,11 @@ const series=process.env.STEAM==='1'?'steam':process.env.CIRCUS==='1'?'circus':'
         return {id:trial.id,starWins:wins.length,first:wins[0]};
       });
     },series);
-    const ids={steam:['spin','buffer','fullsteam'],circus:['bigtop','ace','vault'],neon:['skid','circuit','under']};
+    const ids={fox:['trail','bell','resonance'],steam:['spin','buffer','fullsteam'],
+      circus:['bigtop','ace','vault'],neon:['skid','circuit','under']};
     assert.deepEqual(results.map(r=>r.id),ids[series]);
     for (const {id,starWins,first} of results) {
-      const minimum=series==='steam'?3:1;
+      const minimum=series==='steam' || series==='fox'?3:1;
       assert.ok(starWins>=minimum,id+' needs at least '+minimum+' wins with a star on seeds 1–20');
       assert.ok(first.hp>0 && first.hp<=100,id+' winner must still have health');
       console.log(id,starWins+'/20 wins with a star',first);
