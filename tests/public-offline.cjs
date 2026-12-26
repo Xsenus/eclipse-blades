@@ -1,6 +1,7 @@
 'use strict';
 // Run from the checkout used to deploy. By default compare with ./offline.json
 // if present. OFFLINE_MANIFEST can name a different expected catalogue.
+// OFFLINE_TAPES=1 also records and replays two training slots without a network.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -118,6 +119,50 @@ const log=(...items)=>console.log(new Date().toISOString(),...items);
     }
     assert.deepEqual(errors,[]);
     log('Offline root, saved version, fresh fight and dash OK',fight,version);
+    if (process.env.OFFLINE_TAPES==='1') {
+      const setup=()=>page.evaluate(()=>[match.f[0].hero.id,match.f[1].hero.id,arenas[match.arena].id]);
+      const fighters=await setup();
+      const take=async (field,first,next)=>{
+        await tap('newRecord');
+        await page.waitForFunction(()=>match.recordPhase==='wait' && !dialog);
+        const press=key=>page.locator('.pad0 [data-control="'+key+'"]').tap();
+        await press(first);
+        // Let the first strike recover. A tap in recovery can be filtered out.
+        await page.waitForFunction(()=>match.recordPhase==='capture' && match.recordTick>=120);
+        await press(next);
+        await page.waitForFunction(key=>save[key]?.length===480,field);
+        return page.evaluate(([key,a,b])=>{
+          const t=save[key];
+          if (!recordingInput(t[0])[a] || !t.slice(1).some(mask=>recordingInput(mask)[b]))
+            throw Error('Missing touch in '+key);
+          return t;
+        },[field,first,next]);
+      };
+      await tap('pause');await tap('exercises');await tap('recording');
+      const first=await take('recordTape','light','heavy');
+      await tap('recording');await tap('recordSlot:1');
+      const second=await take('recordTape2','heavy','light');
+      assert.notDeepEqual(first,second);
+      const verify=async index=>{
+        await page.waitForFunction(()=>match?.recordPhase==='play' && match.f[0].hp<100);
+        assert.deepEqual(await setup(),fighters);
+        assert.deepEqual(await page.evaluate(()=>[navigator.onLine,save.recordSlot,match.recordSlot,save.recordTape,
+          save.recordTape2,match.recordTape]),[false,index,index,first,second,index===0?first:second]);
+      };
+      const resume=async index=>{
+        const response=await page.reload();
+        assert.ok(response.fromServiceWorker());
+        await tap('training');await tap('trainingReplay');
+        await verify(index);
+      };
+      await resume(1);
+      await tap('recording');await tap('recordSlot:0');await tap('playRecord');
+      await verify(0);
+      await resume(0);
+      assert.deepEqual(await savedVersion(),info);
+      assert.deepEqual(errors,[]);
+      log('Offline command slots 1 and 2, switching back and reload OK',fighters);
+    }
   } catch (error) {
     if (page && !page.isClosed()) console.error('Last state:',await page.evaluate(()=>({view,dialog,hidden:document.hidden,clock:match?.clock,intro:match?.intro,hero:match?.f[0].hero.id,action:match?.f[0].action,overlay:overlay.textContent})).catch(()=>''),errors);
     throw error;

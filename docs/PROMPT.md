@@ -114,6 +114,8 @@ tests/favorites.cjs, tests/arena-load.cjs, tests/training-side.cjs, tests/dash-b
 Проверь поиск всех серий в tests/route-picker.cjs. Серия должна находиться по именам
 игрока и соперника, арене и названию испытания. При изменениях управления проверь
 запись и зеркальный повтор в tests/recording.cjs и tests/recording.test.cjs.
+Проверь три ячейки, смену комбинаций и вход с арены через tests/record-book.cjs,
+tests/record-loop.cjs и tests/record-arena.cjs.
 Сохрани порядок битов уже записанных команд, корректную смену стороны и паузу.
 Сравни обе ориентации через tests/adaptive.cjs. Не уменьшай сенсорные кнопки
 вместе с разрешением поля. Для обновления с «Битвы поваров» используй
