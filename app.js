@@ -408,8 +408,11 @@ game.addEventListener('pointermove',event=>{
 for (const type of ['pointerup','pointercancel','lostpointercapture']) game.addEventListener(type,endDrag);
 window.addEventListener('blur',()=>endDrag());
 displayLayout();
+function padTools() {
+  return btn('layout','Раскладка',false,'controls')+(save.padStick===true ? btn('stickOptions','Отклик'):'');
+}
 function settings() {
-  if (dialog!=='layout' && dialog!=='attackBuffer') previousDialog=dialog;
+  if (!['layout','attackBuffer','stickOptions'].includes(dialog)) previousDialog=dialog;
   panel('settings','Настройки',`<div class="settingsGrid"><div class="preferences">
     ${[['music','Музыка'],['fx','Эффекты']].map(([key,text])=>`<label>${text}<input type="range" data-option="${key}" value="${save[key]}" min="0" max="100"><output>${save[key]}</output></label>`).join('')}
     <label>Звук<input type="checkbox" data-option="muted" ${!save.muted?'checked':''}></label>
@@ -425,13 +428,79 @@ function settings() {
       <input type="checkbox" data-option="padFloating" ${save.padFloating===true?'checked':''}></label>
     <label class="gestureOption"><span>Жесты джойстика<small>↑ Прыжок · ↔ Рывок</small></span>
       <input type="checkbox" data-option="padGestures" ${save.padGestures===true?'checked':''}></label>
-    ${btn('layout','Раскладка',false,'controls')}
+    <div class="padTools">${padTools()}</div>
     </div></div><div class="settingsFooter">
       <button class="bufferSetting" data-do="attackBuffer">
         <span>Атаки и блок<small>Свайп и буфер</small></span>${icon('arrow')}
       </button>
       ${btn('close','Готово',true)}
     </div>`);
+}
+// The middle preset is the original scaled threshold, including both clamps.
+const stickZones=new Map([[.5,'Малая'],[1,'Обычная'],[1.6,'Широкая']]);
+function stickDead(width,factor=save.padZone) {
+  return clamp(width*.075,6,11)*(stickZones.has(factor)?factor:1);
+}
+function stickOptions() {
+  panel('stickOptions','Отклик джойстика',`
+    <p>Чем меньше нейтральная зона, тем короче движение до первого шага.</p>
+    <div class="bufferChoices" role="group" aria-label="Нейтральная зона">
+      ${[...stickZones].map(([factor,label])=>`<button data-zone="${factor}">${label}<small></small></button>`).join('')}
+    </div>
+    <div class="stickDemo">
+      <div class="joystick" role="group" aria-label="Проверка джойстика">
+        <span class="padkey left">${icon('left')}</span><span class="padkey right">${icon('right')}</span><i></i>
+      </div>
+      <output role="status"></output>
+    </div>
+    ${btn('close','Готово',true)}`);
+  const track=$('.stickDemo .joystick'),status=$('.stickDemo output');
+  let sample;
+  const stop=()=>{
+    sample=null;
+    clearTrack(track);
+    for (const key of track.children) key.classList.remove('held');
+    status.textContent='Проведи по джойстику';
+  };
+  const move=event=>{
+    if (sample?.id!==event.pointerId) return;
+    const intent=stickIntent(sample,event);
+    if (!intent) return;
+    const direction=steerTrack(sample,sample.direction,intent.x);
+    if (direction===sample.direction) return;
+    sample.direction=direction;
+    for (const side of ['left','right']) track.querySelector('.'+side).classList.toggle('held',direction===side);
+    status.textContent=direction==='left'?'← Влево':direction==='right'?'Вправо →':'Нейтраль';
+  };
+  track.onpointerdown=event=>{
+    event.preventDefault();
+    if (sample) return;
+    sample=startTrack(track,event);
+    move(event);
+  };
+  track.onpointermove=move;
+  track.onpointerup=track.onlostpointercapture=track.onpointercancel=event=>{
+    if (sample?.id===event.pointerId) stop();
+  };
+  const refresh=()=>{
+    stop();
+    const width=track.getBoundingClientRect().width;
+    track.style.setProperty('--zone',2*stickDead(width)+'px');
+    for (const el of document.querySelectorAll('[data-zone]')) {
+      const value=Number(el.dataset.zone);
+      el.setAttribute('aria-pressed',String(value===(stickZones.has(save.padZone)?save.padZone:1)));
+      el.querySelector('small').textContent='≈ '+Math.round(stickDead(width,value))+' px';
+    }
+  };
+  $('.stickOptions .bufferChoices').onclick=event=>{
+    const key=event.target.closest('[data-zone]');
+    if (!key) return;
+    save.padZone=Number(key.dataset.zone);
+    persist();
+    refresh();
+  };
+  track.onresize=refresh;
+  refresh();
 }
 function bufferSettings() {
   panel('attackBuffer','Атаки и блок',`
@@ -649,18 +718,73 @@ function stormMenu() {
     const earned=r.stages.filter(t=>grade(t)===2).length;
     const name=r.title.includes(r.short)?r.title:r.short+' · '+r.title;
     const marks=r.stages.map(t=>`<i class="${grade(t)===2?'earned':grade(t)?'won':''}">${icon('star')}</i>`).join('');
-    return `<button data-do="route:${r.id}" aria-pressed="${route===r}"
+    const image=arenaPreview(arenas[arenaIndex(r.stages[0].stage)]);
+    return `<button data-do="route:${r.id}" data-scenery="${image}" aria-pressed="${route===r}"
       aria-label="${name}, звёзд ${earned} из ${r.stages.length}">
       <span>${r.title}</span><span class="compactRoute">${r.short}</span>
       <span class="routeProgress" aria-hidden="true">${marks}</span></button>`;
   }).join('');
   change('storm',`<header>${roundBtn('home','Главное меню','back')}
-    <div role="group" aria-label="Испытания" class="routeTabs">${tabs}</div>
+    <nav class="routeStrip" aria-label="Серии испытаний">
+      <button class="routePrev" aria-label="Листать серии назад">${icon('back')}</button>
+      <div role="group" aria-label="Испытания" class="routeTabs">${tabs}</div>
+      <button class="routeNext" aria-label="Листать серии вперёд">${icon('arrow')}</button>
+    </nav>
     </header>
     <div class="trialRules"><div><b class="compactRoute">${route.title}</b>1 раунд · ${stormRules.time} с · ${stormRules.energy} энергии</div>
     <div class="starCount">${icon('star')}${route.stages.filter(t=>grade(t)===2).length} / ${route.stages.length}</div></div>
     <div class="trials">${cards}</div>
     <footer>${difficulty()}${helpBtn}</footer>`,arenaPreview(arenas[arenaIndex(route.stages[0].stage)]));
+  const rail=$('.routeTabs');
+  const prev=$('.routePrev'),next=$('.routeNext');
+  const update=()=>{
+    const left=rail.scrollLeft<=1;
+    const right=rail.scrollLeft+rail.clientWidth>=rail.scrollWidth-1;
+    // Only fetch art for visible series and one neighbour on each side.
+    const shown=Number(rail.style.getPropertyValue('--shown'));
+    const offset=rail.scrollLeft*shown/(rail.clientWidth+5);
+    const last=Math.min(rail.children.length,Math.ceil(offset+shown)+1);
+    for (let i=Math.max(0,Math.floor(offset)-1);i<last;i++) {
+      const tile=rail.children[i];
+      if (!tile.style.getPropertyValue('--scenery'))
+        tile.style.setProperty('--scenery','url(assets/'+tile.dataset.scenery+'.webp)');
+    }
+    // Transfer focus before disabling the button at either end.
+    if (left && document.activeElement===prev) rail.firstElementChild.focus({preventScroll:true});
+    if (right && document.activeElement===next) rail.lastElementChild.focus({preventScroll:true});
+    prev.disabled=left;
+    next.disabled=right;
+  };
+  const scroll=side=>{
+    const step=rail.children[0].getBoundingClientRect().width+5;
+    rail.scrollLeft+=side*step*Math.max(1,Number(rail.style.getPropertyValue('--shown')));
+    update();
+  };
+  prev.onclick=()=>scroll(-1);
+  next.onclick=()=>scroll(1);
+  rail.onscroll=update;
+  rail.onkeydown=event=>{
+    const n=[...rail.children].indexOf(event.target);
+    const index={ArrowLeft:n-1,ArrowRight:n+1,Home:0,End:rail.children.length-1}[event.key];
+    if (Number.isInteger(index)) {
+      event.preventDefault();
+      event.stopPropagation();
+      rail.children[clamp(index,0,rail.children.length-1)].focus();
+    }
+  };
+  centerTrialRoute();
+}
+function centerTrialRoute() {
+  const rail=$('.routeTabs');
+  if (!rail) return;
+  const item=rail.querySelector('[aria-pressed=true]');
+  // Use whole tiles, including after rotation. Avoid a clipped label at either edge.
+  const count=rail.children.length, width=rail.clientWidth;
+  const shown=Math.min(count,Math.max(1,Math.floor((width+5)/(innerWidth<=520?68:79))));
+  rail.style.setProperty('--shown',shown);
+  const index=[...rail.children].indexOf(item);
+  rail.scrollLeft=Math.round(clamp(index-Math.floor(shown/2),0,count-shown)*(width+5)/shown);
+  rail.onscroll();
 }
 function playTrial(i) {
   if (!canPlay(i)) return;
@@ -1091,7 +1215,7 @@ function results() {
     ${story ? btn('campaign','К главам'):btn('select','Выбрать бойцов')}${btn('home','Главное меню')}`,false);
 }
 function dismiss() {
-  if (dialog==='attackBuffer') return settings();
+  if (dialog==='attackBuffer' || dialog==='stickOptions') return settings();
   if (dialog==='sparring') {
     if (sparDraft.from==='exercises') return exercises();
     if (sparDraft.from==='pause') return pause();
@@ -1132,6 +1256,7 @@ function activate(command) {
     case 'controls': controls(); break;
     case 'settings': settings(); break;
     case 'attackBuffer': bufferSettings(); break;
+    case 'stickOptions': stickOptions(); break;
     case 'buffer':
       if (bufferChoices.has(n)) {
         save.attackBuffer=n;
@@ -1277,6 +1402,7 @@ game.addEventListener('input',event=>{
   if (el.type==='range') el.nextElementSibling.value=el.value+(key==='padSize'?'%':'');
   if (['padSize','padMirror','padStick','padFloating','padGestures'].includes(key)) {
     applyPadOptions();
+    if (key==='padStick') $('.padTools').innerHTML=padTools();
     persist();
   } else if (['eco','shake','vibration','padSlide','dashBuffer'].includes(key)) persist();
   else refreshSound();
@@ -1386,11 +1512,34 @@ function keyboard(event) {
 window.addEventListener('keydown',keyboard);
 window.addEventListener('keyup',keyboard);
 // A single captured pointer owns the stick. Other fingers can still attack or pause.
+function clearTrack(track) {
+  track.classList.remove('engaged');
+  for (const prop of ['--offset','--origin-x','--origin-y']) track.style.removeProperty(prop);
+}
 function resetStick() {
   if (!stick) return;
-  stick.track.classList.remove('engaged');
-  for (const prop of ['--offset','--origin-x','--origin-y']) stick.track.style.removeProperty(prop);
+  clearTrack(stick.track);
   stick=null;
+}
+function startTrack(track,event) {
+  const {left,width,height,top}=track.getBoundingClientRect();
+  const floating=save.padFloating===true;
+  const center=floating ? event.clientX:left+width/2;
+  const swipeY=floating ? event.clientY-height*.28:Math.min(top+height*.34,event.clientY-height*.16);
+  const state={track,id:event.pointerId,center,limit:floating?width:(width-height)/2,
+    dead:stickDead(width),swipeY,width,height,floating};
+  if (floating) {
+    track.style.setProperty('--origin-x',event.clientX-left-track.clientLeft+'px');
+    track.style.setProperty('--origin-y',event.clientY-top-track.clientTop+'px');
+  }
+  if (save.padGestures===true && event.pointerType==='touch') {
+    state.swipe={x:event.clientX,y:event.clientY,samples:[],
+      lift:clamp(height*.48,22,36),edge:floating?clamp(height*.85,36,64):width/2+3,
+      travel:Math.min(width*.2,24)};
+  }
+  track.setPointerCapture(event.pointerId);
+  track.classList.add('engaged');
+  return state;
 }
 // Detect the flick at the edge, including after a long walk. A stationary
 // finger emits no move events, so keep the last position as the next origin.
@@ -1410,36 +1559,47 @@ function dashFlick(swipe,x,y,time) {
   points.push({x,y,time});
   return flick;
 }
-function moveStick(event) {
-  const {id,center,swipeY,swipe}=stick;
-  const keys=fingers.get(id);
-  const x=event.clientX-center;
-  if (swipe) {
+// Both the sample and the real stick lock steering above the slide
+// threshold. The first sample that triggers a gesture also carries its aim.
+function stickIntent(state,event) {
+  const x=event.clientX-state.center,swipe=state.swipe;
+  if (swipe && !swipe.action) {
     const dx=event.clientX-swipe.x,up=swipe.y-event.clientY;
-    const distance=Math.abs(dx);
-    const jump=up>=swipe.lift && up>=distance*.55;
-    const dash=!swipe.action && dashFlick(swipe,x,event.clientY,event.timeStamp);
-    if (!swipe.action && (jump || dash)) {
+    const jump=up>=swipe.lift && up>=Math.abs(dx)*.55;
+    if (jump || dashFlick(swipe,x,event.clientY,event.timeStamp)) {
+      swipe.action=jump?'jump':'dash';
+      return {x,action:swipe.action};
+    }
+  }
+  return event.clientY<state.swipeY ? null:{x};
+}
+function moveStick(event) {
+  const keys=fingers.get(stick.id);
+  const intent=stickIntent(stick,event);
+  if (stick.swipe) {
+    if (!intent) return;
+    const {x,action}=intent;
+    if (action) {
+      const jump=action==='jump';
       // A diagonal can cross the full threshold in one touch sample.
       // Submit the direction first, then queue one tap for the next step.
       steerStick(keys,x);
       if (canPrimeSpecial()) cancelPrime();
-      swipe.action=jump?'jump':'dash';
       if (match.intro<=0 && match.outro<=0) {
         if (!jump && dashBufferOn()) return requestDash(Math.sign(x),event.pointerId);
         if (jump && match.f[0].nextDash) match.f[0].nextDash=0;
-        taps[0][swipe.action]=true;
+        taps[0][action]=true;
         // A finger can lift or recenter before the buffered action executes.
         if (!jump) taps[0].dashDirection=Math.sign(x);
         else if (keys[1]) taps[0][keys[1]]=true;
       }
       return;
     }
-    if (event.clientY>=swipeY) steerStick(keys,x);
+    steerStick(keys,x);
     return;
   }
   // Lock the horizontal direction early on an upward swipe, even on a diagonal.
-  if (event.clientY<swipeY) {
+  if (!intent) {
     const button=document.elementFromPoint(event.clientX,event.clientY)?.closest('.solo .jump,.solo .dash');
     if (button && !keys.includes('jump') && !keys.includes('dash')) {
       keys.push(button.dataset.control);
@@ -1448,15 +1608,19 @@ function moveStick(event) {
     return;
   }
   if (keys.includes('jump') || keys.includes('dash')) releaseControl([0,keys.pop()],true);
-  steerStick(keys,x);
+  steerStick(keys,intent.x);
 }
-function steerStick(keys,x) {
-  const {track,limit,dead}=stick;
+function steerTrack({track,limit,dead},held,x) {
   // A smaller release threshold prevents chatter near the edge of the dead zone.
   const side=x<0?'left':'right';
-  const direction=Math.abs(x)<(keys[1]===side ? dead*.6 : dead) ? null : side;
+  const direction=Math.abs(x)<(held===side ? dead*.6 : dead) ? null : side;
   track.style.setProperty('--offset',direction ? clamp(x,-limit,limit)+'px' : '0px');
+  return direction;
+}
+function steerStick(keys,x) {
+  const direction=steerTrack(stick,keys[1],x);
   if (direction===(keys[1]||null)) return;
+  stick.firstStep=!!direction && save.eco===true && match.f[0].action==='idle';
   if (keys[1]) releaseControl([0,keys.pop()],true);
   if (direction) {
     keys.push(direction);
@@ -1476,25 +1640,8 @@ game.addEventListener('pointerdown',event=>{
     event.preventDefault();
     if (stick) return;
     enableSound();
-    const {left,width,height,top}=track.getBoundingClientRect();
-    // Keep the logical origin exactly under the first finger, even on the rim.
-    // The visible cap is clamped separately so it never covers the other controls.
-    const floating=save.padFloating===true;
-    const center=floating ? event.clientX:left+width/2;
-    const swipeY=floating ? event.clientY-height*.28:Math.min(top+height*.34,event.clientY-height*.16);
-    stick={track,id:event.pointerId,center,limit:floating?width:(width-height)/2,dead:clamp(width*.075,6,11),swipeY};
-    if (floating) {
-      track.style.setProperty('--origin-x',event.clientX-left-track.clientLeft+'px');
-      track.style.setProperty('--origin-y',event.clientY-top-track.clientTop+'px');
-    }
-    if (save.padGestures===true && event.pointerType==='touch') {
-      stick.swipe={x:event.clientX,y:event.clientY,samples:[],
-        lift:clamp(height*.48,22,36),edge:floating?clamp(height*.85,36,64):width/2+3,
-        travel:Math.min(width*.2,24)};
-    }
+    stick=startTrack(track,event);
     fingers.set(event.pointerId,[0]);
-    track.setPointerCapture(event.pointerId);
-    track.classList.add('engaged');
     moveStick(event);
     return;
   }
@@ -1605,6 +1752,8 @@ document.addEventListener('visibilitychange',()=>{
 });
 const effects=$('#effects'),fx=effects.getContext('2d');
 function resize() {
+  if (view==='storm') centerTrialRoute();
+  if (dialog==='stickOptions') $('.stickDemo .joystick').onresize();
   const w=game.clientWidth,h=game.clientHeight;
   if (effects.width!==w) effects.width=w;
   if (effects.height!==h) effects.height=h;
@@ -1670,10 +1819,12 @@ function showLesson() {
 let last=null,acc=0,pendingDraw=null,nextPaint=null;
 // Limit painting only. Keep input, simulation and sound on every animation
 // tick. Anchor to the previous deadline for 60/90/120 Hz and uneven frames.
-function paintDue(now) {
+function paintDue(now,firstStep=false) {
   if (save.eco!==true) return true;
   const interval=1000/30;
-  if (nextPaint!==null && now+.5<nextPaint) return false;
+  // Let the first stride use the next slot up to half a frame early. Keep
+  // the regular deadline below, so repeated presses cannot add extra paints.
+  if (nextPaint!==null && now+.5<nextPaint-(firstStep?interval/2:0)) return false;
   if (nextPaint===null || now-nextPaint>=interval) nextPaint=now;
   nextPaint+=interval;
   return true;
@@ -1826,7 +1977,11 @@ function animate(now) {
     if (arenas[match.arena].id==='wharf' && !match.done && match.outro<=0 && match.intro<=0 &&
         !match.f.some(p=>moves[p.action])) wharfAmbience(previousClock,match.clock);
     combatFeedback();
-    if (paintDue(now) || resized || match.done) drawFight();
+    const firstStep=stick?.firstStep && match.f[0].action==='walk';
+    if (paintDue(now,firstStep) || resized || match.done) {
+      if (firstStep) stick.firstStep=false;
+      drawFight();
+    }
     if (mode==='training') showLesson();
     if (match.done) results();
   } else if (!dialog && (view==='home' || view==='scene') && paintDue(now)) embers(now/1000);
