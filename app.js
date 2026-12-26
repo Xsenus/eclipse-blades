@@ -532,45 +532,106 @@ function playTrial(i) {
   arena=arenaIndex(t.stage);
   launch();
 }
-// The seventh column in landscape becomes the seventh row on a narrow phone.
-const gridRows=items=>items===arenas && items.length===21 ? 3:
-  items.length>18 ? 4:items.length>8 ? 3:2;
-// A full grid keeps its random choice in the header, without a partial last row.
-function randomTool(items,kind) {
-  return items.length%gridRows(items)===0 ?
-    roundBtn('shuffle:'+kind,kind==='hero'?'Случайный боец':'Случайная арена','shuffle'):'';
-}
-function shuffleSlot(items,kind) {
-  const rows=gridRows(items);
-  if (Math.ceil(items.length/rows)*rows===items.length) return '';
-  const hero=kind==='hero';
-  return `<button class="shuffle ${hero?'face':''}" data-do="shuffle:${kind}"
-    aria-label="${hero?'Случайный боец':'Случайная арена'}">${icon('shuffle')}<span>Случайно</span></button>`;
+// Stable list indices are shared with saved matches, direct starts and the AI.
+// Keep every button in order but fetch previews only when its page comes into view.
+function randomTool(kind) {
+  return roundBtn('shuffle:'+kind,kind==='hero'?'Случайный боец':'Случайная арена','shuffle');
 }
 function randomOther(items,current) {
   return (current+1+Math.floor(Math.random()*(items.length-1)))%items.length;
 }
-function gridStyle(items) {
-  const rows=gridRows(items);
-  return `--cols:${Math.ceil(items.length/rows)};--rows:${rows}`;
+function catalog(items,kind,selected) {
+  const hero=kind==='hero';
+  const pages=[];
+  for (let start=0;start<items.length;) {
+    // Leave at least six cards for the last page instead of a single orphan.
+    const rest=items.length-start;
+    const count=rest>15 && rest<21 ? 10 : Math.min(rest,15);
+    const rows=count<=10 ? 2:3;
+    const cols=Math.ceil(count/rows);
+    const cards=items.slice(start,start+count).map((item,k)=>{
+      const i=start+k,picked=i===selected;
+      const preview=hero?'thumbs/'+item.portrait:arenaPreview(item);
+      const marks=hero?ids.map((id,j)=>id===i && (!j || mode!=='survival') ?
+        `<b class="mark m${j}" aria-hidden="true">${j+1}</b>`:'').join(''):'';
+      return `<button class="${hero?'face':''} ${picked?'picked':''}" data-do="${kind}:${i}"
+        aria-pressed="${picked}" data-preview="${preview}"><span>${item.name}</span>${marks}</button>`;
+    }).join('');
+    pages.push(`<div class="catalogPage" role="group" aria-label="${start+1}–${start+count} из ${items.length}"
+      style="--cols:${cols};--rows:${rows}">${cards}</div>`);
+    start+=count;
+  }
+  return `<div id="catalog" class="${hero?'faces':'maps'} catalog" role="group"
+    aria-label="${hero?'Бойцы':'Арены'}">${pages.join('')}</div>`;
+}
+function catalogNav() {
+  return `<nav class="catalogNav" aria-label="Страницы">
+    ${roundBtn('page:-1','Предыдущая страница','back')}
+    <span role="status" aria-live="polite" aria-atomic="true"></span>
+    ${roundBtn('page:1','Следующая страница','arrow')}
+  </nav>`;
+}
+function openCatalog() {
+  const strip=$('#catalog'),pages=[...strip.children],nav=$('.catalogNav');
+  const [prev,next]=nav.querySelectorAll('button');
+  const counter=nav.querySelector('span');
+  nav.hidden=pages.length<2;
+  function load(page) {
+    if (!page || page.dataset.loaded) return;
+    page.dataset.loaded='true';
+    for (const button of page.children) {
+      const img=new Image();
+      img.alt='';
+      img.src='assets/'+button.dataset.preview+'.webp';
+      button.prepend(img);
+    }
+  }
+  function update() {
+    const width=strip.scrollWidth/pages.length;
+    if (!width) return;
+    const pos=clamp(strip.scrollLeft/width,0,pages.length-1);
+    const current=Math.round(pos);
+    // Small rounding errors occur at fractional CSS widths.
+    load(pages[current]);
+    if (Math.abs(pos-current)>.01) load(pages[current+Math.sign(pos-current)]);
+    if (Number(strip.dataset.page)===current) return;
+    strip.dataset.page=current;
+    prev.disabled=current===0;
+    next.disabled=current===pages.length-1;
+    counter.textContent=(current+1)+' / '+pages.length;
+    counter.setAttribute('aria-label','Страница '+(current+1)+' из '+pages.length);
+    for (const [i,page] of pages.entries()) {
+      for (const button of page.children) button.tabIndex=i===current?0:-1;
+    }
+  }
+  strip.addEventListener('scroll',update,{passive:true});
+  strip.addEventListener('keydown',event=>{
+    if (event.key!=='PageDown' && event.key!=='PageUp') return;
+    event.preventDefault();
+    const delta=event.key==='PageDown'?1:-1;
+    const page=pages[Number(strip.dataset.page)+delta];
+    if (page) page.firstElementChild.focus();
+  });
+  strip.scrollLeft=strip.querySelector('.picked').parentElement.offsetLeft;
+  update();
 }
 function select() {
   const hero=heroes[ids[selecting]];
   const survival=mode==='survival';
   const player=mode==='versus'?'Игрок '+(selecting+1):selecting ? 'Соперник':'Ваш боец';
-  change('select',`<header>${roundBtn('home','Назад','back')}<h2>${modes[mode]}</h2>${randomTool(heroes,'hero')}${toolset()}</header>
+  change('select',`<header>${roundBtn('home','Назад','back')}<h2>${modes[mode]}</h2>${randomTool('hero')}${toolset()}</header>
     <div class="choices"><div class="roster">
       ${survival ? `<div class="rules">Один раунд на соперника. После победы +18 здоровья. <strong>Рекорд · ${save.records[save.level]}</strong></div>`:
-      `<div class="tabs">${ids.map((id,i)=>`<button class="${i===selecting?'active':''}" data-do="player:${i}">${mode==='versus'?'Игрок '+(i+1):i?'Соперник':'Ваш боец'} <b>${heroes[id].name}</b></button>`).join('')}</div>`}
-      <div class="faces" style="${gridStyle(heroes)}">${heroes.map((h,i)=>`<button class="face ${ids[selecting]===i?'picked':''}" data-do="hero:${i}">
-        <img alt="" src="assets/thumbs/${h.portrait}.webp"><span>${h.name}</span>${ids.map((id,j)=>id===i && (!survival || !j)?'<b class="mark m'+j+'">'+(j+1)+'</b>':'').join('')}</button>`).join('')}${shuffleSlot(heroes,'hero')}</div>
+      `<div class="tabs">${ids.map((id,i)=>`<button class="${i===selecting?'active':''}" aria-pressed="${i===selecting}" data-do="player:${i}">${mode==='versus'?'Игрок '+(i+1):i?'Соперник':'Ваш боец'} <b>${heroes[id].name}</b></button>`).join('')}</div>`}
+      ${catalog(heroes,'hero',ids[selecting])}
     </div>
     <div class="profile" style="--hero:${hero.color}">
       <img alt="" src="assets/thumbs/${hero.portrait}.webp">
       <div><small>${player} · ${hero.title}</small><h2>${hero.name}</h2>
       <h3>${icon('special')}${hero.special}</h3><p>${hero.skill}</p></div>
     </div></div>
-    <footer>${mode==='duel'||survival?difficulty():helpBtn}${survival?btn('run','Начать серию',true):btn('arena','Выбор арены',true)}</footer>`, arenaPreview(arenas[arena]));
+    <footer>${mode==='duel'||survival?difficulty():helpBtn}${catalogNav()}${survival?btn('run','Начать серию',true):btn('arena','Выбор арены',true)}</footer>`, arenaPreview(arenas[arena]));
+  openCatalog();
   // Reuse the grid image immediately. A quick change of selection or screen
   // cancels the pending upgrade before a full portrait is requested.
   const profile=$('.profile img');
@@ -626,9 +687,11 @@ function stages() {
       });
     }
   },200);
-  change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${randomTool(arenas,'stage')}${toolset()}</header>
-    <div class="maps" style="${gridStyle(arenas)}">${arenas.map(({name,art,thumb=art},i)=>`<button class="${i===arena?'picked':''}" data-do="stage:${i}"><img src="assets/${thumb}.webp"><span>${name}</span></button>`).join('')}${shuffleSlot(arenas,'stage')}</div>
-    <footer><h3>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</h3>${btn('battle','Начать бой',true,'duel')}</footer>`, arenaPreview(arenas[arena]));
+  change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${randomTool('stage')}${toolset()}</header>
+    ${catalog(arenas,'stage',arena)}
+    <footer><div class="chosenArena"><small>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</small>
+      <b>${arenas[arena].name}</b></div>${catalogNav()}${btn('battle','Начать бой',true,'duel')}</footer>`, arenaPreview(arenas[arena]));
+  openCatalog();
 }
 function pad(i,preview=false) {
   const buttons=actions.map((action,k)=>`<button data-control="${action}" data-side="${i}" class="padkey ${action}" aria-label="${controlNames[k]}">${icon(action)}<small>${labels[i][k]}</small></button>`);
@@ -1009,6 +1072,12 @@ function activate(command) {
       select();
       break;
     case 'player': selecting=n; select(); break;
+    case 'page': {
+      const strip=$('#catalog');
+      const page=strip.children[Number(strip.dataset.page)+n];
+      if (page) strip.scrollLeft=page.offsetLeft;
+      break;
+    }
     case 'shuffle':
       if (index==='hero') {
         ids[selecting]=randomOther(heroes,ids[selecting]);
