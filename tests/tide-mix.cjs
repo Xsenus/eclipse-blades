@@ -35,7 +35,9 @@ const {chromium}=require('playwright');
       'javelinWind','javelinMark','javelinThrow','javelinBolt','javelinCenter','javelinEdge',
       'stompWind','stompFirst','stompReady','stompSecond','stompHit',
       'scarabWind','scarabLaunch','scarabRise','scarabHit','scarabGold',
-      'jawsWind','jawsLeap','jawsSnap','jawsHit','jawsFang'];
+      'jawsWind','jawsLeap','jawsSnap','jawsHit','jawsFang',
+      'graffitiWind','graffitiSpray','graffitiHit','graffitiFade',
+      'uppercutWind','uppercutStep','uppercutSwing','uppercutHit','uppercutSky'];
     const result=await page.evaluate(async names=>{
       const rate=48000;
       const bytes=await (await fetch('assets/battle.mp3')).arrayBuffer();
@@ -123,7 +125,7 @@ const {chromium}=require('playwright');
       const muted=await render([[0,names]],{mute:true});
       const zero=await render([[0,names]],{fx:0});
       const intros=[];
-      for (const stage of ['saloon','summit','maze','delta','crypt']) {
+      for (const stage of ['saloon','summit','maze','delta','crypt','yard','rooftop']) {
         const full=await render([],{stage});
         const cut=await render([],{stage,cut:true});
         const local=await render([],{stage,music:true,local:true});
@@ -141,7 +143,8 @@ const {chromium}=require('playwright');
         ['hank',{}],['hank',{block:true},0,'edge'],['hank',{block:true}],
         ['rhea',{}],['rhea',{},0,'edge'],['minos',{}],['minos',{},0,'far'],['minos',{},0,'both'],
         ['nefra',{}],['nefra',{},0,'edge'],['nefra',{},0,'gold'],['nefra',{},0,'far'],
-        ['sebek',{}],['sebek',{jump:true}]]) {
+        ['sebek',{}],['sebek',{jump:true}],
+        ['zoe',{}],['zoe',{jump:true}],['zoe',{},0,'follow'],['roc',{}],['roc',{jump:true}]]) {
         const reflectionGap=hero==='brig' && variant;
         const manual=variant==='manual',far=variant==='far';
         const timeline=new Map();
@@ -152,7 +155,7 @@ const {chromium}=require('playwright');
           yara:'brig',tar:reply.special?'yara':'kess',mari:manual?'kai':'tar',kai:'yara',
           vega:far?'atlas':'golem',atlas:'mari',lin:variant===2?'atlas':'golem',shen:'tar',
           jess:'golem',hank:reply.block?'atlas':'tar',rhea:'golem',minos:far?'atlas':'tar',
-          nefra:variant?'shen':'golem',sebek:'tar'}[hero];
+          nefra:variant?'shen':'golem',sebek:'tar',zoe:variant?'roc':'golem',roc:'zoe'}[hero];
         const opponent=rival?heroIndex(rival):0;
         const m=new Match('versus',[heroIndex(hero),opponent],0,1,name=>{
           if (!timeline.has(tick)) timeline.set(tick,[]);
@@ -170,7 +173,8 @@ const {chromium}=require('playwright');
           vega:far?940:610,atlas:210,lin:[350,505,870][variant],shen:reply.light?180:210,
           jess:580,hank:variant==='edge'?480:reply.block?730:210,
           rhea:variant==='edge'?850:580,minos:far?520:215,
-          nefra:variant==='edge'?348:far?750:variant==='gold'?490:300,sebek:350};
+          nefra:variant==='edge'?348:far?750:variant==='gold'?490:300,sebek:350,
+          zoe:variant?185:450,roc:250};
         if (hero==='vega' || hero==='lin') m.f[0].x=640-gap[hero]/2;
         m.f[1].x=m.f[0].x+(gap[hero]||170);
         m.f[1].hp=({rin:25,zar:30,veya:28,siv:22,ulf:25,kira:23,volt:22,lyra:24,felix:23,ruta:25,bron:27,aya:30,goro:28,kess:25,brig:reflectionGap?28:24,
@@ -178,14 +182,16 @@ const {chromium}=require('playwright');
           lin:[16,21,27][variant],shen:reply.light?29:21,
           jess:variant?27:16,hank:reply.block?27:18,
           rhea:variant==='edge'?16:25,minos:far?17:variant==='both'?30:13,
-          nefra:variant && !far?26:16,sebek:reply.jump?29:20})[hero]||10;
+          nefra:variant && !far?26:16,sebek:reply.jump?29:20,
+          zoe:variant?26:19,roc:reply.jump?30:21})[hero]||10;
         const cleanse=hero==='veya' && reply.light;
         if (cleanse) m.f[0].hp=6;
         for (;tick<240 && !m.outro;tick++) {
           const press=tick<=hold || (hero==='zar' && tick===76) || (manual && tick===30) ||
             (hero==='minos' && variant && tick===60);
           // Aya's return only sounds if her first hit leaves a live opponent.
-          const follow=(hero==='siv' && tick>=100) || (hero==='aya' && tick>=114);
+          const follow=(hero==='siv' && tick>=100) || (hero==='aya' && tick>=114) ||
+            (hero==='zoe' && variant==='follow' && tick>=93);
           const input=press?{special:true}:follow?{light:true}:{};
           m.step(1/120,[input,cleanse?(tick>=80?reply:{}):tick && !reply.block?{}:reply]);
         }
@@ -274,6 +280,22 @@ const {chromium}=require('playwright');
           if (played.join()!==expected.join() || !last.includes(expected.at(-1)) ||
               last.includes('scarabRise')!==(variant==='edge') || last.includes('jawsSnap')!==(hero==='sebek') ||
               !last.includes('crash') || !last.includes('finish'))
+            throw Error('Unexpected '+hero+' finishing sounds: '+played.join());
+        }
+        if (hero==='zoe' || hero==='roc') {
+          // Paint can catch a jumper on landing or fade before a follow-up.
+          // Both punches land on the swing tick.
+          const paint=hero==='zoe',follow=variant==='follow';
+          const hit=paint?'graffitiHit':reply.jump?'uppercutSky':'uppercutHit';
+          const expected=paint
+            ? ['graffitiWind','graffitiSpray',hit,...(follow?['graffitiFade']:[])]
+            : ['uppercutWind','uppercutStep','uppercutSwing',hit];
+          const played=[...timeline.values()].flat().filter(name=>/^(graffiti|uppercut)/.test(name));
+          const impact=[...timeline.values()].find(group=>group.includes(hit));
+          const cue=paint?'graffitiSpray':'uppercutSwing';
+          const simultaneous=!paint || !reply.jump;
+          if (played.join()!==expected.join() || impact?.includes(cue)!==simultaneous ||
+              impact.includes('finish')===follow)
             throw Error('Unexpected '+hero+' finishing sounds: '+played.join());
         }
         const web=await render(timeline,{music:true});

@@ -1,6 +1,6 @@
 'use strict';
 // Upgrade an installed build using the actual manifests of both releases.
-// Use FROM_OLYMPUS=1, FROM_WEST=1, FROM_DRAGON=1, FROM_ORBIT=1, FROM_DEPTHS=1, FROM_HUNT=1, FROM_FLEET=1, FROM_FOX=1, FROM_STEAM=1, FROM_CIRCUS=1, FROM_NEON=1, FROM_NORTH=1, FROM_SANDS=1 or FROM_EMBER=1 to exercise the next release in the same harness.
+// Use FROM_NILE=1, FROM_OLYMPUS=1, FROM_WEST=1, FROM_DRAGON=1, FROM_ORBIT=1, FROM_DEPTHS=1, FROM_HUNT=1, FROM_FLEET=1, FROM_FOX=1, FROM_STEAM=1, FROM_CIRCUS=1, FROM_NEON=1, FROM_NORTH=1, FROM_SANDS=1 or FROM_EMBER=1 to exercise the next release in the same harness.
 // Requires Git history. The server only serves resources listed by the game.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -10,6 +10,7 @@ const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),prefix='/eclipse-blades/';
 const upgrades=[
+  ['nile','cb1f4b9a28805c2947b9cf85602b5b2401a91d03',45,{spark:2,bigtop:2,trail:2,skip:2,aftershock:2,beetle:2,bite:2,sunrise:1},'street','zoe','yard'],
   ['olympus','f74c27998aea070fbec378738fd903dae811d691',43,{spark:2,bigtop:2,trail:2,skip:2,swoop:2,glimmer:2,breaker:2,bubble:2,bullseye:2,takedown:2,horizon:2,jade:2,lion:2,spire:2,quick:2,charge:2,stampede:2,bolt:2,aftershock:1},'olympus','rhea','summit'],
   ['west','6c6bfa674a607a258723dc108a4204ea1c2fd717',41,{spark:2,bigtop:2,trail:2,skip:2,swoop:2,glimmer:2,breaker:2,bubble:2,bullseye:2,takedown:2,horizon:2,jade:2,lion:2,spire:2,quick:2,charge:2,stampede:1},'olympus','rhea','summit'],
   ['dragon','94e652c1c691a98b7b8f777659200b6745e26a9a',39,{spark:2,bigtop:2,trail:2,skip:2,swoop:2,glimmer:2,breaker:2,bubble:2,bullseye:2,takedown:2,horizon:2,jade:2,lion:2,spire:1},'west','jess','canyon'],

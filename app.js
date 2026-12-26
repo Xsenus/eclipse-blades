@@ -95,10 +95,19 @@ function clearInput() {
   combatPads.forEach(pad=>queueCue(pad,''));
   document.querySelectorAll('.held').forEach(el=>el.classList.remove('held','edgeHit'));
 }
-let portraitTimer,fighterTimer;
+let portraitTimer,fighterTimer,arenaTimer;
 const smallDisplay=matchMedia('(max-width:950px)');
 function change(next,html,bg=smallDisplay.matches?'cover-phone':'cover') {
   clearTimeout(portraitTimer);
+  clearTimeout(arenaTimer);
+  if (view==='stages' && next!=='loading') {
+    // Cancel the previous map even if its bitmap is still decoding.
+    const selected=next==='stages' && arenas[arena].art;
+    for (const {art:key} of arenas) if (art[key] && key!==selected) {
+      art[key].close?.();
+      delete art[key];
+    }
+  }
   if (next!=='stages') clearTimeout(fighterTimer);
   if (view==='fight') {
     releasePanorama();
@@ -551,11 +560,39 @@ function bufferSettings() {
     <p class="bufferHint">${icon('light')}<span>Блок отменяет очередь. В испытаниях жми молнию на «БОЙ!».</span></p>`);
   $('.attackBuffer input').focus({preventScroll:true});
 }
+function otherTrainingSide() {
+  // A jump can put the player on the opposite side of the original spawn.
+  const [player,trainer]=match.f;
+  return player.x===trainer.x ? !match.trainingRight : player.x<trainer.x;
+}
+function changeTrainingSide() {
+  if (!match?.practice || dialog!=='pause') return;
+  clearInput();
+  match.trainingRight=otherTrainingSide();
+  // Reset the active exchange (including projectiles and grabs), not the
+  // lesson, finished attempts, score or the selected sparring behaviour.
+  if (match.drill==='sparring') startSparring(true);
+  else {
+    if (match.lesson<lessons.length) match.reset(false);
+    else match.startDrill(match.drill,true);
+    delete $('.lesson').dataset.step;
+    closeDialog();
+    showLesson();
+    drawFight();
+  }
+  rememberTraining();
+}
 function pause() {
   if (view!=='fight' || match.done) return;
   const restart=mode==='survival'?btn('run','Новая серия'):btn('retry','Начать заново');
-  const extra=match.practice ? btn('sparring','Спарринг')+btn('exercises','Упражнения') : mode==='storm' ? btn('storm','К уровням') : '';
-  panel('pause','Пауза',`${btn('close','Продолжить',true,'story')}${restart}${extra}${btn('controls','Управление')}${btn('settings','Настройки')}${btn('home','Главное меню')}`);
+  let options=restart+(mode==='storm' ? btn('storm','К уровням') : '');
+  if (match.practice) {
+    const side=otherTrainingSide() ? 'справа':'слева';
+    options=`<button data-do="trainingSide" aria-label="Встать ${side}. Сбросить позиции и продолжить тренировку">
+      <span>Встать ${side}</span><small>Сброс позиций</small>
+    </button>`+btn('sparring','Спарринг')+btn('exercises','Упражнения')+restart;
+  }
+  panel('pause','Пауза',`${btn('close','Продолжить',true,'story')}${options}${btn('controls','Управление')}${btn('settings','Настройки')}${btn('home','Главное меню')}`);
 }
 function exercises() {
   if (dialog!=='sparring') previousDialog=dialog;
@@ -578,6 +615,7 @@ function rememberTraining() {
   const [player,enemy]=match.f;
   const drill=match.drill || (match.lesson<lessons.length?'lessons':'free');
   const last={player:player.hero.id,enemy:enemy.hero.id,stage:arenas[match.arena].id,drill};
+  if (match.trainingRight) last.right=true;
   if (drill==='sparring') {
     last.sparMode=match.sparMode;
     last.sparRange=match.sparRange;
@@ -591,7 +629,7 @@ function lastTraining() {
   if (!last || !Object.keys(trainingNames).includes(last.drill)) return;
   const player=heroIndex(last.player),enemy=heroIndex(last.enemy),stage=arenaIndex(last.stage);
   if (player<0 || enemy<0 || stage<0) return;
-  const setup={player,enemy,stage,drill:last.drill};
+  const setup={player,enemy,stage,drill:last.drill,right:last.right===true};
   if (last.drill==='sparring') {
     if (!Object.keys(sparModes).includes(last.sparMode) || !Object.keys(sparDistances).includes(last.sparRange)) return;
     setup.sparMode=last.sparMode;
@@ -605,6 +643,7 @@ function replayButton(last) {
   const stage=arenas[last.stage].name;
   let activity=trainingNames[last.drill];
   if (last.sparMode) activity+=' · '+sparModes[last.sparMode][1]+(last.sparRange==='far'?' издали':' вблизи');
+  if (last.right) activity+=' · Игрок справа';
   const label='Повторить тренировку · '+pair+' · '+stage+' · '+activity;
   return `<button class="trainingReplay" data-do="trainingReplay" aria-label="${label}" title="${label}">
     <strong>${icon('reset')}Повторить</strong><span>${pair}</span><small>${stage}</small></button>`;
@@ -645,8 +684,7 @@ function startSparring(reset=false) {
     // stun, projectiles and effects together, through the normal round reset.
     match.startDrill('sparring',true);
     const half=sparDistances[match.sparRange]/2;
-    match.f[0].x=640-half;
-    match.f[1].x=640+half;
+    match.placeTraining(640-half,640+half);
     match.f[1].energy=100;
   } else {
     // Switching the dummy alone preserves both positions and the player's charge.
@@ -1047,7 +1085,7 @@ function select() {
 const portraitSizes=new Map([
   ...['p0','p1','p2','p3','p4','p5','p6','p7','p8','p9','p10'].map(key=>[key,216]),
   ...['p11','p12','p13','p14','p15','p16'].map(key=>[key,184]),
-  ...Array.from({length:28},(_,i)=>['p'+(17+i),208]) // p17–p44
+  ...Array.from({length:30},(_,i)=>['p'+(17+i),208]) // p17–p46
 ]);
 function fighterArtKeys() {
   // Allow for a rotation, the 16px canvas grid and the 500/504 portrait crop.
@@ -1070,7 +1108,15 @@ function keepArt(keys) {
     delete art[key];
   }
 }
+function prepareArt(key) {
+  const image=loadArt(key);
+  image.decode().catch(()=>{
+    // Drop only this failed speculative load so a later launch can retry.
+    if (view==='stages' && art[key]===image && !ready(image)) delete art[key];
+  });
+}
 function stages() {
+  const picked=view==='stages';
   // Remember only the sizes of loaded thumbnails. No extra fetch or retained DOM.
   if (view==='select') for (const id of ids) {
     const thumb=$('.faces [data-do="hero:'+id+'"] img');
@@ -1083,19 +1129,21 @@ function stages() {
     if (view!=='stages' || document.hidden || network?.saveData || /2g/.test(network?.effectiveType)) return;
     const pair=new Set(fighterArtKeys());
     keepArt(pair);
-    for(const key of pair) {
-      const image=loadArt(key);
-      image.decode().catch(()=>{
-        // Failed speculative loads should be retryable at fight start.
-        if (view==='stages' && art[key]===image && !ready(image)) delete art[key];
-      });
-    }
+    pair.forEach(prepareArt);
   },200);
   change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${catalogTools('stage')}${toolset()}</header>
     ${catalog(arenas,'stage',arena)}
     <footer><div class="chosenArena"><small>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</small>
       <b>${arenas[arena].name}</b></div>${catalogNav()}${btn('battle','Начать бой',true,'duel')}</footer>`, arenaPreview(arenas[arena]));
   openCatalog();
+  // Only a deliberate selection starts a full panorama. Scrolling, opening
+  // the catalogue and several quick changes only need the small previews.
+  if (picked) arenaTimer=setTimeout(()=>{
+    const network=navigator.connection;
+    if (view!=='stages' || dialog || document.hidden || network?.saveData ||
+        /[23]g/.test(network?.effectiveType)) return;
+    prepareArt(arenas[arena].art);
+  },320);
 }
 function pad(i,preview=false) {
   const buttons=actions.map((action,k)=>`<button data-control="${action}" data-side="${i}" class="padkey ${action}" aria-label="${controlNames[k]}">${icon(action)}<small>${labels[i][k]}</small></button>`);
@@ -1220,12 +1268,17 @@ function updatePadCues(pad,i) {
   }
   const ability=p.hero.ability;
   if (ability==='rail' || ability==='grapple' || ability==='wyrm' || ability==='roar' || ability==='ram' ||
-      ability==='javelin' || ability==='stomp' || ability==='scarab' || ability==='jaws') {
+      ability==='javelin' || ability==='stomp' || ability==='scarab' || ability==='jaws' ||
+      ability==='graffiti' || ability==='uppercut') {
     // These hints use the current positions. The enemy can still dodge or defend.
     const o=match.f[1-i],gap=Math.abs(o.x-p.x);
     let cue='';
     if (!match.outro && p.energy>=60 && !p.y && !p.stun &&
         (p.action==='idle' || p.action==='walk')) {
+      if (ability==='graffiti' && !p.paint && gap<=graffitiSpec.reach && o.y<=graffitiSpec.height)
+        cue=' · в зоне краски';
+      if (ability==='uppercut' && !p.rootTime && gap<=uppercutSpec.advance+uppercutSpec.range && o.y<=uppercutSpec.height)
+        cue=rising(o) ? ' · на подъёме':' · в зоне удара';
       if (ability==='scarab' && !p.scarab && gap<=scarabSpec.reach+scarabSpec.radius) {
         const impact=gap-scarabSpec.radius;
         cue=impact>=scarabSpec.rise && impact<=scarabSpec.peak ? ' · на взлёте':' · в полёте';
@@ -1352,7 +1405,12 @@ async function launch(replay=null) {
   if (loadToken!==token) return;
   saveChapter(true);
   const trial=mode==='storm'?route.stages[trialIndex]:null;
+  const right=mode==='training' && (replay ? replay.right:match?.trainingRight);
   match=new Match(mode,ids,arena,replay?.level??save.level,sound,mode==='survival'?run:null,trial);
+  if (right) {
+    match.trainingRight=true;
+    match.placeTraining();
+  }
   change('fight',`<div class="battleTools">${roundBtn('pause','Пауза','pause')}</div>${duelBanner()}
     ${mode==='training'?'<div class="lesson"></div>':''}
     ${mode==='storm'?`<div class="trialGoal"><span>${icon('star')}${match.trial.goal}</span><p>${match.trial.hint}</p></div>`:''}
@@ -1529,6 +1587,7 @@ function activate(command) {
     case 'sparSettings': sparringMenu(); break;
     case 'sparMode':
     case 'sparRange': sparChoice(action,index); break;
+    case 'trainingSide': changeTrainingSide(); break;
     case 'sparStart': startSparring(); rememberTraining(); break;
     case 'sparReset': startSparring(true); break;
     case 'sparEnergy':
@@ -1611,6 +1670,10 @@ function activate(command) {
     case 'arena': stages(); break;
     case 'stage': arena=n; stages(); break;
     case 'retry':
+      // The pause menu restarts this drill. “Все уроки” deliberately opens lesson one.
+      if (dialog==='pause' && match?.practice) activate('trainingReplay');
+      else launch();
+      break;
     case 'battle': launch(); break;
   }
 }
@@ -2199,7 +2262,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    const powers={scarab:'Брось скарабея издали',jaws:'Подойди на дистанцию наскока',
+    const powers={graffiti:'Накрой соперника краской',uppercut:'Подбрось соперника вблизи',
+      scarab:'Брось скарабея издали',jaws:'Подойди на дистанцию наскока',
       javelin:'Попади молнией по метке',stomp:'Нажми ещё раз на ×2',
       draw:'Отпусти молнию на золотой вспышке',ram:'Начни разбег издалека',
       wyrm:'Наведи одну из трёх печатей',roar:'Подойди ближе и прими удар',

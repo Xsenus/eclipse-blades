@@ -39,10 +39,11 @@ const {chromium}=require('playwright');
     });
     for (const {thumb,full} of maps) {
       assert.ok(assets.has(thumb),thumb);
-      assert.ok(!assets.has(full),full);
+      if (full!==maps.at(-1).full) assert.ok(!assets.has(full),full);
     }
     await page.waitForFunction(()=>fighterArtKeys().every(key=>art[key] && ready(art[key])));
-    assert.deepEqual(maps.filter(m=>assets.has(m.full)),[]);
+    await page.waitForFunction(()=>art[arenas[arena].art] && ready(art[arenas[arena].art]));
+    assert.deepEqual(maps.filter(m=>assets.has(m.full)),[maps.at(-1)]);
     await page.evaluate(()=>launch());
     await page.waitForFunction(()=>view==='fight' && match.clock>0 && ready(art[arenas[arena].art]));
     assert.deepEqual(maps.filter(m=>assets.has(m.full)),[maps.at(-1)]);

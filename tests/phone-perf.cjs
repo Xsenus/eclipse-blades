@@ -1,9 +1,9 @@
 'use strict';
 // node tests/phone-perf.cjs [pairs=3] [report.json]
-// PHONE_BASELINE=abfe0c0 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
+// PHONE_BASELINE=cb1f4b9 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
 // PHONE_CONTROL=844 or 390 repeats the paired arena at just that screen width.
 // Set PHONE_COMPARE=canopy to compare Yara's dive in two revisions with the Hunt release.
-// Add PHONE_STAGE=delta,crypt to include only those specials alongside the control pairs.
+// Add PHONE_STAGE=yard,rooftop to include only those specials alongside the control pairs.
 // PHONE_SLOW=1 limits the network for the fight launch only, after browsing the menus.
 // PHONE_LIGHT=1 compares automatic and light graphics on HEAD for the same arena.
 // Without PHONE_BASELINE, compare 98a8a4f to the working tree as before.
@@ -89,7 +89,9 @@ const scenes={
   summit:{pair:'rhea/golem',gap:700,damage:25},
   maze:{pair:'minos/atlas',gap:520,damage:17},
   delta:{pair:'nefra/golem',gap:490,damage:26},
-  crypt:{pair:'sebek/tar',gap:350,damage:20}
+  crypt:{pair:'sebek/tar',gap:350,damage:20},
+  yard:{pair:'zoe/golem',gap:450,damage:19},
+  rooftop:{pair:'roc/zoe',gap:250,damage:21}
 };
 const comparison=process.env.PHONE_COMPARE||'roofs';
 assert.ok(Object.hasOwn(scenes,comparison),'Unknown comparison arena');
@@ -139,6 +141,7 @@ async function measure(browser,key,viewport,stage='roofs') {
         arena=arenaIndex(stage);
       }
       document.querySelector('[data-do="arena"]').click();
+      if (stage!=='roofs') activate('stage:'+arena);
       await ready();
       const previewArtBytes=imageAndFontBytes();
       if (dwell) await new Promise(resolve=>setTimeout(resolve,dwell));
@@ -193,6 +196,8 @@ async function measure(browser,key,viewport,stage='roofs') {
       if (stage==='cenote' && (match.stats[0].pounces!==1 || match.stats[0].swats!==1 || match.f[0].hp!==100)) throw Error('Missed intercept');
       if (stage==='reef' && match.stats[0].autoPearls!==1) throw Error('Missed distant pearl');
       if (stage==='abyss' && match.stats[0].surges!==1) throw Error('Missed advancing thrust or wave');
+      if (stage==='yard' && match.stats[0].paints!==1) throw Error('Missed spray');
+      if (stage==='rooftop' && match.stats[0].uppercuts!==1) throw Error('Missed uppercut');
       if (stage==='delta' && match.stats[0].sunHits!==1) throw Error('Missed rising scarab');
       if (stage==='crypt' && match.stats[0].bites!==1) throw Error('Missed bite');
       if (stage==='summit' && match.stats[0].centers!==1) throw Error('Missed lightning core');
