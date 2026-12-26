@@ -130,6 +130,8 @@ const sheetImage=hero=>battleImage(hero.sheet);
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  nefra:[[107,86],[108,86],[116,87],[118,58],[72,73],[127,67],[126,127],[111,33],[75,18],[88,143],[121,88],[96,91],[113,82],[91,143],[128,64],[133,71],[114,142],[63,94],[131,77],[123,35]],
+  sebek:[[112,80],[108,78],[106,78],[115,56],[73,69],[133,57],[129,125],[116,25],[71,14],[86,141],[123,79],[95,75],[117,74],[89,139],[128,55],[140,61],[124,141],[113,96],[132,73],[126,136]],
   rhea:[[111,91],[110,66],[128,66],[93,44],[44,59],[131,57],[128,127],[107,22],[90,22],[108,143],[114,78],[89,71],[60,85],[110,144],[141,69],[130,60],[100,28],[26,59],[132,17],[139,83]],
   minos:[[111,99],[117,74],[134,71],[107,50],[33,51],[131,55],[129,137],[92,15],[95,16],[114,142],[126,75],[95,62],[116,61],[82,144],[142,81],[133,58],[105,26],[129,112],[88,16],[131,140]],
   jess:[[110,86],[109,87],[111,85],[116,61],[114,82],[130,70],[128,132],[116,32],[73,19],[91,144],[123,90],[105,89],[117,81],[97,144],[131,66],[134,71],[55,99],[113,44],[143,55],[119,37]],
@@ -192,6 +194,14 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if (p.hero.ability==='scarab') {
+        const t=n+1e-9;
+        return [t<.1?16:t<scarabSpec.wind?17:t<.5?18:19,0];
+      }
+      if (p.hero.ability==='jaws') {
+        const t=n+1e-9;
+        return [t<jawsSpec.start?16:t<.36?17:t<jawsSpec.wind?18:19,0];
+      }
       if (p.hero.ability==='javelin') {
         const t=n+1e-9;
         return [t<javelinSpec.mark?16:t<javelinSpec.throw?17:t<javelinSpec.wind?18:19,0];
@@ -1788,6 +1798,114 @@ function templeImpact({type,dir,seed},u,c) {
 // The inner ellipse and outer rim use the actual two damage radii.
 const thunderGlyph=new Path2D('M5 -28L-20 4H-3L-8 30L20 -5H3L14 -28Z');
 const skyBolt=new Path2D('M-12 -805L44 -605L9 -620L56 -430L10 -447L34 -312L-18 -243L26 -254L-17 -115L5 -128L0 0 M31 -310L124 -410L112 -378L178 -450 M-12 -120L-108 -226L-94 -218L-151 -314');
+// Nefra and Sebek. Fixed silhouettes, animated by the simulation clock.
+const khopesh=new Path2D('M10 -4L37 -4Q68 -32 95 -8Q83 -12 70 1Q55 15 37 5L10 4Z');
+const beetleWing=new Path2D('M-9 -7Q-33 -37 -69 -30Q-62 -8 -9 0Z');
+const beetleShell=new Path2D('M-26 0Q-17 -27 9 -19L24 -8L24 8L9 19Q-17 27 -26 0Z');
+const fangLine=new Path2D('M-72 -13Q-20 -39 66 -5L45 -5L38 9L31 -8L13 -11L5 6L-3 -13L-21 -12L-29 1L-35 -10Z');
+function nileWeapon(p,frame,c) {
+  if (p.hero.ability==='scarab' && frame<16 && frame!==13 && frame!==15) {
+    ctx.lineJoin='round';
+    ctx.strokeStyle='#3b1b11';ctx.lineWidth=3;ctx.stroke(khopesh);
+    ctx.fillStyle='#ffb435';ctx.fill(khopesh);
+    ctx.beginPath();ctx.moveTo(20,-1);ctx.lineTo(38,-1);
+    ctx.quadraticCurveTo(64,-21,86,-11);ctx.lineWidth=3;ctx.strokeStyle='#fff5ad';ctx.stroke();
+    line(14,-10,14,10,5,'#422014');line(14,-9,14,9,3,'#ffd276');
+    line(44,2,58,0,3,c);
+  } else if (frame<16 && attackFor(p)) {
+    glow(0,0,28,c+'cb');
+  } else if (p.hero.ability==='scarab' && (frame===16 || frame===17)) {
+    glow(0,0,38,c);
+    ctx.scale(.42,.42);
+    scarabBody(c,0);
+  }
+}
+function scarabBody(c,t) {
+  const beat=reduceWharfMotion.matches?1:.7+.5*Math.cos(t*38);
+  ctx.lineJoin='round';ctx.lineWidth=4;ctx.strokeStyle='#402b28';
+  for (const sign of [-1,1]) {
+    ctx.save();ctx.scale(1,sign*beat);ctx.fillStyle='#ffc64d';
+    ctx.stroke(beetleWing);ctx.fill(beetleWing);
+    for (let j=0;j<3;j++) line(-18-j*10,-7-j*2,-36-j*12,-25-j*2,3,'#fffadb');
+    ctx.restore();
+  }
+  ctx.stroke(beetleShell);ctx.fillStyle='#112336';ctx.fill(beetleShell);
+  ctx.strokeStyle='#ffe399';ctx.lineWidth=2;ctx.stroke(beetleShell);
+  for (const sign of [-1,1]) {
+    ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(-6,sign*8,13,5,sign*.2,0,TAU);ctx.fill();
+    line(10,sign*13,10,0,2,'#ffe095');
+  }
+  ctx.fillStyle='#fff9c9';ctx.beginPath();ctx.arc(21,0,7,0,TAU);ctx.fill();
+}
+function scarabFlight(r,c) {
+  ctx.save();ctx.translate(r.x,floorY-r.y);ctx.scale(r.dir,1);
+  const tint=r.rising?'#ffd454':c;
+  // Retrace the actual arc so the trail always points back to the caster.
+  for (let j=1;j<=5;j++) {
+    const past=r.travel-j*23;
+    if (past<scarabSpec.offset) break;
+    const dy=r.y-scarabHeight(past);
+    line(-j*23,dy,23-j*23,r.y-scarabHeight(past+23),17-j*2,tint+'9e');
+  }
+  glow(0,0,r.rising?103:72,tint+'d5');
+  ctx.rotate(Math.atan2(scarabHeight(r.travel-1)-scarabHeight(r.travel+1),2));
+  if (r.rising) {
+    ctx.beginPath();ctx.arc(0,0,36,0,TAU);ctx.strokeStyle='#fff9bf';ctx.lineWidth=3;ctx.stroke();
+  }
+  scarabBody(tint,r.elapsed);
+  ctx.restore();
+}
+function nileTell(p,c) {
+  ctx.save();ctx.translate(p.x,floorY);ctx.scale(p.dir,1);
+  if (p.hero.ability==='scarab') {
+    // Gold marks the rising segment. The final target can still move or block.
+    const s=scarabSpec;
+    for (let x=s.offset;x<s.reach;x+=24) {
+      const y=-scarabHeight(x);
+      const up=x>=s.rise && x<=s.peak;
+      line(x,y,x+8,-scarabHeight(x+8),up?7:4,up?'#ffe781':c+'c6');
+    }
+    line(s.rise,0,s.peak,0,6,'#ffce48');
+  } else {
+    const s=jawsSpec;
+    const remaining=clamp((s.wind-p.time)/(s.wind-s.start),0,1);
+    const reach=s.range+s.advance*remaining;
+    line(0,0,reach,0,10,'#27122098');line(0,0,reach,0,5,c);
+    for (const x of [reach-62,reach-31,reach]) {
+      line(x-12,-25,x,0,5,c);line(x,0,x+5,-22,5,c);
+    }
+    if (p.time>=s.start) {
+      ctx.translate(70,-p.y-135);
+      ctx.scale(.92,.92);
+      for (const side of [-1,1]) {
+        ctx.save();ctx.scale(1,side);ctx.rotate(-remaining*.64);
+        ctx.fillStyle=c+'cc';ctx.fill(fangLine);ctx.restore();
+      }
+    }
+  }
+  ctx.restore();
+}
+function nileImpact(effect,u,c) {
+  const {type,dir,seed}=effect;
+  if (type==='scarabWind' || type==='jawsWind') return;
+  const boost=type==='scarabGold' || type==='jawsFang';
+  const tint=boost?'#ffdb62':c;
+  ctx.scale(dir || 1,1);
+  if (type==='jawsSnap' || type==='jawsFang' || type==='jawsHit') {
+    for (const side of [-1,1]) {
+      ctx.save();ctx.scale(1.4,side*1.4);ctx.rotate(-.23*u);
+      ctx.fillStyle=tint;ctx.fill(fangLine);ctx.restore();
+    }
+  }
+  if (type==='jawsLeap') ctx.scale(1,.42);
+  glow(0,0,boost?163:91,tint+'bb');
+  const count=boost?14:8;
+  for (let j=0;j<count;j++) {
+    const a=seed+j*TAU/count, x=Math.cos(a),y=Math.sin(a);
+    const r=17+(boost?128:86)*(2*u-u*u);
+    line(x*r,y*r,x*(r+25),y*(r+25),4+j%3,j%2?tint:'#fffce2');
+  }
+}
 const spearhead=new Path2D('M55 -11L102 0L55 11L62 0Z');
 function thunderSpear(c) {
   line(-38,0,67,0,7,'#162145');
@@ -2814,6 +2932,11 @@ function blade(p,frame,angle,color) {
     ctx.restore();
   }
   ctx.lineCap='round';
+  if (p.hero.ability==='scarab' || p.hero.ability==='jaws') {
+    nileWeapon(p,frame,color);
+    ctx.restore();
+    return;
+  }
   if (p.hero.ability==='javelin' || p.hero.ability==='stomp') {
     if (frame<16 && p.hero.ability==='javelin' && frame!==13 && frame!==15) {
       if (p.action==='idle') ctx.rotate(-1.28-angle);
@@ -3037,7 +3160,7 @@ function fighterArt(p,t,mirror) {
   } else if (p.action==='hurt') ctx.rotate(-.12*Math.sin(Math.min(1,p.time/.24)*Math.PI));
   if (p.wheel && frame>=17) wheelFlight(p,color);
   else if (p.piston || p.action==='dash' ||
-      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram','javelin','stomp'].includes(p.hero.ability))) {
+      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram','javelin','stomp','scarab','jaws'].includes(p.hero.ability))) {
     glow(0,-78,123,color+'77');
     for (let i=1;i<=3;i++) {
       ctx.globalAlpha=.21/i;
@@ -3172,6 +3295,8 @@ function particles(effect) {
   ctx.globalAlpha=1-u;
   if (type.startsWith('tempo') || type.startsWith('sand')) {
     sandsEffect(effect,u,color);
+  } else if (type.startsWith('scarab') || type.startsWith('jaws')) {
+    nileImpact(effect,u,color);
   } else if (type.startsWith('javelin') || type.startsWith('stomp')) {
     olympusImpact(effect,u,color);
   } else if (type.startsWith('draw') || type.startsWith('ram')) {
@@ -3810,6 +3935,39 @@ const moonRock=new Path2D('M-9 -14 L4 -15 L14 -5 L11 8 L-4 13 L-12 6 L-14 -4Z');
 const bambooLeaf=new Path2D('M-22 0Q-2 -11 22 0Q-4 8 -22 0Z');
 // Both panoramas move with the camera. Keep particles above the combat lane.
 const petal=new Path2D('M-8 0Q-3 -8 9 -2Q6 5 -8 0Z');
+function nileWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  ctx.save();ctx.translate(-dx,0);
+  if (stage==='delta') {
+    // Sun and wake are anchored to the perspective of the shoreline.
+    ctx.globalAlpha=.56+.14*Math.sin(t*1.7);
+    stageLight(565,305,164,'#ffce59ce');
+    for (let i=0;i<36;i+=sceneryStep(i)) {
+      const y=458+i*53%104,x=565+Math.sin(i*2.6+t*.62)*(24+i%6*14);
+      ctx.globalAlpha=.42+.35*Math.sin(i+t*4);
+      line(x-12-i%10,y,x+15+i%17,y,2+i%3,'#fff9c9');
+    }
+    ctx.globalAlpha=.86;
+    for (let j=0;j<3;j++) {
+      const x=(t*55+50*j+535)%1830-220,y=212+j*19+11*Math.sin(t+j);
+      const flap=11*Math.sin(4*t+j)-3;
+      ctx.beginPath();ctx.moveTo(x-17,y+flap);ctx.quadraticCurveTo(x-6,y-6,x,y);
+      ctx.quadraticCurveTo(x+5,y-6,x+17,y+flap);ctx.strokeStyle='#422141';ctx.lineWidth=3;ctx.stroke();
+    }
+  } else {
+    ctx.globalAlpha=.5+.25*Math.sin(t*2.3);
+    stageLight(640,215,116,'#ff872cc7');
+    ctx.globalAlpha=.67+.16*Math.cos(9*t)+.12*Math.sin(t*6);
+    for (const x of [104,249,1031,1176]) stageLight(x,320,121,'#35dfffa2');
+    for (let i=0;i<30;i+=sceneryStep(i)) {
+      const h=(t*(55+i%7*11)+i*43)%210;
+      const x=(i%2?1031:249)+14*Math.sin(i+t*4)+i%9*4-16;
+      ctx.globalAlpha=1-h/210;
+      line(x,340-h,x+Math.sin(t+i)*5,331-h,3,'#94fbff');
+    }
+  }
+  ctx.restore();
+}
 function olympusWeather(stage,t,dx) {
   if (reduceWharfMotion.matches) return;
   ctx.save();ctx.translate(-dx,0);
@@ -4237,6 +4395,7 @@ function neonWeather(stage,t,dx) {
   ctx.restore();
 }
 function weather(stage,t,dx) {
+  if (stage==='delta' || stage==='crypt') return nileWeather(stage,t,dx);
   if (stage==='summit' || stage==='maze') return olympusWeather(stage,t,dx);
   if (stage==='canyon' || stage==='saloon') return westWeather(stage,t,dx);
   if (stage==='bamboo' || stage==='palace') return templeWeather(stage,t,dx);
@@ -4469,9 +4628,9 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
       }
     }
     for (const p of match.f) {
-      const x=p.javelinX??p.aftershock?.x;
+      const x=p.javelinX??p.aftershock?.x??p.scarab?.x;
       if (x==null) continue;
-      const r=p.aftershock?stompWave.radius:javelinSpec.radius;
+      const r=p.scarab?scarabSpec.radius:p.aftershock?stompWave.radius:javelinSpec.radius;
       low=Math.max(0,Math.min(low,x-r));
       high=Math.min(1280,Math.max(high,x+r));
     }
@@ -4519,6 +4678,8 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
       peak=Math.max(peak,164);
     }
     if (p.wheel) peak=Math.max(peak,wheelSpec.peak*Math.sin(Math.PI*Math.min(.5,p.wheel.progress+.14)));
+    include(p.scarab?.x,scarabSpec.radius);
+    if (p.jaws) peak=Math.max(peak,jawsSpec.peak);
     include(p.javelinX,javelinSpec.radius);
     include(p.aftershock?.x,stompWave.radius);
     include(p.gear?.x,gearSpec.radius);
@@ -4574,7 +4735,7 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
   return {left,zoom:1280/width};
 }
 // Source Y where the far edge of the playable floor begins in each panorama.
-const boardEdges={summit:426,maze:388,canyon:386,saloon:353,bamboo:450,palace:446,launch:476,lunar:476,reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
+const boardEdges={delta:423,crypt:387,summit:426,maze:388,canyon:386,saloon:353,bamboo:450,palace:446,launch:476,lunar:476,reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
 function paintPanorama(g,stage,bg,dx) {
   if (boardEdges[stage.id]) {
     const edge=boardEdges[stage.id];
@@ -4716,6 +4877,8 @@ function drawMatch(match,shake,portrait=false) {
   for (const p of match.f) {
     const tint=matchTint(p,match);
     showMissedDash(p,match.clock,tint);
+    if (p.action==='special' && !p.struck &&
+        (p.hero.ability==='scarab' || p.hero.ability==='jaws')) nileTell(p,tint);
     if (p.javelinX!=null) thunderMark(p,tint);
     if (p.action==='special' && p.hero.ability==='stomp') stompTell(p,tint);
     if (p.draw && !p.struck) drawSight(p,match.f[1-p.side],tint);
@@ -4769,6 +4932,7 @@ function drawMatch(match,shake,portrait=false) {
     if (p.pearl) pearlFlight(p.pearl,matchTint(p,match));
     if (p.falcon) huntingBird(p.falcon,matchTint(p,match));
     if (p.ball) roundShot(p.ball,matchTint(p,match));
+    if (p.scarab) scarabFlight(p.scarab,matchTint(p,match));
     if (p.aftershock) stompFront(p.aftershock,matchTint(p,match));
     if (p.gear) rollingGear(p.gear,matchTint(p,match));
     if (p.sandTime>0) sandClock(p);
