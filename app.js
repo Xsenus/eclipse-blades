@@ -65,12 +65,14 @@ let sceneLine=0,ending=-1,previousDialog='',loadToken=0;
 let run=null;
 const inputs=[{},{}], fingers=new Map();
 const heldKeys=new Set();
+let stick=null;
 const taps=[{},{}];
 function clearInput() {
   inputs[0]={};
   inputs[1]={};
   taps[0]={};
   taps[1]={};
+  resetStick();
   fingers.clear();
   heldKeys.clear();
   for (const p of match?.f||[]) p.buffer='';
@@ -138,6 +140,7 @@ function applyPadOptions() {
   save.padSize=clamp(Number(save.padSize)||100,85,115);
   game.style.setProperty('--pad-scale',save.padSize/100);
   game.toggleAttribute('data-mirror',save.padMirror===true);
+  game.toggleAttribute('data-stick',save.padStick===true);
 }
 applyPadOptions();
 function settings() {
@@ -147,10 +150,12 @@ function settings() {
     <label>Звук<input type="checkbox" data-option="muted" ${!save.muted?'checked':''}></label>
     <label>Тряска камеры<input type="checkbox" data-option="shake" ${save.shake?'checked':''}></label>
     </div><div class="preferences padOptions">
-    <h3>Сенсорные кнопки · 1 игрок</h3>
+    <h3>Кнопки · 1 игрок</h3>
     <label>Размер<input type="range" data-option="padSize" value="${save.padSize}" min="85" max="115" step="5"><output>${save.padSize}%</output></label>
     <label>Движение справа<input type="checkbox" data-option="padMirror" ${save.padMirror===true?'checked':''}></label>
-    <p>Веди палец от стрелки к прыжку или рывку, чтобы сохранить направление.</p>
+    <label>Виртуальный джойстик<input type="checkbox" data-option="padStick" ${save.padStick===true?'checked':''}></label>
+    <p class="arrowTip">Веди палец от стрелки к прыжку или рывку, чтобы сохранить направление.</p>
+    <p class="stickTip">Сдвинь джойстик вбок, затем вверх к прыжку или рывку.</p>
     </div></div>${btn('close','Готово',true)}`);
 }
 function pause() {
@@ -326,7 +331,12 @@ function stages() {
     <footer><h3>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</h3>${btn('battle','Начать бой',true,'duel')}</footer>`, arenas[arena].art);
 }
 function pad(i) {
-  return `<div class="pad pad${i}${mode==='versus'?'':' solo'}">${actions.map((action,k)=>`<button data-control="${action}" data-side="${i}" class="padkey ${action}" aria-label="${controlNames[k]}">${icon(action)}<small>${labels[i][k]}</small></button>`).join('')}</div>`;
+  const buttons=actions.map((action,k)=>`<button data-control="${action}" data-side="${i}" class="padkey ${action}" aria-label="${controlNames[k]}">${icon(action)}<small>${labels[i][k]}</small></button>`);
+  if (mode==='versus') return `<div class="pad pad${i}">${buttons.join('')}</div>`;
+  const [left,right,...moves]=buttons;
+  return `<div class="pad pad${i} solo">
+    <div class="joystick" role="group" aria-label="Движение">${left}${right}<i aria-hidden="true"></i></div>
+    ${moves.join('')}</div>`;
 }
 const portraitFight=matchMedia('(max-aspect-ratio: 9/10)');
 function duelBanner() {
@@ -639,7 +649,7 @@ game.addEventListener('input',event=>{
   if (!key) return;
   save[key]=el.type==='range'?Number(el.value):key==='muted'?!el.checked:el.checked;
   if (el.type==='range') el.nextElementSibling.value=el.value+(key==='padSize'?'%':'');
-  if (key==='padSize' || key==='padMirror') {
+  if (key==='padSize' || key==='padMirror' || key==='padStick') {
     applyPadOptions();
     persist();
   } else refreshSound();
@@ -718,6 +728,38 @@ function keyboard(event) {
 }
 window.addEventListener('keydown',keyboard);
 window.addEventListener('keyup',keyboard);
+// A single captured pointer owns the stick. Other fingers can still attack or pause.
+function resetStick() {
+  if (!stick) return;
+  stick.track.classList.remove('engaged');
+  stick.track.style.removeProperty('--offset');
+  stick=null;
+}
+function moveStick(event) {
+  const {track,id,center,limit,dead,swipeY}=stick;
+  const keys=fingers.get(id);
+  // Lock the horizontal direction early on an upward swipe, even on a diagonal.
+  if (event.clientY<swipeY) {
+    const button=document.elementFromPoint(event.clientX,event.clientY)?.closest('.solo .jump,.solo .dash');
+    if (button && !keys.includes('jump') && !keys.includes('dash')) {
+      keys.push(button.dataset.control);
+      keyState(0,button.dataset.control,true);
+    }
+    return;
+  }
+  if (keys.includes('jump') || keys.includes('dash')) releaseControl([0,keys.pop()],true);
+  const x=event.clientX-center;
+  // A smaller release threshold prevents chatter near the edge of the dead zone.
+  const side=x<0?'left':'right';
+  const direction=Math.abs(x)<(keys[1]===side ? dead*.6 : dead) ? null : side;
+  track.style.setProperty('--offset',direction ? clamp(x,-limit,limit)+'px' : '0px');
+  if (direction===(keys[1]||null)) return;
+  if (keys[1]) releaseControl([0,keys.pop()],true);
+  if (direction) {
+    keys.push(direction);
+    keyState(0,direction,true);
+  }
+}
 game.addEventListener('pointerdown',event=>{
   // Browsers do not emit a click for the second finger while the first holds a pad.
   if (event.pointerType==='touch' && !event.isPrimary && !dialog && event.target.closest('[data-do="pause"]')) {
@@ -725,8 +767,23 @@ game.addEventListener('pointerdown',event=>{
     pause();
     return;
   }
+  if (dialog) return;
+  const track=event.target.closest('[data-stick] .joystick');
+  if (track?.clientWidth) {
+    event.preventDefault();
+    if (stick) return;
+    enableSound();
+    const {left,width,height,top}=track.getBoundingClientRect();
+    stick={track,id:event.pointerId,center:left+width/2,limit:(width-height)/2,
+      dead:clamp(width*.075,6,11),swipeY:Math.min(top+height*.34,event.clientY-height*.16)};
+    fingers.set(event.pointerId,[0]);
+    track.setPointerCapture(event.pointerId);
+    track.classList.add('engaged');
+    moveStick(event);
+    return;
+  }
   const button=event.target.closest('[data-control]');
-  if (!button || dialog) return;
+  if (!button) return;
   event.preventDefault();
   enableSound();
   button.setPointerCapture(event.pointerId);
@@ -735,6 +792,7 @@ game.addEventListener('pointerdown',event=>{
   keyState(...pair,true);
 });
 game.addEventListener('pointermove',event=>{
+  if (stick?.id===event.pointerId) return moveStick(event);
   const pair=fingers.get(event.pointerId);
   if (!pair || !['left','right'].includes(pair[1])) return;
   const el=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-control]');
@@ -765,7 +823,8 @@ function releaseControl([side,...keys],discardTap) {
 function release(event) {
   const pair=fingers.get(event.pointerId);
   fingers.delete(event.pointerId);
-  if (pair) releaseControl(pair,event.type==='pointercancel');
+  if (stick?.id===event.pointerId) resetStick();
+  if (pair) releaseControl(pair,event.type!=='pointerup');
 }
 game.addEventListener('lostpointercapture',release);
 game.addEventListener('pointerup',release);
