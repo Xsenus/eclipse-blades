@@ -222,11 +222,21 @@ input{accent-color:var(--sun)}
   .routeTabs button{font-size:clamp(12px,1.8vw,16px);padding:.45em .92em}
 }
 @media(max-width:520px){
-  .storm header{gap:1.6vw}
-  .routeTabs{flex:1;gap:1.1vw;min-width:0}
-  .routeTabs button{padding:.25em .55em;letter-spacing:0;line-height:1.15;font-size:clamp(12px,3.45vw,16px)}
-  .routeTabs button{flex:1;min-width:0}
-  .routeTabs button:nth-child(2){flex:1.5}
+  .storm #screen{
+    display:grid;grid-template-columns:40px minmax(0,1fr);
+    grid-template-rows:auto auto minmax(0,1fr) auto;
+  }
+  .storm header{display:contents}
+  .storm header>.round{grid-area:1/1}
+  .storm .trialRules{grid-area:1/2;font-size:clamp(11px,3.25vw,15px)}
+  .routeTabs{
+    grid-area:2/1/3/-1;display:grid;grid-template-columns:1fr 1.48fr .94fr 1.2fr;gap:1vw;width:100%;
+  }
+  .routeTabs button{
+    min-width:0;padding:.22em .15em;letter-spacing:0;line-height:1.15;font-size:clamp(11px,3.3vw,16px);
+  }
+  .trials{grid-area:3/1/4/-1;height:100%}
+  .storm footer{grid-area:4/1/5/-1}
   .starCount{font-size:1.08em;gap:.28em;white-space:nowrap}
 }
 .starCount svg,.earned svg{fill:var(--sun);color:var(--sun)}
@@ -271,7 +281,7 @@ input{accent-color:var(--sun)}
   .trial .tip{line-height:1.24;min-height:2.5em}
 }
 @media(max-aspect-ratio:9/10){
-  .storm #screen{gap:1.65dvh}
+  .storm #screen{gap:1.45dvh 1.5vw}
   .storm footer{flex-wrap:nowrap}
   .storm footer .help{font-size:.95em;gap:.35em}
   .storm .level{gap:.4em}
@@ -330,6 +340,14 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
   .maps:has(button:nth-child(13)) span{font-size:max(11px,1.15em)}
 }
 .maps span{font-size:1.45em}
+header [data-do^="shuffle:"]{margin-left:auto;color:var(--blue);border-color:#69d7fb8a}
+header [data-do^="shuffle:"] + .tools{margin-left:0}
+@media(max-width:520px) {
+  :is(.select,.stages) :is(header,.tools){gap:1.2vw}
+  :is(.select,.stages) header h2{font-size:clamp(12px,3.55vw,18px)}
+  :is(.select,.stages) header .round{width:clamp(33px,10vw,44px);height:clamp(33px,10vw,44px);flex:none}
+  :is(.select,.stages) header .round svg{width:17px;height:17px}
+}
 .faces .shuffle,.maps .shuffle{
   background:radial-gradient(ellipse at 50% 20%,#174465,#08192f 82%);
   display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -462,11 +480,15 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
   .guide{grid-template-columns:1fr;gap:1.2em}
   .tips p{margin-top:.55em}
   .fight,.layoutStage{
-    --arena-h:min(56.25vw,100dvh - 290px);
-    --arena-y:max(110px + env(safe-area-inset-top),40dvh - var(--arena-h)/2);
+    /* Leave room for a lesson and vertical dragging even at 115% button size. */
+    --arena-y:calc(env(safe-area-inset-top) + clamp(110px,16dvh,172px));
+    --lesson-space:max(72px,min(20vw,10.5dvh));
+    --reserved:calc(2*clamp(44px,min(18.86vw,10.58dvh),87px) + var(--pad-gap) + max(96px,var(--lesson-space) + 14px));
+    --arena-h:max(1px,min(95vw,100dvh - var(--arena-y) - var(--pad-foot) - var(--reserved)));
     --key:clamp(44px,min(15vw,8.2dvh),80px);
     --pad-gap:min(2vw,1dvh);
   }
+  .fight:has(#pads.double){--reserved:calc(4*var(--key) + 2*var(--pad-gap) + 1em + 9px)}
   #battle{top:var(--arena-y);height:var(--arena-h);box-shadow:0 0 2em #000a}
   .battleTools{top:calc((var(--arena-y) + env(safe-area-inset-top))/2 - 47px)}
   .duelBanner{
@@ -518,6 +540,7 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
   .lesson span{flex-basis:100%;text-align:center}
 }
 @media(min-aspect-ratio:3/5) and (max-aspect-ratio:9/10) {
+  .fight:has(#pads.double){--reserved:calc(2*var(--key) + 1em + 9px)}
   .double .pad{display:flex}
   .double .padkey{width:min(10vw,var(--key));height:min(10vw,var(--key))}
 }
@@ -670,7 +693,7 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
   .solo [data-cluster]{transform:translate(calc(var(--sign)*var(--travel-x)*var(--x)),calc(-1*var(--travel-y)*var(--y)))}
 }
 @media(max-aspect-ratio:9/10) {
-  .fight,.layoutStage{--ceiling:calc(var(--arena-y) + var(--arena-h) + max(78px,min(20vw,10.5dvh)))}
+  .fight,.layoutStage{--ceiling:calc(var(--arena-y) + var(--arena-h) + var(--lesson-space))}
 }
 .settings .padOptions .bar{padding:.3em .85em;color:var(--blue);font-size:.92em}
 .panel.layout{
@@ -735,4 +758,27 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
 @media(max-width:479px) and (max-height:530px) {
   .panel.settings{font-size:13px;padding:.6em 1em}
   .settings label{min-height:34px}
+}
+
+.home [data-do=offline]{color:#9cecff;border-color:#80d8f48c}
+.panel.offline{
+  width:min(92%,390px);font-size:clamp(14px,2.1dvh,16px);padding:1.35em;
+  max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px);
+  overflow:auto;touch-action:pan-y;
+}
+.offline h2{font-size:1.35em;margin:.15em 0 .4em}
+.offline .round{width:44px;height:44px;right:.45em;top:.45em}
+.packBody{width:100%;display:grid;gap:.75em;text-align:center}
+.packBody p{color:#dce9fa}
+.packBody strong{color:#8cefff}
+.packBody progress{width:100%;height:.65em;accent-color:var(--blue)}
+.packBody .bar{min-height:44px;padding:.5em .9em}
+.packBody .plain{min-height:44px}
+@media(max-height:370px){
+  .panel.offline{padding:1em;gap:.35em}
+  .packBody{gap:.4em}
+}
+.packUpdate [data-do="offline"]::after{
+  content:'';position:absolute;right:1px;top:1px;width:.68em;height:.68em;
+  background:#ffc647;border:2px solid #071022;border-radius:50%;
 }

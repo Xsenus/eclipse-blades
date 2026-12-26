@@ -7,6 +7,8 @@ const geyserSpec={wind:.6, end:.99, radius:94, height:250, damage:24, launch:640
 const aegisSpec={wind:.5, end:.94, guard:.4, range:220, boostRange:290, height:152, damage:11, boostDamage:26, push:460};
 const fansSpec={wind:.3, second:.625, end:.99, advance:300, range:210, finishRange:244, height:152, damage:11, finishDamage:17, push:85, stun:.16};
 const ridgeSpec={wind:.45, end:.95, offset:50, speed:720, reach:850, radius:46, height:82, damage:22, chip:5, push:410, launch:330};
+const diveSpec={wind:.65, end:1.05, apex:.35, peak:216, reach:620, radius:90, height:110, damage:25, push:420, launch:420};
+const phantomSpec={wind:.3, end:.56, retreat:165, delay:.4, range:540, height:132, damage:23, push:375};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -46,7 +48,13 @@ const heroes = [
     special:'Алый веер', skill:'Рывок и два взмаха веером. Держи блок до конца или перебей второй взмах быстрым ударом.' },
   { id:'golem', portrait:'p12', sheet:'f12', ability:'ridge', aiRange:ridgeSpec.reach+ridgeSpec.radius,
     name:'Гран', title:'Нефритовый голем', color:'#76ffd0', speed:282, power:1.1,
-    special:'Каменный вал', skill:'Удар кулаком поднимает волну шипов. Перепрыгни её или парируй. Блок пропускает 5 урона.' }
+    special:'Каменный вал', skill:'Удар кулаком поднимает волну шипов. Перепрыгни её или парируй. Блок пропускает 5 урона.' },
+  { id:'astra', portrait:'p13', sheet:'f13', ability:'dive', aiRange:diveSpec.reach+diveSpec.radius,
+    name:'Астра', title:'Штурман', color:'#ffc443', speed:354, power:1,
+    special:'Звездопад', skill:'Взмывает на крыльях и бьёт копьём по метке. Выйди из круга, прыгни или поставь блок.' },
+  { id:'echo', portrait:'p14', sheet:'f14', ability:'phantom', aiRange:phantomSpec.range,
+    name:'Эхо', title:'Хранитель призм', color:'#cb8aff', speed:338, power:.98,
+    special:'Двойник', skill:'Отступает и оставляет двойника. Иллюзия бьёт один раз, даже если ранить Эхо. Прыгни или парируй.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -61,7 +69,9 @@ const arenas = [
   {id:'lagoon', name:'Залив медуз', art:'a9', thumb:'thumbs/a9'},
   {id:'sun', name:'Храм солнца', art:'a10', thumb:'thumbs/a10'},
   {id:'festival', name:'Ночь фонарей', art:'a11', thumb:'thumbs/a11'},
-  {id:'jade', name:'Спящий колосс', art:'a12', thumb:'thumbs/a12'}
+  {id:'jade', name:'Спящий колосс', art:'a12', thumb:'thumbs/a12'},
+  {id:'clouds', name:'Облачный порт', art:'a13', thumb:'thumbs/a13'},
+  {id:'prism', name:'Грот эха', art:'a14', thumb:'thumbs/a14'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
@@ -100,10 +110,22 @@ const maskLevels=[
     hint:'Нажми блок на вспышке вала. Награда — 100 энергии.',
     goal:'Парируй удар',report:m=>'Парирования · '+m.stats[0].parries,earned:m=>m.stats[0].parries>0}
 ];
+const skyLevels=[
+  {id:'flight',title:'Первый взлёт',player:'astra',enemy:'orren',stage:'clouds',
+    hint:'Пикируй, пока Оррен замахивается.',
+    goal:'Попади Звездопадом',report:m=>'Попадания · '+m.stats[0].dives,earned:m=>m.stats[0].dives>0},
+  {id:'glass',title:'Блик в гроте',player:'echo',enemy:'rin',stage:'prism',
+    hint:'Сблизься, затем выпусти двойника.',
+    goal:'Ударь двойником',report:m=>'Попадания · '+m.stats[0].phantoms,earned:m=>m.stats[0].phantoms>0},
+  {id:'slip',title:'На опережение',player:'astra',enemy:'echo',stage:'clouds',
+    hint:'Сделай рывок навстречу выпаду двойника.',
+    goal:'Пройди рывком сквозь удар',report:m=>'Точные рывки · '+m.stats[0].dodges,earned:m=>m.stats[0].dodges>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',stages:tideLevels},
-  {id:'masks',title:'Бал масок',stages:maskLevels}
+  {id:'masks',title:'Бал масок',stages:maskLevels},
+  {id:'sky',title:'Осколки неба',stages:skyLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},

@@ -1,6 +1,6 @@
 'use strict';
 // node tests/phone-perf.cjs [pairs=3] [report.json]
-// PHONE_BASELINE=e72aaf7 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
+// PHONE_BASELINE=ddfcff5 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
 // Without the variable, compare 98a8a4f to the working tree as before.
 // Same-origin in-memory snapshots. No running game server or checkout switch required.
 const {chromium}=require('playwright');
@@ -38,6 +38,18 @@ const server=http.createServer((request,response)=>{
   response.end(file);
 });
 
+// Only the default fight is paired across revisions. Specials run on the newer build.
+const scenes={
+  roofs:{pair:'reina/nox',gap:170},
+  forge:{pair:'raik/lumi',gap:285,damage:22},
+  heights:{pair:'lumi/raik',gap:600,damage:24},
+  lagoon:{pair:'neri/bast',gap:600,damage:23},
+  sun:{pair:'bast/neri',gap:170,damage:28,counter:true},
+  festival:{pair:'rin/golem',gap:400,damage:26},
+  jade:{pair:'golem/rin',gap:600,damage:24},
+  clouds:{pair:'astra/echo',gap:600,damage:25},
+  prism:{pair:'echo/astra',gap:400,damage:23}
+};
 async function measure(browser,key,viewport,stage='roofs') {
   const page=await browser.newPage({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:2});
   try {
@@ -45,7 +57,7 @@ async function measure(browser,key,viewport,stage='roofs') {
     page.on('pageerror',e=>errors.push(e.message));
     page.on('response',r=>{if(!r.ok() && r.url().includes('/assets/')) errors.push(r.url());});
     await page.goto('http://127.0.0.1:'+server.address().port+'/'+key+'/index.html');
-    const sample=await page.evaluate(async ({stage,dwell})=>{
+    const sample=await page.evaluate(async ({stage,dwell,pair,gap,counter})=>{
       const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
       const ready=async()=>{
         await document.fonts.ready;
@@ -59,10 +71,7 @@ async function measure(browser,key,viewport,stage='roofs') {
       document.querySelector('[data-do="versus"]').click();
       await ready();
       if (stage!=='roofs') {
-        const pair=['festival','jade'].includes(stage)?['rin','golem']:
-          ['lagoon','sun'].includes(stage)?['neri','bast']:['raik','lumi'];
-        if (stage==='heights' || stage==='sun' || stage==='jade') pair.reverse();
-        ids=pair.map(heroIndex);
+        ids=pair.split('/').map(heroIndex);
         arena=arenaIndex(stage);
       }
       document.querySelector('[data-do="arena"]').click();
@@ -74,22 +83,14 @@ async function measure(browser,key,viewport,stage='roofs') {
       await frame();
       await frame();
       const readyMs=performance.now(),first=readyMs-start;
-      const pair={roofs:'reina/nox',forge:'raik/lumi',heights:'lumi/raik',lagoon:'neri/bast',sun:'bast/neri',festival:'rin/golem',jade:'golem/rin'}[stage];
       if (match.mode!=='versus' || arenas[match.arena].id!==stage ||
           match.f.map(p=>p.hero.id).join('/')!==pair) throw Error('Mismatched scenario');
-      // Hold light attack against the same idle player. Sample until the
-      // first real frame at or beyond two seconds (240 simulation steps).
+      // Observe two simulated seconds after the opening input (240 steps).
       match.intro=0;
-      if (stage==='roofs') {
-        match.f[1].x=match.f[0].x+170;
-        inputs[0].light=true;
-      } else {
-        if (stage==='festival') match.f[1].x=match.f[0].x+400;
-        if (stage==='forge') match.f[1].x=match.f[0].x+285;
-        if (stage==='sun') {
-          match.f[1].x=match.f[0].x+170;
-          taps[1].light=true;
-        }
+      match.f[1].x=match.f[0].x+gap;
+      if (stage==='roofs') inputs[0].light=true;
+      else {
+        if (counter) taps[1].light=true;
         match.f[0].energy=100;
         taps[0].special=true;
       }
@@ -116,7 +117,7 @@ async function measure(browser,key,viewport,stage='roofs') {
       return {menuMs,menuArtBytes,previewArtBytes,readyMs,first,draws,spacing:frames.slice(1).map((t,i)=>t-frames[i]),writes,
         requests:requests.length,bytes:requests.reduce((sum,r)=>sum+r.transferSize,0),
         width:canvas.width,height:canvas.height,damage:100-match.f[1].hp};
-    },{stage,dwell});
+    },{stage,dwell,...scenes[stage]});
     assert.deepEqual(errors,[]);
     assert.ok(sample.damage>0 && sample.spacing.length>2);
     return sample;
@@ -157,10 +158,11 @@ function summary(rows) {
     }
     assert.equal(new Set(Object.values(rows).flat().map(row=>row.damage)).size,1,'Mismatched damage during test');
     for (const [width,height] of [[390,844],[844,390]]) {
-      for (let i=0;i<pairs;i++) for (const stage of ['forge','heights','lagoon','sun','festival','jade']) {
+      for (let i=0;i<pairs;i++) for (const [stage,{damage}] of Object.entries(scenes)) {
+        if (stage==='roofs') continue;
         const label=width+'×'+height+' '+stage;
         const sample=await measure(browser,'after',{width,height},stage);
-        assert.equal(sample.damage,{forge:22,heights:24,lagoon:23,sun:28,festival:26,jade:24}[stage]);
+        assert.equal(sample.damage,damage,label+' special damage');
         (rows[label]??=[]).push(sample);
         console.log(label,i+1,'of',pairs,sample.draws.length,'frames');
       }

@@ -22,6 +22,7 @@ function persist() {
   try { localStorage.setItem(slot,JSON.stringify(save)); } catch {}
 }
 const icons={
+  offline:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
   sound:'<path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/>',
   mute:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/>',
   expand:'<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>',
@@ -53,7 +54,7 @@ const icons={
 const icon=id=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${icons[id]}</svg>`;
 const roundBtn=(id,label,img=id)=>`<button class="round" data-do="${id}" aria-label="${label}" title="${label}">${icon(img)}</button>`;
 const btn=(id,label,primary=false,img='')=>`<button class="bar ${primary?'gold':''}" data-do="${id}">${img?icon(img):''}<span>${label}</span>${icon('arrow')}</button>`;
-const toolset=()=>`<div class="tools">${roundBtn('sound',save.muted?'Включить звук':'Выключить звук',save.muted?'mute':'sound')}${roundBtn('settings','Настройки')}${document.fullscreenEnabled ? roundBtn('expand','Полный экран'):''}</div>`;
+const toolset=(start=false)=>`<div class="tools">${start && window.offlineGame?.available ? roundBtn('offline','Игра без сети'):''}${roundBtn('sound',save.muted?'Включить звук':'Выключить звук',save.muted?'mute':'sound')}${roundBtn('settings','Настройки')}${document.fullscreenEnabled ? roundBtn('expand','Полный экран'):''}</div>`;
 const helpBtn=`<button class="plain help" data-do="controls">${icon('controls')} Управление</button>`;
 const emblem=`<svg viewBox="0 0 300 64" class="emblem" fill="currentColor" aria-hidden="true">
   <path d="M0 32l117-1 10 2H25zm300 0-117-1-10 2h102zM106 26l20 1 3 2zM194 26l-20 1-3 2z"/>
@@ -95,6 +96,7 @@ function change(next,html,bg=smallDisplay.matches?'cover-phone':'cover') {
   closeDialog();
 }
 function closeDialog() {
+  if (dialog==='offline') offlineGame.close();
   dialog='';
   last=null;
   nextPaint=null;
@@ -107,7 +109,7 @@ function closeDialog() {
 }
 function home() {
   match=null;
-  change('home',`<div class="top">${toolset()}</div>
+  change('home',`<div class="top">${toolset(true)}</div>
     <div class="menu">
       <h1>${emblem}<span>Клинки</span><b>Затмения</b></h1>
       <nav aria-label="Режимы игры">
@@ -138,7 +140,7 @@ function controls() {
     <div class="tips"><h3>Тактика боя</h3>
     <p>Три быстрых удара подбросят врага. Замени третий удар тяжёлым для «Раскола». Одновременные удары клинков отбросят обоих.</p>
     <p>Держи блок для защиты. Тяжёлый удар пробивает её. Нажми блок при золотой вспышке, чтобы парировать.</p>
-    <p>Рывок даёт краткую неуязвимость. Три стрелки под здоровьем показывают его готовность.</p>
+    <p>Рывок даёт краткую неуязвимость. Пройди сквозь удар и получи 15 энергии. Три стрелки под здоровьем показывают готовность рывка.</p>
     <p>Спецприём стоит 60 энергии. Полоса под здоровьем станет золотой, когда он готов.</p>
     <p>Веди палец со стрелки или джойстика на прыжок или рывок. Положение кнопок меняется в настройках. Пауза — Esc.</p></div></div>`);
 }
@@ -408,6 +410,11 @@ function playTrial(i) {
   launch();
 }
 const gridRows=items=>items.length>8 ? 3:2;
+// A full grid keeps its random choice in the header, without a fourth row.
+function randomTool(items,kind) {
+  return items.length%gridRows(items)===0 ?
+    roundBtn('shuffle:'+kind,kind==='hero'?'Случайный боец':'Случайная арена','shuffle'):'';
+}
 function shuffleSlot(items,kind) {
   const rows=gridRows(items);
   if (Math.ceil(items.length/rows)*rows===items.length) return '';
@@ -426,7 +433,7 @@ function select() {
   const hero=heroes[ids[selecting]];
   const survival=mode==='survival';
   const player=mode==='versus'?'Игрок '+(selecting+1):selecting ? 'Соперник':'Ваш боец';
-  change('select',`<header>${roundBtn('home','Назад','back')}<h2>${modes[mode]}</h2>${toolset()}</header>
+  change('select',`<header>${roundBtn('home','Назад','back')}<h2>${modes[mode]}</h2>${randomTool(heroes,'hero')}${toolset()}</header>
     <div class="choices"><div class="roster">
       ${survival ? `<div class="rules">Один раунд на соперника. После победы +18 здоровья. <strong>Рекорд · ${save.records[save.level]}</strong></div>`:
       `<div class="tabs">${ids.map((id,i)=>`<button class="${i===selecting?'active':''}" data-do="player:${i}">${mode==='versus'?'Игрок '+(i+1):i?'Соперник':'Ваш боец'} <b>${heroes[id].name}</b></button>`).join('')}</div>`}
@@ -466,7 +473,7 @@ function stages() {
       });
     }
   },200);
-  change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${toolset()}</header>
+  change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${randomTool(arenas,'stage')}${toolset()}</header>
     <div class="maps" style="${gridStyle(arenas)}">${arenas.map(({name,art,thumb=art},i)=>`<button class="${i===arena?'picked':''}" data-do="stage:${i}"><img src="assets/${thumb}.webp"><span>${name}</span></button>`).join('')}${shuffleSlot(arenas,'stage')}</div>
     <footer><h3>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</h3>${btn('battle','Начать бой',true,'duel')}</footer>`, arenaPreview(arenas[arena]));
 }
@@ -696,6 +703,7 @@ function activate(command) {
       if (document.fullscreenElement) document.exitFullscreen();
       else document.documentElement.requestFullscreen().catch(()=>{});
       break;
+    case 'offline': offlineGame.handle(index); break;
     case 'sound': save.muted=!save.muted; refreshSound(); break;
     case 'controls': controls(); break;
     case 'settings': settings(); break;

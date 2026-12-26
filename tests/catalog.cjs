@@ -38,7 +38,7 @@ const assert=require('node:assert/strict');
     });
     for(const [width,height] of [[1280,720],[320,568],[390,844],[844,390]]) {
       await p.setViewportSize({width,height});
-      for(const n of [6,7,8,9,10,11,12,13]) {
+      for(const n of [6,7,8,9,10,11,12,13,14,15]) {
         await p.evaluate(n=>{
           for(const [list,source] of [[heroes,realHeroes],[arenas,realArenas]]) {
             list.splice(0,list.length,...source.slice(0,n));
@@ -58,7 +58,9 @@ const assert=require('node:assert/strict');
           assert(await last.evaluate(el=>el===document.activeElement));
           await last.tap();
           assert(await last.evaluate(el=>el.classList.contains('picked')));
-          if(n===11 || n===13) {
+          if(n>=11) {
+            const random=await p.locator('[data-do="shuffle:'+type+'"]').boundingBox();
+            assert.ok(random && random.x>=0 && random.x+random.width<=width && random.y>=0 && random.y+random.height<=height);
             await tap('shuffle:'+type);
             const id=await p.evaluate(kind=>kind==='hero'?ids[selecting]:arena,type);
             assert.ok(id>=0 && id<n-1);
@@ -67,7 +69,7 @@ const assert=require('node:assert/strict');
           if(type==='hero') await tap('arena');
         }
       }
-      console.log('6–13',width,'OK');
+      console.log('6–15',width,'OK');
     }
     for(const finals of [[],[0],[0,1]]) {
       const old={chapter:finals.length?4:3,started:true,records:[1,4,8],finals,choiceReady:!!finals.length};

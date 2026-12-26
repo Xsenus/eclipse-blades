@@ -34,7 +34,11 @@ const {chromium}=require('playwright');
           if (!group.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))) errors.push('blocked key');
           if (dialog==='layout') {
             if (rect($('.layoutTools')).bottom>b.top) errors.push('tools overlap');
-          } else if (rect($('.lesson')).bottom>b.top) errors.push('lesson overlap');
+          } else {
+            const lesson=rect($('.lesson'));
+            if (lesson.bottom>b.top || (innerWidth<innerHeight && lesson.top<rect(canvas).bottom))
+              errors.push('lesson overlap');
+          }
         }
         if (dialog==='layout') for (const button of document.querySelectorAll('.layout [data-do],.layout input')) {
           const b=rect(button);
@@ -101,7 +105,23 @@ const {chromium}=require('playwright');
     await option('padStick').tap();
     await option('padSize').fill('115');
     await tap('layout');
-    await size(320,568,small);
+    // Drag both groups through their full vertical range at maximum key size.
+    const previews=[];
+    for (const insets of [{},{top:20},small]) {
+      await size(320,568,insets);
+      for (const name of ['move','attack']) {
+        const key=group(name);
+        const {x}=await point(key);
+        await drag(name,x,562-(insets.bottom||0));
+        const bottom=await key.boundingBox();
+        await drag(name,x,130);
+        const top=await key.boundingBox();
+        assert.ok(bottom.y-top.y>=23.9,name+' has no vertical travel '+JSON.stringify(insets));
+      }
+      await size(320,568,insets);
+      previews.push({insets,move:await group('move').boundingBox(),attack:await group('attack').boundingBox()});
+    }
+    await shot('editor-small');
     await size(844,390,wide);
     await shot('editor-mirror');
     await tap('resetLayout');
@@ -115,7 +135,11 @@ const {chromium}=require('playwright');
     await p.locator('.pause .bar.gold').tap();
     await size(844,390,wide);
     await size(568,320,wide);
-    await size(320,568,small);
+    for (const preview of previews) {
+      await size(320,568,preview.insets);
+      for (const name of ['move','attack'])
+        assert.deepEqual(await p.locator('#pads [data-cluster='+name+']').boundingBox(),preview[name]);
+    }
     await size(390,844);
     assert.ok(await p.evaluate(()=>save.padLayout.landscape.opacity===100 && save.padLayout.portrait.opacity===65));
     await touch('touchStart',await point(p.locator('#pads .right')),await point(p.locator('#pads .block'),2));

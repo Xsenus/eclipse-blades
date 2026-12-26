@@ -11,7 +11,8 @@ const {chromium}=require('playwright');
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
     const events=['geyserWind','geyserBurst','aegisWind','aegisCatch','aegisWave','sunburst',
-      'fanWind','fanOpen','fanFinish','ridgeWind','ridgeLaunch','ridgeBreak'];
+      'fanWind','fanOpen','fanFinish','ridgeWind','ridgeLaunch','ridgeBreak',
+      'diveLift','diveTurn','diveLand','phantomStep','phantomSplit','phantomStrike','dodge'];
     const result=await page.evaluate(async names=>{
       const rate=48000;
       const bytes=await (await fetch('assets/battle.mp3')).arrayBuffer();
@@ -87,7 +88,7 @@ const {chromium}=require('playwright');
       const muted=await render([[0,names]],{mute:true});
       const zero=await render([[0,names]],{fx:0});
       const fights=[];
-      for (const [hero,reply] of [['neri',{}],['bast',{}],['bast',{heavy:true}],['rin',{}],['golem',{}]]) {
+      for (const [hero,reply] of [['neri',{}],['bast',{}],['bast',{heavy:true}],['rin',{}],['golem',{}],['astra',{}],['echo',{}]]) {
         const timeline=new Map();
         let tick=0;
         const m=new Match('versus',[heroIndex(hero),0],0,1,name=>{
@@ -104,7 +105,8 @@ const {chromium}=require('playwright');
         const local=await render(timeline,{music:true,local:true});
         fights.push({events:Array.from(timeline.values()).flat(),web:web.peak,local:local.peak});
       }
-      return {solo,muted,zero,fights};
+      const dodge=await render([[0,['swing']],[9,['phantomStrike','dodge']]],{music:true});
+      return {solo,muted,zero,fights,dodge};
     },events);
     for (const {name,full,half,cut} of result.solo) {
       console.log(name,'peak',full.peak.toFixed(4),'tail',full.tail,'after mute',cut.tail);
@@ -116,8 +118,9 @@ const {chromium}=require('playwright');
     }
     assert.equal(result.muted.peak,0);
     assert.equal(result.zero.peak,0);
+    assert.ok(result.dodge.peak>0 && result.dodge.peak<1);
     const played=result.fights.flatMap(f=>f.events);
-    for (const name of events) assert.ok(played.includes(name),name);
+    for (const name of events) if (name!=='dodge') assert.ok(played.includes(name),name);
     for (const {events,web,local} of result.fights) {
       console.log(events.join(' + '),'web peak',web.toFixed(4),'local bound',local.toFixed(4));
       assert.equal(events.at(-1),'finish');
