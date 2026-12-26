@@ -859,9 +859,27 @@ function openCatalog() {
       button.prepend(img);
     }
   }
+  // Some touch browsers fling past scroll-snap-stop even after a drag
+  // shorter than one page. Keep native tracking, but stop momentum at
+  // the first neighbour. A new gesture always gets its own starting page.
+  let origin=null;
+  const resetSwipe=()=>{origin=null;};
+  strip.addEventListener('touchstart',event=>{
+    origin=event.touches.length===1 ? Number(strip.dataset.page):null;
+  },{passive:true});
+  for (const name of ['touchcancel','scrollend','wheel','keydown','focusin','pointerdown'])
+    strip.addEventListener(name,resetSwipe,{passive:true});
+  nav.addEventListener('click',resetSwipe);
   function update() {
     const width=strip.scrollWidth/pages.length;
     if (!width) return;
+    if (origin!=null) {
+      const low=pages[Math.max(0,origin-1)].offsetLeft;
+      const high=pages[Math.min(pages.length-1,origin+1)].offsetLeft;
+      if (strip.scrollLeft<low-1 || strip.scrollLeft>high+1) {
+        strip.scrollLeft=clamp(strip.scrollLeft,low,high);
+      }
+    }
     const pos=clamp(strip.scrollLeft/width,0,pages.length-1);
     const current=Math.round(pos);
     // Small rounding errors occur at fractional CSS widths.
