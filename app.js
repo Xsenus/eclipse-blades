@@ -314,7 +314,7 @@ function bufferSettings() {
           ${label}<small>${ms?ms+' мс':'Без очереди'}</small>
         </button>`).join('')}
     </div>
-    <p class="bufferHint">${icon('light')}<span>Бирюзовое кольцо показывает удар в очереди. Нажми блок, чтобы отменить его.</span></p>`);
+    <p class="bufferHint">${icon('light')}<span>В испытаниях жми молнию на «БОЙ!». Блок отменяет удар в очереди.</span></p>`);
 }
 function pause() {
   if (view!=='fight' || match.done) return;
@@ -729,7 +729,13 @@ function queueCue(pad,queued) {
 }
 function updatePadCues(pad,i) {
   const p=match.f[i];
-  queueCue(pad,attackFor(p) && strikeKeys.includes(p.buffer) ? p.buffer:'');
+  const opening=i===0 && canPrimeSpecial();
+  if (pad.opening!==opening) {
+    pad.special.classList.toggle('opening',opening);
+    pad.opening=opening;
+  }
+  const next=attackFor(p) && strikeKeys.includes(p.buffer) ? p.buffer:'';
+  queueCue(pad,opening && taps[i].special ? 'special':next);
   const rooted=p.rootTime>0;
   // A short reel may finish while Siv is still recovering. Show the prompt
   // only when a single tap will register at the selected buffer length.
@@ -1049,6 +1055,12 @@ game.addEventListener('input',event=>{
   } else if (['eco','shake','vibration','padSlide'].includes(key)) persist();
   else refreshSound();
 });
+// A tap during the visible “БОЙ!” cue starts the trial on the first active tick.
+// Reuse the one-shot latch so blur, pause and pointercancel all revoke it.
+function canPrimeSpecial() {
+  return mode==='storm' && save.attackBuffer>0 && match.intro>0 &&
+    match.intro<=fightCueTime && match.f[0].energy>=60;
+}
 function keyState(side,action,down) {
   if (!down && (heldKeys.has(mappings[side][actions.indexOf(action)]) ||
       Array.from(fingers.values()).some(pair=>pair[0]===side && pair.includes(action)))) return;
@@ -1058,6 +1070,10 @@ function keyState(side,action,down) {
   if (down && inputs[side][action] && strikeKeys.includes(action)) return;
   inputs[side][action]=down;
   if (down && match.intro<=0 && match.outro<=0) taps[side][action]=true;
+  else if (down && !side && canPrimeSpecial()) {
+    if (action==='special') taps[0].special=true;
+    else if (action!=='left' && action!=='right') delete taps[0].special;
+  }
   const button=$('[data-side="'+side+'"][data-control="'+action+'"]');
   if (button) button.classList.toggle('held',down);
 }
@@ -1165,6 +1181,7 @@ function moveStick(event) {
       // A diagonal can cross the full threshold in one touch sample.
       // Submit the direction first, then queue one tap for the next step.
       steerStick(keys,x);
+      if (canPrimeSpecial()) delete taps[0].special;
       swipe.action=jump?'jump':'dash';
       if (match.intro<=0 && match.outro<=0) {
         taps[0][swipe.action]=true;

@@ -2328,6 +2328,7 @@ function drawMeters(match,p,i,digits) {
 const meterShade=ctx.createLinearGradient(0,0,0,160);
 meterShade.addColorStop(0,'#040914fb');
 meterShade.addColorStop(1,'#04091400');
+const fightCueTime=.6;
 function hud(match,portrait,lens,height) {
   const hasBanner=portrait && match.f.some(p=>p.action==='special' && p.time<.61);
   // On phones in portrait, the DOM above the arena has room for full-size meters.
@@ -2350,7 +2351,7 @@ function hud(match,portrait,lens,height) {
   if (match.intro>0 || match.outro>0) {
     const intro=match.mode==='storm'?match.trial.title.toUpperCase():
       (match.mode==='survival'?'ВЫЖИВАНИЕ · ':'РАУНД ')+match.round;
-    const msg=match.intro>0 ? (match.intro>.6 ? intro:'БОЙ!'):
+    const msg=match.intro>0 ? (match.intro>fightCueTime ? intro:'БОЙ!'):
       (match.winner===-1 ? 'НИЧЬЯ':match.f[match.winner].hero.name.toUpperCase()+' ПОБЕЖДАЕТ');
     ctx.fillStyle='#04091495';
     const top=portrait?Math.round(height*.41-53):243;
