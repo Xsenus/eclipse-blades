@@ -61,6 +61,25 @@ const wk=process.env.WEBKIT==='1';
     await double('.tapDemo');
     assert.match(await p.locator('.tapDemo output').innerText(),/Рывок!/);
     await shot('demo');
+    await preset(240).tap();
+    // Simulate a 280 ms gap with fixed timestamps on both browser engines.
+    // Verify it survives the timeout and the second tap starts a fresh pair.
+    const probe=await p.evaluate(()=>{
+      const demo=$('.tapDemo'),t=performance.now()-400;
+      window.tryTap=offset=>{
+        for (const [type,stamp] of [['keydown',offset],['keyup',offset+40]])
+          demo['on'+type]({key:'Enter',timeStamp:t+stamp,preventDefault(){}});
+        return demo.querySelector('output').textContent;
+      };
+      tryTap(0);
+      return tryTap(320);
+    });
+    assert.equal(probe,'Поздно · 280 мс');
+    await p.waitForFunction(()=>!$('.tapDemo').classList.contains('tapReady'));
+    assert.equal(await p.locator('.tapDemo output').innerText(),probe);
+    assert.equal(await p.evaluate(()=>tryTap(570)),'Рывок! Пауза 210 мс');
+    await preset(320).tap();
+    assert.equal(await p.evaluate(()=>{tryTap(700);return tryTap(1020);}), 'Рывок! Пауза 280 мс');
     for (const [width,height,insets] of [[320,568,{top:44,bottom:34}],[568,320,{left:47,right:47,bottom:21}],
       [844,390,{left:47,right:47,bottom:21}],[390,844,{top:47,bottom:34}]]) {
       await cdp?.send('Emulation.setSafeAreaInsetsOverride',{insets});

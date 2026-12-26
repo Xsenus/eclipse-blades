@@ -509,8 +509,16 @@ function tapOptions() {
       status.textContent='Рывок! Пауза '+Math.round(tap.gap)+' мс';
     } else {
       sample=tap;
-      status.textContent='Ещё раз!';
-      showTapCue(tap,event.timeStamp,()=>{status.textContent='Чуть быстрее. Попробуй ещё';});
+      // A late second tap can start another pair. Keep its measurement
+      // visible after the cue expires so the player can choose a preset.
+      if (tap.gap!=null) {
+        const ms=Math.max(save.tapInterval+1,Math.round(tap.gap));
+        status.textContent='Поздно · '+ms+' мс';
+        showTapCue(tap,event.timeStamp);
+      } else {
+        status.textContent='Ещё раз!';
+        showTapCue(tap,event.timeStamp,()=>{status.textContent='Чуть быстрее. Попробуй ещё';});
+      }
     }
   };
   demo.onpointerdown=start;
