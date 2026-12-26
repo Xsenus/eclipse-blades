@@ -60,6 +60,23 @@ test('Урон меняется в точке отскока. Дальше вт�
   assert.equal(m.stats[0].bounces,0);
 });
 
+test('Поздний прыжок пересекает первую дугу до отскока, более ранний пропускает ядро',()=>{
+  for (const side of [0,1]) for (const delay of [60,61]) {
+    const m=start(kess,410,{},0,side);
+    step(m,delay);
+    step(m,1,...(side?[jump,{}]:[{},jump]));
+    step(m,67-delay);
+    const target=m.f[1-side],late=delay===61;
+    assert.ok(target.y>42 && (target.y<47)===late);
+    assert.equal(target.hp,late?85:100);
+    assert.equal(m.sounds.includes('cannonBounce'),!late);
+    if (!late) assert.equal(m.f[side].ball.y,22);
+    step(m,100);
+    assert.equal(target.hp,late?85:100);
+    assert.equal(m.stats[side].bounces,0);
+  }
+});
+
 test('Волнорез открывается на +12, бьёт на +81 только перед Бригом и не дальше 255',()=>{
   for (const gap of [100,220,255,256]) {
     const m=start(brig,gap);

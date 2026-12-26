@@ -1221,8 +1221,12 @@ class Match {
       r.elapsed+=dt;
       let travel=Math.min(Math.abs(r.end-r.x),dt*r.speed);
       const edge=(o.x-r.x)*r.dir-s.radius;
-      // A grounded hit just before the bounce still deals the lower damage.
-      if (!r.bounced && !r.reflected && !r.slipped && edge>=0 && o.y<=42) travel=Math.min(travel,edge);
+      // A single tick can reach both the target and the deck. Test the
+      // height at first contact so a late jump can't turn a hit into a bounce.
+      if (!r.bounced && !r.reflected && !r.slipped && edge>=0 && edge<=travel) {
+        const contact=Math.abs(r.x-r.start)+edge;
+        if (contact<s.bounce && o.y<=cannonHeight(contact)+20) travel=edge;
+      }
       r.x+=r.dir*travel;
       if (!r.reflected) {
         const distance=Math.abs(r.x-r.start);
