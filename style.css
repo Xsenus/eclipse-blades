@@ -223,10 +223,15 @@ input{accent-color:var(--sun)}
   .routeTabs{gap:.5vw}
   .routeTabs button{font-size:clamp(12px,1.8vw,16px);padding:.4em .5em}
 }
-@media(min-width:521px) and (max-width:740px){
+@media(min-width:521px) and (max-width:950px){
   .routeTabs{flex:1}
   .routeTabs button{flex:1;padding:.22em .2em}
   .routeTabs button:nth-child(2){flex:1.35}
+}
+@media(min-width:521px) and (max-width:630px){
+  .routeTabs button span:first-child{display:none}
+  .routeTabs .compactRoute{display:block}
+  .trialRules .compactRoute{display:inline;margin-right:1em;color:#fff}
 }
 @media(max-width:520px){
   .storm #screen{
@@ -240,10 +245,10 @@ input{accent-color:var(--sun)}
   .storm header>.round{grid-area:1/1}
   .storm .trialRules{grid-area:1/2;font-size:clamp(11px,3.25vw,15px)}
   .routeTabs{
-    grid-area:2/1/3/-1;display:grid;grid-template-columns:.94fr 1.15fr 1fr .95fr 1.05fr;gap:1vw;width:100%;
+    grid-area:2/1/3/-1;display:grid;grid-template-columns:.9fr 1.14fr 1fr .92fr 1fr 1fr;gap:.78vw;width:100%;
   }
   .routeTabs button{
-    min-width:0;padding:.22em .15em;letter-spacing:0;line-height:1.15;font-size:clamp(11px,3.3vw,16px);
+    min-width:0;padding:.22em .05em;letter-spacing:-.02em;line-height:1.15;font-size:clamp(10.5px,3.22vw,16px);
   }
   .trials{grid-area:3/1/4/-1;height:100%}
   .storm footer{grid-area:4/1/5/-1}

@@ -734,7 +734,14 @@ async function launch() {
   if (loadToken!==token) return;
   saveChapter(true);
   match=new Match(mode,ids,arena,save.level,sound,mode==='survival'?run:null);
-  if (mode==='storm') match.trial=route.stages[trialIndex];
+  if (mode==='storm') {
+    match.trial=route.stages[trialIndex];
+    const gap=match.trial.startGap;
+    if (gap) {
+      match.f[0].x=640-gap/2;
+      match.f[1].x=640+gap/2;
+    }
+  }
   change('fight',`<div class="battleTools">${roundBtn('pause','Пауза','pause')}</div>${duelBanner()}
     ${mode==='training'?'<div class="lesson"></div>':''}
     ${mode==='storm'?`<div class="trialGoal"><span>${icon('star')}${match.trial.goal}</span><p>${match.trial.hint}</p></div>`:''}

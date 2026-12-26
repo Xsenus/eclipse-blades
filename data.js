@@ -155,12 +155,25 @@ const emberLevels=[
     hint:'Вблизи выстрели и зажми тяжёлый удар.',
     goal:'Ударь врага в лозах',report:m=>'Удары по связанной цели · '+m.stats[0].boundHits,earned:m=>m.stats[0].boundHits>0}
 ];
+const sandsLevels=[
+  {id:'rhythm',title:'Двойной взмах',player:'zar',enemy:'vespa',stage:'sungate',
+    hint:'Нажми молнию ещё раз при знаке ×2.',
+    goal:'Попади вторым взмахом',report:m=>'Вторые удары · '+m.stats[0].tempoFinish,earned:m=>m.stats[0].tempoFinish>0},
+  {id:'grains',title:'Последняя песчинка',player:'veya',enemy:'zar',stage:'clocktower',
+    hint:'Поставь метку и отойди от клинка.',
+    goal:'Дождись взрыва метки',report:m=>'Попадания взрывом · '+m.stats[0].bursts,earned:m=>m.stats[0].bursts>0},
+  {id:'escape',title:'Сбить отсчёт',player:'zar',enemy:'veya',stage:'clocktower',
+    openingCast:true,startGap:175,
+    hint:'Дай Вее поставить метку и сразу бей.',
+    goal:'Сними метку ударом',report:m=>'Снятые метки · '+m.stats[0].cleanses,earned:m=>m.stats[0].cleanses>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
   {id:'masks',title:'Бал масок',short:'Маски',stages:maskLevels},
   {id:'sky',title:'Осколки неба',short:'Небо',stages:skyLevels},
-  {id:'ember',title:'Пепел и цветы',short:'Пепел',stages:emberLevels}
+  {id:'ember',title:'Пепел и цветы',short:'Пепел',stages:emberLevels},
+  {id:'sands',title:'Пески времени',short:'Пески',stages:sandsLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},

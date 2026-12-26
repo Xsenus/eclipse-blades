@@ -290,6 +290,11 @@ class Match {
       if (this.drill!=='sparring') return this.trainer(p,o,dt);
       if (this.sparMode!=='ai') return this.sparring(p,o,dt);
     }
+    // In the cleanse lesson, demonstrate the mark at the start and leave
+    // room for a counter. Subsequent decisions use the selected difficulty.
+    if (this.trial?.openingCast && this.time>stormRules.time-1.15) {
+      return {special:this.time>stormRules.time-.025};
+    }
     p.think-=dt;
     // A tap must stay a tap even when the AI's next decision is far away.
     if (p.hammerHold) return p.chargePlan ? {special:true}:{};
