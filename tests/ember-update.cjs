@@ -80,6 +80,17 @@ const server=http.createServer((req,res)=>{
       if (selected==='olympus') save.jumpBuffer=true;
       persist();
     },{selected:priorRoute,progress});
+    // The previous release can already record a take. Make it with touch
+    // before installing, then compare every step after the offline upgrade.
+    let original;
+    if (selected==='guide') {
+      await p.evaluate(()=>{location.hash='#training/record';});
+      await tap('newRecord');
+      await p.locator('.pad0 .light').tap();
+      await p.waitForFunction(()=>save.recordTape?.length===480);
+      original=await p.evaluate(()=>[save.recordTape,save.lastTraining]);
+      await tap('pause');await tap('home');
+    }
     await install('сохранить');
     await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
     assert.equal(downloads.length,previousPack.files.length);
@@ -117,15 +128,19 @@ const server=http.createServer((req,res)=>{
       [hero,stage,true,true]);
     if (priorRoute==='kitchen') {
       await tap('pause');await tap('home');
-      await p.evaluate(()=>{location.hash='#training/record';});
-      await tap('newRecord');
-      await p.locator('.pad0 .light').tap();
-      await p.waitForFunction(()=>save.recordTape?.length===480);
+      if (original) {
+        assert.deepEqual(await p.evaluate(()=>[save.recordTape,save.lastTraining]),original);
+      } else {
+        await p.evaluate(()=>{location.hash='#training/record';});
+        await tap('newRecord');
+        await p.locator('.pad0 .light').tap();
+        await p.waitForFunction(()=>save.recordTape?.length===480);
+      }
       await p.reload();
       await tap('training');await tap('trainingReplay');
       await p.waitForFunction(()=>match?.recordPhase==='play' && match.f[0].hp<100);
       assert.deepEqual(await p.evaluate(()=>[match.f[1].hero.id,save.storm,save.padStick,save.padSlide]),['shen',progress,true,true]);
-      console.log('Recorded and replayed after an offline reload');
+      console.log(original?'Pre-upgrade recording preserved and replayed offline':'Recorded and replayed after an offline reload');
     }
     assert.deepEqual(errors,[]);
     console.log(selected+' → current, old stars, joystick and offline fight OK.',
