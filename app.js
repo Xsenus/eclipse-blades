@@ -245,7 +245,7 @@ function select() {
 }
 function stages() {
   change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${toolset()}</header>
-    <div class="maps" style="--cols:${Math.ceil(arenas.length/2)}">${arenas.map(({name,art},i)=>`<button class="${i===arena?'picked':''}" data-do="stage:${i}"><img src="assets/${art}.webp"><span>${name}</span></button>`).join('')}</div>
+    <div class="maps" style="--cols:${Math.ceil(arenas.length/2)}">${arenas.map(({name,art,thumb=art},i)=>`<button class="${i===arena?'picked':''}" data-do="stage:${i}"><img src="assets/${thumb}.webp"><span>${name}</span></button>`).join('')}</div>
     <footer><h3>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</h3>${btn('battle','Начать бой',true,'duel')}</footer>`, arenas[arena].art);
 }
 function pad(i) {

@@ -26,12 +26,12 @@ const heroes = [
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0'},
-  {id:'fleet', name:'Кладбище флота', art:'a1'},
-  {id:'archive', name:'Ледяной архив', art:'a2'},
-  {id:'core', name:'Сердце кольца', art:'a3'},
-  {id:'dock', name:'Орбитальный док', art:'a4'},
-  {id:'garden', name:'Лунный сад', art:'a5'},
-  {id:'wharf', name:'Верфь фонарей', art:'a6'}
+  {id:'fleet', name:'Кладбище флота', art:'a1', thumb:'thumbs/a1'},
+  {id:'archive', name:'Ледяной архив', art:'a2', thumb:'thumbs/a2'},
+  {id:'core', name:'Сердце кольца', art:'a3', thumb:'thumbs/a3'},
+  {id:'dock', name:'Орбитальный док', art:'a4', thumb:'thumbs/a4'},
+  {id:'garden', name:'Лунный сад', art:'a5', thumb:'thumbs/a5'},
+  {id:'wharf', name:'Верфь фонарей', art:'a6', thumb:'thumbs/a6'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);

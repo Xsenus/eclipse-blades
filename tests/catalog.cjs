@@ -9,6 +9,19 @@ const assert=require('node:assert/strict');
     p.setDefaultTimeout(6000);
     const tap=id=>p.locator('[data-do="'+id+'"]').first().tap();
     await p.goto(process.env.GAME_URL || 'http://127.0.0.1:4173/');
+    await tap('duel'); await tap('arena');
+    await p.evaluate(async()=>{
+      const cards=[...document.querySelectorAll('.maps img')];
+      await Promise.all(cards.map(img=>img.decode()));
+      const requests=performance.getEntriesByType('resource').map(e=>e.name);
+      for (const [i,stage] of arenas.entries()) {
+        if (stage.thumb && i!==arena && requests.some(url=>url.endsWith('/assets/'+stage.art+'.webp')))
+          throw Error('Full background requested before selection: '+stage.id);
+        if (!cards[i].src.endsWith('/assets/'+(stage.thumb||stage.art)+'.webp'))
+          throw Error('Wrong preview: '+stage.id);
+      }
+      home();
+    });
     await p.evaluate(async()=>{
       for(const list of [heroes,arenas,chapters]) {
         if (new Set(list.map(o=>o.id)).size!==list.length) throw Error('Duplicate id');
