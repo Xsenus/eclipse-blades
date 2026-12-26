@@ -41,7 +41,7 @@ const heroes = [
     special:'Ответ солнца', skill:'Щит ловит один удар и усиливает ответную волну. Отступи или подожди, пока щит погаснет.' }
 ];
 const arenas = [
-  {id:'roofs', name:'Крыши Ориса', art:'a0'},
+  {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
   {id:'fleet', name:'Кладбище флота', art:'a1', thumb:'thumbs/a1'},
   {id:'archive', name:'Ледяной архив', art:'a2', thumb:'thumbs/a2'},
   {id:'core', name:'Сердце кольца', art:'a3', thumb:'thumbs/a3'},

@@ -78,7 +78,9 @@ function clearInput() {
   for (const p of match?.f||[]) p.buffer='';
   document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'));
 }
+let portraitTimer;
 function change(next,html,bg='cover') {
+  clearTimeout(portraitTimer);
   if (view==='scene' && next!=='scene') backdrop.getAnimations().forEach(animation=>animation.cancel());
   loadToken++;
   view=next;
@@ -98,6 +100,7 @@ function closeDialog() {
   overlay.innerHTML='';
   screenEl.inert=false;
   syncMusic();
+  requestDraw();
 }
 function home() {
   match=null;
@@ -260,6 +263,7 @@ function difficulty() {
 let trialIndex=0;
 const grade=trial=>save.storm[trial.id]||0;
 const canPlay=i=>!!stormLevels[i] && (i===0 || grade(stormLevels[i-1])>0);
+const arenaPreview=stage=>stage.thumb || stage.art;
 function stormMenu() {
   mode='storm';
   const current=stormLevels.findIndex(t=>!grade(t));
@@ -268,7 +272,7 @@ function stormMenu() {
     const stage=arenas[arenaIndex(t.stage)],unlocked=canPlay(i),won=grade(t)>0;
     const label=won?'Пройдено':unlocked?'В бой':'Закрыто';
     return `<button data-do="trial:${i}" class="trial ${current===i?'current':''}" ${unlocked?'':'disabled'}>
-      <img alt="" class="sky" src="assets/${stage.thumb||stage.art}.webp">
+      <img alt="" class="sky" src="assets/${arenaPreview(stage)}.webp">
       <img alt="" class="rival" src="assets/${enemy.portrait}.webp">
       <span class="trialStatus">0${i+1} · ${label} ${icon(unlocked?'arrow':'lock')}</span>
       <strong>${t.title}</strong>
@@ -281,7 +285,7 @@ function stormMenu() {
     <div class="starCount">${icon('star')}${stormLevels.filter(t=>grade(t)===2).length} / ${stormLevels.length}</div></header>
     <div class="trialRules">Один раунд · ${stormRules.time} с · ${stormRules.energy} энергии на старте</div>
     <div class="trials">${cards}</div>
-    <footer>${difficulty()}${helpBtn}</footer>`,'a7');
+    <footer>${difficulty()}${helpBtn}</footer>`,arenaPreview(arenas[arenaIndex('forge')]));
 }
 function playTrial(i) {
   if (!canPlay(i)) return;
@@ -319,16 +323,20 @@ function select() {
         <img alt="" src="assets/thumbs/${h.portrait}.webp"><span>${h.name}</span>${ids.map((id,j)=>id===i && (!survival || !j)?'<b class="mark m'+j+'">'+(j+1)+'</b>':'').join('')}</button>`).join('')}${shuffleSlot(heroes,'hero')}</div>
     </div>
     <div class="profile" style="--hero:${hero.color}">
-      <img src="assets/${hero.portrait}.webp">
+      <img alt="" src="assets/thumbs/${hero.portrait}.webp">
       <div><small>${player} · ${hero.title}</small><h2>${hero.name}</h2>
       <h3>${icon('special')}${hero.special}</h3><p>${hero.skill}</p></div>
     </div></div>
-    <footer>${mode==='duel'||survival?difficulty():helpBtn}${survival?btn('run','Начать серию',true):btn('arena','Выбор арены',true)}</footer>`, arenas[arena].art);
+    <footer>${mode==='duel'||survival?difficulty():helpBtn}${survival?btn('run','Начать серию',true):btn('arena','Выбор арены',true)}</footer>`, arenaPreview(arenas[arena]));
+  // Reuse the grid image immediately. A quick change of selection or screen
+  // cancels the pending upgrade before a full portrait is requested.
+  const profile=$('.profile img');
+  portraitTimer=setTimeout(()=>{profile.src='assets/'+hero.portrait+'.webp';},150);
 }
 function stages() {
   change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${toolset()}</header>
     <div class="maps" style="${gridStyle(arenas)}">${arenas.map(({name,art,thumb=art},i)=>`<button class="${i===arena?'picked':''}" data-do="stage:${i}"><img src="assets/${thumb}.webp"><span>${name}</span></button>`).join('')}${shuffleSlot(arenas,'stage')}</div>
-    <footer><h3>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</h3>${btn('battle','Начать бой',true,'duel')}</footer>`, arenas[arena].art);
+    <footer><h3>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</h3>${btn('battle','Начать бой',true,'duel')}</footer>`, arenaPreview(arenas[arena]));
 }
 function pad(i) {
   const buttons=actions.map((action,k)=>`<button data-control="${action}" data-side="${i}" class="padkey ${action}" aria-label="${controlNames[k]}">${icon(action)}<small>${labels[i][k]}</small></button>`);
@@ -836,7 +844,11 @@ function blurGame() {
 }
 window.addEventListener('blur',blurGame);
 document.addEventListener('visibilitychange',()=>{
-  if (document.hidden) blurGame();
+  if (document.hidden) {
+    blurGame();
+    cancelAnimationFrame(pendingDraw);
+    pendingDraw=null;
+  } else requestDraw();
   syncMusic();
 });
 const effects=$('#effects'),fx=effects.getContext('2d');
@@ -897,8 +909,16 @@ function showLesson() {
           (match.drill==='parry' || ['stun','ready'].includes(match.seriesStage)))));
   });
 }
-let last=null,acc=0;
+let last=null,acc=0,pendingDraw=null;
+function requestDraw() {
+  if (document.hidden || pendingDraw!==null) return;
+  if (!dialog && (view==='fight' || view==='home' || view==='scene')) {
+    pendingDraw=requestAnimationFrame(animate);
+  }
+}
 function animate(now) {
+  pendingDraw=null;
+  if (document.hidden) return;
   if (view==='fight' && !dialog) {
     const previousClock=match.clock;
     // Keep the 120 Hz simulation in sync even when rendering misses frames.
@@ -930,9 +950,8 @@ function animate(now) {
     drawFight();
     if (mode==='training') showLesson();
     if (match.done) results();
-  } else if (view==='home' || view==='scene') embers(now/1000);
-  requestAnimationFrame(animate);
+  } else if (!dialog && (view==='home' || view==='scene')) embers(now/1000);
+  requestDraw();
 }
 resize();
 home();
-requestAnimationFrame(animate);

@@ -1,5 +1,8 @@
 @font-face{font-family:Russo;src:url(assets/russo.ttf);font-display:swap}
+/* The common Russian/Latin UI uses a subset of the same OFL font.
+   Keep the full face as fallback for other scripts. */
 @font-face{font-family:Inter;src:url(assets/inter.ttf);font-display:swap}
+@font-face{font-family:Inter;src:url(assets/inter-ui.ttf);font-display:swap;unicode-range:U+0000-00FF,U+0400-04FF,U+2000-206F,U+20BD,U+2190-2193,U+2212,U+221E}
 :root {
   color-scheme:dark;
   --sun:#ffab42;
