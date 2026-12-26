@@ -120,6 +120,64 @@ function sound(name) {
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
       break;
+    case 'recallWind':
+      // A dry grip shift and a narrow flare of fox fire before the lunge.
+      tone('noise',4120,730,.076,.223,0,0,.003);
+      tone('triangle',610,213,.094,.124,0,0,.005);
+      tone('noise',580,3580,.133,.292,.012,.24,.063);
+      tone('sine',762,1760,.115,.134,.022,-.22,.057);
+      break;
+    case 'recallDash':
+      tone('noise',3420,366,.279,.367,0,.31,.015);
+      tone('triangle',310,86,.189,.198,0,0,.012);
+      tone('sine',1693,542,.236,.114,.015,-.21,.023);
+      for (const t of [.067,.132,.159]) tone('noise',6490,1730,.096,.211,t,.2,.005);
+      break;
+    case 'recallHit':
+      // A long blade edge, followed by brief sparks from the trailing end.
+      tone('noise',6530,830,.154,.349,0,0,.003);
+      tone('triangle',1190,270,.126,.185,0,0,.005);
+      tone('sine',2420,1950,.289,.13,.018,0,.004);
+      tone('sine',3650,3220,.19,.07,.022,0,.004);
+      tone('noise',3550,760,.151,.213,.069,-.24,.013);
+      break;
+    case 'recallBack':
+      // Reverse the direction of the sweep and land with a soft footfall.
+      tone('noise',355,3900,.173,.344,0,-.34,.078);
+      tone('sine',546,1780,.156,.16,0,.19,.057);
+      tone('sine',990,442,.102,.106,.127,0,.006);
+      tone('noise',1270,202,.127,.216,.144,0,.005);
+      tone('triangle',197,65,.145,.173,.145,0,.005);
+      break;
+    case 'chimeWind':
+      // A wooden clapper drawn back against a leather strap.
+      tone('triangle',486,231,.125,.181,0,0,.004);
+      tone('noise',2380,609,.103,.234,.006,0,.003);
+      tone('noise',460,1980,.306,.282,.037,-.18,.17);
+      tone('sine',104,171,.271,.144,.044,0,.134);
+      break;
+    case 'chimeRing':
+      // The bell body and its inharmonic partials decay at different rates.
+      tone('noise',3890,500,.087,.247,0,0,.003);
+      tone('sine',275,249,.637,.204,0,0,.008);
+      tone('sine',667,619,.587,.132,.003,-.13,.005);
+      tone('sine',1170,1128,.429,.091,.006,.13,.006);
+      tone('sine',1894,1831,.305,.063,.009,0,.004);
+      break;
+    case 'chimeBoost':
+      // Pull the absorbed projectile inward, then rattle the bell rim.
+      tone('noise',4140,275,.18,.33,0,0,.023);
+      tone('triangle',910,165,.145,.172,0,0,.009);
+      for (const [f,pan] of [[1480,-.28],[1503,.28]]) tone('sine',f,f*.97,.28,.112,.056,pan,.005);
+      tone('noise',670,3880,.173,.256,.074,0,.048);
+      break;
+    case 'chimeHit':
+      tone('sine',195,46,.354,.227,0,0,.009);
+      tone('noise',1790,173,.257,.31,0,0,.005);
+      tone('triangle',420,171,.282,.119,.018,0,.011);
+      tone('sine',691,544,.428,.122,.036,-.18,.007);
+      tone('sine',1147,1002,.308,.075,.045,.19,.009);
+      break;
     case 'gearWind':
       // The ratchet catches faster as the spring winds up.
       for (const t of [0,.093,.16,.207,.24]) {
