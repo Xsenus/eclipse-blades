@@ -21,7 +21,9 @@ const {chromium}=require('playwright');
       'gearWind','gearLaunch','gearBoost','gearBreak','pistonWind','pistonBlast','pistonHit','pistonWall',
       'recallWind','recallDash','recallHit','recallBack','chimeWind','chimeRing','chimeBoost','chimeHit',
       'cannonWind','cannonFire','cannonBounce','cannonHit',
-      'anchorWind','anchorGuard','anchorReflect','anchorSlam','anchorHit'];
+      'anchorWind','anchorGuard','anchorReflect','anchorSlam','anchorHit',
+      'falconWind','falconLaunch','falconDive','falconHit',
+      'clawWind','clawGuard','clawCatch','clawStrike','clawHit'];
     const result=await page.evaluate(async names=>{
       const rate=48000;
       const bytes=await (await fetch('assets/battle.mp3')).arrayBuffer();
@@ -99,12 +101,14 @@ const {chromium}=require('playwright');
       const fights=[];
       for (const [hero,reply,hold=0,reflectionGap] of [['neri',{}],['bast',{}],['bast',{heavy:true}],['rin',{}],['golem',{}],['astra',{}],['echo',{}],['magn',{}],['magn',{},36],['iva',{}],['zar',{}],['veya',{}],['veya',{light:true}],
         ['siv',{}],['ulf',{light:true}],['kira',{special:true}],['volt',{}],['lyra',{special:true}],['felix',{}],['ruta',{}],['bron',{}],['aya',{}],['goro',{special:true}],
-        ['kess',{}],['brig',{}],['brig',{special:true},0,500],['brig',{special:true},0,480]]) {
+        ['kess',{}],['brig',{}],['brig',{special:true},0,500],['brig',{special:true},0,480],
+        ['yara',{}],['tar',{}],['tar',{special:true}]]) {
         const timeline=new Map();
         let tick=0;
         // Kira slides under a volley, Lyra clears a ridge. Volt arms a
         // mine under a stationary opponent so the discharge and KO overlap.
-        const rival={kira:'tai',lyra:'golem',ruta:'bron',bron:'lyra',goro:'ruta',kess:'aya',brig:reflectionGap?'kess':'goro'}[hero];
+        const rival={kira:'tai',lyra:'golem',ruta:'bron',bron:'lyra',goro:'ruta',kess:'aya',brig:reflectionGap?'kess':'goro',
+          yara:'brig',tar:reply.special?'yara':'kess'}[hero];
         const opponent=rival?heroIndex(rival):0;
         const m=new Match('versus',[heroIndex(hero),opponent],0,1,name=>{
           if (!timeline.has(tick)) timeline.set(tick,[]);
@@ -118,9 +122,10 @@ const {chromium}=require('playwright');
         // at a wall, so both follow-up cues can overlap a finishing blow.
         if (hero==='bron') m.f[0].x=850;
         const gap={siv:600,kira:640,volt:240,lyra:620,felix:240,ruta:795,bron:200,
-          aya:150,goro:560,kess:710,brig:reflectionGap||195};
+          aya:150,goro:560,kess:710,brig:reflectionGap||195,yara:320,tar:reply.special?525:220};
         m.f[1].x=m.f[0].x+(gap[hero]||170);
-        m.f[1].hp=({rin:25,zar:30,veya:28,siv:22,ulf:25,kira:23,volt:22,lyra:24,felix:23,ruta:25,bron:27,aya:30,goro:28,kess:25,brig:reflectionGap?28:24})[hero]||10;
+        m.f[1].hp=({rin:25,zar:30,veya:28,siv:22,ulf:25,kira:23,volt:22,lyra:24,felix:23,ruta:25,bron:27,aya:30,goro:28,kess:25,brig:reflectionGap?28:24,
+          yara:23,tar:reply.special?29:21})[hero]||10;
         const cleanse=hero==='veya' && reply.light;
         if (cleanse) m.f[0].hp=6;
         for (;tick<240 && !m.outro;tick++) {
@@ -136,6 +141,12 @@ const {chromium}=require('playwright');
           const bounce=[...timeline.values()].find(group=>group.includes('cannonBounce'));
           if (!bounce || bounce.includes('anchorReflect')!==(reflectionGap===480))
             throw Error('Expected simultaneous and staggered bounce/reflection mixes');
+        }
+        if (hero==='tar') {
+          const strike=[...timeline.values()].find(group=>group.includes('clawStrike'));
+          const caught=[...timeline.values()].some(group=>group.includes('clawCatch'));
+          if (!strike?.includes('clawHit') || caught!==!!reply.special)
+            throw Error('Expected both direct and empowered claw finishers');
         }
         const web=await render(timeline,{music:true});
         const local=await render(timeline,{music:true,local:true});

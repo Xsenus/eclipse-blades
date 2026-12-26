@@ -1,6 +1,6 @@
 'use strict';
 // Upgrade an installed build using the actual manifests of both releases.
-// Use FROM_FOX=1, FROM_STEAM=1, FROM_CIRCUS=1, FROM_NEON=1, FROM_NORTH=1, FROM_SANDS=1 or FROM_EMBER=1 to exercise the next release in the same harness.
+// Use FROM_FLEET=1, FROM_FOX=1, FROM_STEAM=1, FROM_CIRCUS=1, FROM_NEON=1, FROM_NORTH=1, FROM_SANDS=1 or FROM_EMBER=1 to exercise the next release in the same harness.
 // Requires Git history. The server only serves resources listed by the game.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -10,6 +10,7 @@ const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),prefix='/eclipse-blades/';
 const upgrades=[
+  ['fleet','d4281f7b0a52d5455babd06d2fdf5e2ac8fc279d',31,{spark:2,bigtop:2,spin:2,trail:2,skip:2,breakwater:1},'hunt','yara','canopy'],
   ['fox','61f1ef2ad7077e21df327bedc2990a4708e33b9e',29,{spark:2,bigtop:2,spin:2,trail:2,bell:1},'fleet','kess','flagship'],
   ['steam','ad5896d6370243c2e47e807e2c2d101709db7665',27,{spark:2,bigtop:2,spin:2,buffer:1},'fox','aya','shrine'],
   ['circus','68ee85d09f904a00c409f1320a215c972b1a5014',25,{spark:2,skid:2,bigtop:2,ace:1},'steam','ruta','depot'],

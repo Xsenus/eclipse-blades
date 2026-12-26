@@ -39,6 +39,9 @@ const cannonSpec={wind:.25, end:.7, offset:72, speed:960, radius:40, bounce:304,
   damage:15, boostDamage:25, push:225};
 const anchorSpec={guard:.1, close:.65, wind:.675, end:1.125, range:255, height:148, damage:24,
   push:430, launch:280, reflectRange:104, reflectSpeed:1320, reflectDamage:28};
+const falconSpec={wind:.175, end:.7, turn:.25, dive:.2, reach:800, radius:96, height:190, damage:23, push:260};
+const clawSpec={guard:.1, wind:.575, end:1.025, range:230, height:245, damage:21, airDamage:26,
+  boostWind:.775, boostDamage:29, advance:375, push:240, launch:560};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -132,7 +135,13 @@ const heroes = [
     special:'Рикошет', skill:'Стреляет ядром по дуге. После отскока от палубы урон растёт с 15 до 25. Перепрыгни ядро или поставь блок.' },
   { id:'brig', portrait:'p30', sheet:'f30', ability:'anchor', aiRange:anchorSpec.range,
     name:'Бриг', title:'Водолаз', color:'#54ffd8', speed:295, power:1,
-    special:'Волнорез', skill:'Бьёт якорем вблизи. Пока якорь светится, отражает ядро Кэсс на 28 урона. От удара и отражения спасает блок.' }
+    special:'Волнорез', skill:'Бьёт якорем вблизи. Пока якорь светится, отражает ядро Кэсс на 28 урона. От удара и отражения спасает блок.' },
+  { id:'yara', portrait:'p31', sheet:'f31', ability:'falcon', aiRange:falconSpec.reach+falconSpec.radius,
+    name:'Яра', title:'Сокольничая', color:'#ff8d4d', speed:350, power:1,
+    special:'Соколиный круг', skill:'Сокол перелетает врага и пикирует на метку на обратном пути. Уйди рывком или поставь блок.' },
+  { id:'tar', portrait:'p32', sheet:'f32', ability:'claw', aiRange:clawSpec.range,
+    name:'Тар', title:'Воин-ягуар', color:'#acf344', speed:344, power:1,
+    special:'Коготь', skill:'Бьёт снизу вверх и сильнее ранит в воздухе. Если при замахе отбить сокола, Тар бросится вперёд. Удар можно блокировать.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -165,7 +174,9 @@ const arenas = [
   {id:'shrine', name:'Мост фонарей', art:'a27', thumb:'thumbs/a27'},
   {id:'falls', name:'Нефритовый каскад', art:'a28', thumb:'thumbs/a28'},
   {id:'flagship', name:'Палуба флагмана', art:'a29', thumb:'thumbs/a29'},
-  {id:'haven', name:'Тихая гавань', art:'a30', thumb:'thumbs/a30'}
+  {id:'haven', name:'Тихая гавань', art:'a30', thumb:'thumbs/a30'},
+  {id:'canopy', name:'Над кронами', art:'a31', thumb:'thumbs/a31'},
+  {id:'cenote', name:'Лунное озеро', art:'a32', thumb:'thumbs/a32'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
@@ -304,6 +315,17 @@ const fleetLevels=[
     hint:'На «БОЙ!» подними якорь навстречу ядру Кэсс.',
     goal:'Попади отражённым ядром',report:m=>'Возвраты с попаданием · '+m.stats[0].returns,earned:m=>m.stats[0].returns>0}
 ];
+const huntLevels=[
+  {id:'swoop',title:'С высоты',player:'yara',enemy:'brig',stage:'canopy',startGap:320,
+    hint:'Выпусти сокола, пока Бриг стоит на месте.',
+    goal:'Попади соколом',report:m=>'Атаки сокола · '+m.stats[0].falcons,earned:m=>m.stats[0].falcons>0},
+  {id:'talon',title:'Взмах когтей',player:'tar',enemy:'kess',stage:'cenote',startGap:220,
+    hint:'Нажми молнию, пока Кэсс рядом.',
+    goal:'Попади Когтем',report:m=>'Удары Когтем · '+m.stats[0].claws,earned:m=>m.stats[0].claws>0},
+  {id:'ambush',title:'Из засады',player:'tar',enemy:'yara',stage:'canopy',startGap:525,openingCast:true,
+    hint:'На «БОЙ!» подними когти навстречу соколу.',
+    goal:'Попади после перехвата',report:m=>'С перехватом · '+m.stats[0].pounces,earned:m=>m.stats[0].pounces>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
@@ -316,7 +338,8 @@ const trialRoutes=[
   {id:'circus',title:'Лунный цирк',short:'Цирк',stages:circusLevels},
   {id:'steam',title:'Стальной экспресс',short:'Рельсы',stages:steamLevels},
   {id:'fox',title:'Лисьи огни',short:'Лисы',stages:foxLevels},
-  {id:'fleet',title:'Небесный флот',short:'Флот',stages:fleetLevels}
+  {id:'fleet',title:'Небесный флот',short:'Флот',stages:fleetLevels},
+  {id:'hunt',title:'Дикая охота',short:'Охота',stages:huntLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},

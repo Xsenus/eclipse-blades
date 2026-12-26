@@ -124,6 +124,8 @@ const sheetImage=hero=>battleImage(hero.sheet);
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  yara:[[107,85],[105,86],[119,85],[108,56],[78,61],[128,66],[129,125],[109,31],[78,25],[94,143],[125,87],[103,89],[63,106],[97,142],[47,104],[24,67],[102,50],[114,25],[97,17],[99,94]],
+  tar:[[113,83],[109,81],[114,79],[112,55],[75,55],[131,60],[131,123],[110,22],[76,20],[92,139],[127,84],[105,83],[58,97],[86,136],[50,94],[22,64],[127,91],[76,42],[106,12],[138,76]],
   kess:[[110,86],[105,87],[120,88],[111,58],[79,62],[128,67],[130,125],[112,31],[76,21],[90,144],[126,89],[107,89],[56,102],[94,143],[44,103],[22,73],[109,73],[111,86],[104,57],[100,81]],
   brig:[[104,82],[107,83],[123,83],[109,52],[72,57],[128,61],[128,127],[102,17],[68,15],[78,139],[131,84],[103,79],[52,100],[86,139],[30,98],[16,66],[53,13],[105,71],[125,133],[114,72]],
   aya:[[110,83],[109,83],[122,84],[110,55],[77,55],[131,64],[130,125],[112,23],[77,19],[91,144],[129,86],[103,87],[66,103],[100,143],[47,105],[23,67],[82,88],[65,97],[142,74],[111,51]],
@@ -174,6 +176,16 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if (p.hero.ability==='falcon') {
+        if (n+.000001<falconSpec.wind) return [16,-1.1];
+        return n<.345?[17,-.58]:n<.54?[18,-.28]:[19,.3];
+      }
+      if (p.hero.ability==='claw') {
+        if (n+1e-9<clawSpec.guard) return [16,-.2];
+        const strike=attackFor(p).wind;
+        if (n+1e-9<strike) return p.clawBoost?[19,-.13]:[17,-.85];
+        return n<strike+.24?[18,-1.4+(n-strike)*2.2]:[16,.08];
+      }
       if (p.hero.ability==='cannon') {
         if (n<.1) return [16,-1.1+n*8];
         if (n+1e-9<cannonSpec.wind) return [17,-.06];
@@ -1522,6 +1534,136 @@ for (let i=0;i<6;i++) {
 }
 const wrenchHead=new Path2D('M 31 -5 Q 40 -18 52 -11 L 42 -5 L 42 5 L 52 11 Q 40 18 31 5 Z');
 // Both weapons are drawn around a different hand position in each pose.
+// The bird banks at the position used by combat. Let the wing beats and
+// warning ring run off the same clock so they also freeze on hit stop.
+const pinion=new Path2D('M8 2 Q19 -26 8 -47 Q-4 -62 -49 -69 L-14 -52 L-52 -58 L-16 -43 L-48 -45 L-18 -30 L-43 -32 L-13 -14 L-27 -15 Q-19 0 8 2Z');
+const hawkBody=new Path2D('M-52 16 L-57 5 L-22 0 Q-11 -14 19 -14 Q37 -26 45 -6 L35 -4 Q20 18 -16 11 L-42 25 L-36 13Z');
+function huntingBird(r,color) {
+  const dive=r.returning,phase=clamp((r.elapsed-falconSpec.turn)/falconSpec.dive,0,1);
+  const beat=Math.cos(r.elapsed*34);
+  ctx.save();
+  ctx.translate(r.x,floorY-r.y);ctx.scale(r.dir,1);
+  ctx.rotate(dive?.2+.94*phase:-.42*(1-r.elapsed/falconSpec.turn));
+  ctx.lineJoin='round';
+  glow(0,0,80,color+'ad');
+  for (let i=-1;i<=1;i++) {
+    const y=9*i;
+    line(-58,y+8,-85-21*Math.sin(i+2.4),y+13,4,color+'bf');
+  }
+  function wing(back) {
+    ctx.save();
+    ctx.translate(back?10:-4,back?-6:0);
+    ctx.rotate(dive?-.8+phase*.57:beat*.22);
+    ctx.scale(back?.83:1,(back?.8:1)*(dive?.65:.36+.82*beat));
+    ctx.strokeStyle='#321525';ctx.lineWidth=6;ctx.stroke(pinion);
+    ctx.fillStyle=back?'#bc472e':'#f57929';ctx.fill(pinion);
+    ctx.strokeStyle=back?'#f78e45':'#ffe8a0';ctx.lineWidth=2;ctx.stroke(pinion);
+    for (let i=0;i<4;i++) line(4,-12-i*10,-21,-27-i*10,4,back?'#8b2c32':'#923025');
+    ctx.restore();
+  }
+  wing(true);
+  ctx.lineWidth=7;ctx.strokeStyle='#2c1425';ctx.stroke(hawkBody);
+  ctx.fillStyle='#ee7123';ctx.fill(hawkBody);
+  line(-11,9,23,4,9,'#ffe8ac');
+  ctx.fillStyle='#ffe379';ctx.beginPath();ctx.moveTo(38,-11);
+  ctx.quadraticCurveTo(54,-10,46,3);ctx.lineTo(36,-5);ctx.fill();
+  line(23,-12,36,-9,7,'#2d1430');line(29,-12,33,-12,3,'#fffaca');
+  if (dive) for (let y of [10,18]) {
+    line(4,y-5,29,y,5,'#ffe080');line(29,y,30,y+6,3,'#651832');
+  }
+  wing(false);ctx.restore();
+}
+function falconMark(r,color) {
+  const x=r.mark,w=falconSpec.radius;
+  const remaining=1-r.elapsed/(falconSpec.turn+falconSpec.dive);
+  ctx.save();ctx.translate(x,floorY);
+  ctx.beginPath();ctx.ellipse(0,0,w,14,0,0,TAU);
+  ctx.fillStyle=color+'54';ctx.fill();
+  ctx.lineWidth=4;ctx.strokeStyle=r.returning?'#fff0ad':color;ctx.stroke();
+  for (const side of [1,-1]) {
+    const start=side*w*(.28+.72*remaining);
+    line(start,-24,start-side*12,-11,5,'#ffe596');
+    line(start,-24,start+side*12,-23,4,'#ffe596');
+  }
+  ctx.restore();
+}
+const plumeBlade=new Path2D('M0 -5 Q38 -2 56 -22 Q47 7 0 6Z');
+function huntWeapon(p,frame,color) {
+  ctx.lineJoin='round';
+  if (p.hero.ability==='falcon') {
+    // Keep her hand free for the call and release.
+    if (frame>=16) {
+      if (frame<=17) glow(0,0,26,color+'dc');
+      return;
+    }
+    ctx.strokeStyle='#241028';ctx.lineWidth=6;ctx.stroke(plumeBlade);
+    ctx.fillStyle='#ffcb64';ctx.fill(plumeBlade);
+    ctx.strokeStyle='#fff7ca';ctx.lineWidth=1.5;ctx.stroke(plumeBlade);
+    line(6,0,35,-4,4,'#a94c32');
+    line(5,-11,5,11,5,'#ff9c32');line(6,-6,6,6,4,'#55efda');
+  } else {
+    const power=p.clawBoost || frame===18;
+    if (power) glow(15,0,45,color+'bb');
+    for (let i=-1;i<=1;i++) {
+      ctx.save();ctx.translate(3,i*6);ctx.scale(power?.95:.63,.52);ctx.rotate(.15*i);
+      ctx.strokeStyle='#24162a';ctx.lineWidth=6;ctx.stroke(plumeBlade);
+      ctx.fillStyle=power?'#e9ffa4':'#ffdf7d';ctx.fill(plumeBlade);
+      ctx.strokeStyle=power?color:'#ffb336';ctx.lineWidth=2;ctx.stroke(plumeBlade);
+      ctx.restore();
+    }
+  }
+}
+function clawRange(p,color) {
+  ctx.save();ctx.translate(p.x,floorY-p.y);ctx.scale(p.dir,1);
+  if (clawOpen(p)) {
+    const u=(p.time-clawSpec.guard)/(clawSpec.wind-clawSpec.guard);
+    ctx.beginPath();ctx.ellipse(0,-105,120,105,0,Math.PI,TAU);
+    ctx.strokeStyle=color+'99';ctx.lineWidth=4;ctx.stroke();
+    ctx.beginPath();ctx.ellipse(0,-105,120,105,0,Math.PI+Math.PI*u,TAU);
+    ctx.strokeStyle='#fbffce';ctx.lineWidth=5;ctx.stroke();
+    for (let i=-1;i<=1;i++) line(i*29,-220,i*24,-195,5,color);
+  } else if (p.clawBoost) {
+    for (let i=0;i<6;i++) {
+      const y=-30-i*25;
+      line(-28,y,-100-54*Math.sin(i*17+21*p.time),y+10,5,i%2?color:'#f9ffdd');
+    }
+  }
+  line(0,-2,clawSpec.range,-2,4,color+'c8');
+  ctx.restore();
+}
+function huntImpact({type,dir,seed},u,color) {
+  ctx.scale(dir,1);
+  if (type==='clawStrike' || type==='clawHit') {
+    if (type==='clawStrike') {
+      const rise=Math.min(1,u*3.5);
+      for(let i=-1;i<=1;i++) {
+        ctx.beginPath();ctx.moveTo(32+i*26,74);
+        ctx.quadraticCurveTo(149+i*28,46-110*rise,187+i*28,65-rise*258);
+        ctx.lineWidth=14;ctx.strokeStyle=color+'b8';ctx.stroke();
+        ctx.lineWidth=5;ctx.strokeStyle='#fffede';ctx.stroke();
+      }
+    }
+    glow(0,0,100,color+'a6');
+  }
+  const wind=type.endsWith('Wind') || type==='clawGuard';
+  const caught=type==='clawCatch';
+  if (caught || type==='falconHit') {
+    glow(0,0,134,color+'bf');
+    ctx.beginPath();ctx.arc(0,0,12+u*124,0,TAU);
+    ctx.lineWidth=7*(1-u);ctx.strokeStyle='#fff7bc';ctx.stroke();
+  }
+  if (wind) ctx.translate(45,-46);
+  const pieces=wind?6:caught?16:10;
+  for (let i=0;i<pieces;i++) {
+    const a=i*TAU/pieces+seed;
+    const r=wind?75*(1-u):15+u*(80+i%5*25);
+    ctx.save();ctx.translate(Math.cos(a)*r,Math.sin(a)*r+(wind?0:64*u*u));
+    ctx.rotate(a+u*2);
+    ctx.fillStyle=i%2?color:caught?'#ff9c3b':'#fff2a7';
+    ctx.beginPath();ctx.moveTo(-13,0);ctx.quadraticCurveTo(0,-10,13,0);
+    ctx.quadraticCurveTo(4,4,-13,0);ctx.fill();ctx.restore();
+  }
+}
 const anchorIron=new Path2D('M-9 -4 H11 V-20 H18 V-4 H53 Q52 -17 39 -23 L38 -16 L28 -34 L51 -34 L45 -29 Q67 -19 67 0 Q67 19 45 29 L51 34 L28 34 L38 16 L39 23 Q52 17 53 4 H18 V20 H11 V4 H-9Z');
 const gunBarrel=new Path2D('M-9 0 L-9 -11 L12 -12 L38 -14 L45 -17 V13 L34 10 L8 8 L4 17 L-6 15 L-4 4Z');
 function fleetWeapon(p,color,frame) {
@@ -1949,6 +2091,11 @@ function blade(p,frame,angle,color) {
     ctx.restore();
   }
   ctx.lineCap='round';
+  if (p.hero.ability==='falcon' || p.hero.ability==='claw') {
+    huntWeapon(p,frame,color);
+    ctx.restore();
+    return;
+  }
   if (p.hero.ability==='cannon' || p.hero.ability==='anchor') {
     fleetWeapon(p,color,frame);
     ctx.restore();
@@ -2094,7 +2241,7 @@ function fighterArt(p,t,mirror) {
   if (p.action==='hurt') ctx.rotate(-.12*Math.sin(Math.min(1,p.time/.24)*Math.PI));
   if (p.wheel && frame>=17) wheelFlight(p,color);
   else if (p.piston || p.action==='dash' ||
-      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor'].includes(p.hero.ability))) {
+      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw'].includes(p.hero.ability))) {
     glow(0,-78,123,color+'77');
     for (let i=1;i<=3;i++) {
       ctx.globalAlpha=.21/i;
@@ -2229,6 +2376,8 @@ function particles(effect) {
   ctx.globalAlpha=1-u;
   if (type.startsWith('tempo') || type.startsWith('sand')) {
     sandsEffect(effect,u,color);
+  } else if (type.startsWith('falcon') || type.startsWith('claw')) {
+    huntImpact(effect,u,color);
   } else if (type.startsWith('cannon') || type.startsWith('anchor')) {
     fleetImpact(effect,u,color);
   } else if (type.startsWith('chime') || type.startsWith('recall')) {
@@ -2837,6 +2986,40 @@ function northWeather(stage,t,dx) {
   ctx.restore();
 }
 const mapleLeaf=new Path2D('M0 7L-1 2L-8 2L-5 0L-9 -4L-3 -3L-2 -7L0 -4L3 -11L4 -3L9 -5L6 0L8 1L1 3Z');
+function huntWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  ctx.save();ctx.translate(-dx,0);
+  if (stage==='canopy') {
+    ctx.globalAlpha=.52+.22*Math.sin(t*1.6);
+    stageLight(699,112,133,'#ffc362b3');
+    // A distant flock rises out of the valley.
+    for (let i=0;i<7;i++) {
+      const x=1450-(t*34+i*29)%1700,y=155+19*Math.sin(i*6+t*.9)+i*6;
+      const wing=6*Math.sin(i*1.4+t*5);
+      line(x-9,y-wing,x,y,2.5,'#39151f');line(x,y,x+9,y-wing,2.5,'#39151f');
+    }
+    for(let i=0;i<23;i++) {
+      const x=(i*317+t*(28+i*2))%1370-50,y=(i*83+t*(31+i%4*15))%612-24;
+      ctx.beginPath();ctx.ellipse(x,y,7,2.3,i+t*2,0,TAU);
+      ctx.fillStyle=i%2?'#ffce5c':'#ff773b';ctx.fill();
+    }
+  } else {
+    ctx.globalAlpha=.63+.15*Math.sin(t*2);
+    stageLight(678,133,146,'#a0eeffbb');
+    // Moonlight breaks into little bands on the rippling water.
+    for (let i=0;i<34;i++) {
+      const y=434+i*73%136,x=677+Math.sin(11*i)*151+Math.sin(t*2+i)*10;
+      ctx.globalAlpha=.36+.33*Math.sin(4*t+i);
+      line(x-13,y,x+12+8*Math.cos(t+i),y,2.4,i%3?'#7ffaff':'#cdefff');
+    }
+    for (let i=0;i<31;i++) {
+      const x=i*461%1370-50+17*Math.cos(i+t),y=566-(i*33+t*23)%414;
+      ctx.globalAlpha=.54+.4*Math.cos(i+t*3);
+      ctx.fillStyle=i%2?'#a3ffd0':'#76ebff';ctx.fillRect(x,y,4,4);
+    }
+  }
+  ctx.restore();
+}
 function fleetWeather(stage,t,dx) {
   if (reduceWharfMotion.matches) return;
   ctx.save();ctx.translate(-dx,0);
@@ -2868,20 +3051,30 @@ function fleetWeather(stage,t,dx) {
 }
 function forestWeather(stage,t,dx) {
   if (reduceWharfMotion.matches) return;
+  // Both the lanterns and the mist move with the parallax layer.
+  const light=stillView?.stage.id===stage && stillView.dx===dx ? stageLight:glow;
   ctx.save();ctx.translate(-dx,0);
   if (stage==='shrine') {
-    // Wind-driven maple leaves tumble in front of the railing.
+    // The weather layer has an axis-aligned camera. Allow for the entire
+    // rotating leaf at each screen edge, including its antialiased fringe.
+    const m=ctx.getTransform();
+    const left=-m.e/m.a-16,right=(canvas.width-m.e)/m.a+16;
+    const top=-m.f/m.d-16,bottom=(canvas.height-m.f)/m.d+16;
     for (let i=0;i<24;i++) {
-      const v=i*2.64+t*(.97+i%3*.35);
       const y=(i*179+t*(49+i%8*7))%652-58;
-      const x=(i*437+83*t+32*Math.cos(v))%1710-246;
-      ctx.save();ctx.translate(x,y);ctx.rotate(v);
-      ctx.scale(.37+.57*Math.abs(Math.sin(v)),.85);
+      if (y<top || y>bottom) continue;
+      const v=i*2.64+t*(.97+i%3*.35),c=Math.cos(v);
+      const x=(i*437+83*t+32*c)%1710-246;
+      if (x<left || x>right) continue;
+      const s=Math.sin(v),w=.37+.57*Math.abs(s);
+      // Compose translation, rotation and scale in a single canvas call.
+      ctx.setTransform(m.a*c*w,m.d*s*w,-m.a*s*.85,m.d*c*.85,m.e+m.a*x,m.f+m.d*y);
       ctx.fillStyle=i%3===0?'#ffb354db':i%3===1?'#f04129bc':'#ff7829b3';
-      ctx.fill(mapleLeaf);ctx.restore();
+      ctx.fill(mapleLeaf);
     }
+    ctx.setTransform(m);
     ctx.globalAlpha=.6+.23*Math.sin(t*3);
-    for (const x of [312,658,975]) glow(x,438,35,'#ff944e99');
+    for (const x of [312,658,975]) light(x,438,35,'#ff944e99');
   } else {
     // Water runs over both cliff faces and breaks into ripples at the pool.
     for(const side of [-1,1]) {
@@ -2900,7 +3093,7 @@ function forestWeather(stage,t,dx) {
       }
       ctx.globalAlpha=1;
     }
-    glow(640,303,86,'#7fffff3d');
+    light(640,303,86,'#7fffff3d');
     for(let i=0;i<26;i++) {
       const x=i*547%1530-125+21*Math.sin(i+t);
       const y=565-(i*389+t*(22+i%6*4))%456;
@@ -3033,6 +3226,7 @@ function neonWeather(stage,t,dx) {
   ctx.restore();
 }
 function weather(stage,t,dx) {
+  if (stage==='canopy' || stage==='cenote') return huntWeather(stage,t,dx);
   if (stage==='flagship' || stage==='haven') return fleetWeather(stage,t,dx);
   if (stage==='shrine' || stage==='falls') return forestWeather(stage,t,dx);
   if (stage==='depot' || stage==='express') return railwayWeather(stage,t,dx);
@@ -3289,6 +3483,12 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
     include(p.gear?.x,gearSpec.radius);
     include(p.recall?.x,121);
     if (p.ball) include(p.ball.x,cannonSpec.radius);
+    if (p.falcon) {
+      include(p.falcon.x,76);
+      include(p.falcon.mark,falconSpec.radius);
+      include(p.falcon.turn,76);
+      peak=Math.max(peak,44);
+    }
     // Ignore the outgoing echo once it is moving away from the opponent.
     if (p.chimes) for (const wave of p.chimes) {
       if (!wave.spent && (match.f[1-p.side].x-wave.x)*wave.dir>=-chimeSpec.radius)
@@ -3322,7 +3522,7 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
   return {left,zoom:1280/width};
 }
 // Source Y where the far edge of the playable floor begins in each panorama.
-const boardEdges={flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
+const boardEdges={canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
 function paintPanorama(g,stage,bg,dx) {
   if (boardEdges[stage.id]) {
     const edge=boardEdges[stage.id];
@@ -3437,6 +3637,8 @@ function drawMatch(match,shake,portrait=false) {
   ctx.restore();
   for (const p of match.f) {
     const tint=matchTint(p,match);
+    if (p.falcon) falconMark(p.falcon,tint);
+    if (p.action==='special' && p.hero.ability==='claw' && !p.struck) clawRange(p,tint);
     if (p.action==='special' && p.hero.ability==='anchor' && !p.struck) anchorField(p,tint);
     if (p.recall) recallAnchor(p,tint);
     if (p.action==='special' && p.hero.ability==='slide') slideTrail(p,tint);
@@ -3474,6 +3676,7 @@ function drawMatch(match,shake,portrait=false) {
       sunShield(p,matchTint(p,match));
     if (p.trumpX!=null) fallingTrump(p,matchTint(p,match));
     for (const r of p.chimes) chimeWave(r,matchTint(p,match));
+    if (p.falcon) huntingBird(p.falcon,matchTint(p,match));
     if (p.ball) roundShot(p.ball,matchTint(p,match));
     if (p.gear) rollingGear(p.gear,matchTint(p,match));
     if (p.sandTime>0) sandClock(p);
