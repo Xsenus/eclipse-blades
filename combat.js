@@ -121,6 +121,7 @@ class Match {
   }
   parryResult(message,success) {
     if (this.goal!=='parry') return;
+    this.f[1].parryAttempt=null;
     this.say(this.f[0],message);
     if (this.drill) {
       this.tries++;
@@ -227,7 +228,8 @@ class Match {
       return;
     }
     if (!o.side && this.goal==='parry') {
-      this.parryResult(!blocking ? 'ПОЗДНО' : o.repeatGuard || o.time>attack.wind ? 'ОТПУСТИ БЛОК' : 'РАНО',false);
+      const missed=p.parryAttempt?.timedBlock ? 'УДЕРЖИВАЙ БЛОК':'ПОЗДНО';
+      this.parryResult(!blocking ? missed : o.repeatGuard || o.time>attack.wind ? 'ОТПУСТИ БЛОК' : 'РАНО',false);
     }
     if (attack.quake) {
       this.effect('ice',o,p.hero.color,o.x,0);
@@ -371,6 +373,7 @@ class Match {
       if (!['light','second'].includes(key)) p.comboTime=0;
       this.sound(moves[key].breaker ? 'heavy':'swing');
     }
+    if (p.side && key==='heavy' && this.goal==='parry') p.parryAttempt={timedBlock:false};
     this.set(p,key);
   }
   control(p,o,input,dt) {
@@ -403,6 +406,7 @@ class Match {
       const signal=attack.wind-warningTime;
       if (attack.breaker && p.time>=signal && p.time-dt<signal) this.sound('warning');
       const cue=attack.wind-parryWindow;
+      if (p.parryAttempt && p.time>=cue && o.action==='block' && o.time===0) p.parryAttempt.timedBlock=true;
       if (attack.breaker && p.time>=cue && p.time-dt<cue) this.sound('guardCue');
       if (p.time<attack.end) return;
     }
@@ -565,6 +569,10 @@ class Match {
     });
     this.advanceBeacons(dt);
     if (this.practice) {
+      // A hit or parry already settled the attempt. Count a whiff or interruption once.
+      if (b.parryAttempt && (b.struck || b.action!=='heavy')) {
+        this.parryResult(b.struck ? 'НУЖЕН БЛОК':'ДАЙ НАНЕСТИ УДАР',false);
+      }
       if (this.drill==='series') this.updateSeries();
       for (const p of this.f) {
         if (p.hp===0 || (p.action==='idle' && p.time>1.6)) p.hp=100;
