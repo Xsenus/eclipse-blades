@@ -1,0 +1,425 @@
+'use strict';
+
+const $=selector=>document.querySelector(selector);
+const screenEl=$('#screen'), overlay=$('#overlay'), game=$('#game'), backdrop=$('#backdrop');
+const save={music:54,fx:75,muted:false,shake:true,chapter:0,started:false,finals:[],level:1};
+const slot='eclipse-v1';
+try { Object.assign(save,JSON.parse(localStorage.getItem(slot))); } catch {}
+function persist() {
+  try { localStorage.setItem(slot,JSON.stringify(save)); } catch {}
+}
+const icons={
+  sound:'<path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/>',
+  mute:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/>',
+  expand:'<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>',
+  settings:'<path d="M10 2h4l.7 2.5 2 .9 2.4-1.2 2.2 3.4-1.8 2 .3 2.4 2 1.5-1.1 4-2.7.1-1.7 1.6-.4 2.4H8.1l-.4-2.4L6 17.6l-2.7-.1-1.1-4 2-1.5.3-2.4-1.8-2 2.2-3.4 2.4 1.2 2-.9z"/><circle cx="12" cy="12" r="3.5"/>',
+  story:'<path fill="currentColor" stroke="none" d="M6 3.5Q6 2 7.5 3l13 8q1.5 1 0 2l-13 8Q6 22 6 20z"/>',
+  duel:'<path d="M3 3l4 1 11 12-2 2L4 7zM14 19l5-5m-2 3 4 4M14 8l3-4 4-1-1 4-4 4M5 14l5 5m-3-2-4 4m3-5 3-3"/>',
+  versus:'<circle cx="9" cy="8" r="3.4"/><path d="M2 20v-2q0-5 7-5t7 5v2m-1-15q5 0 4 4-.4 2-3 2m2 3q4 1 4 5v1"/>',
+  training:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>',
+  arrow:'<path d="m9 5 7 7-7 7"/>',
+  back:'<path d="M21 12H3m7-7-7 7 7 7"/>',
+  controls:'<path d="M6 6h12q3 0 4 11 .2 5-6-1H8q-6 6-6 1Q3 6 6 6zM6 11h4m-2-2v4m7-1h.2M18 10h.2"/>',
+  close:'<path d="m5 5 14 14M5 19 19 5"/>',
+  pause:'<path stroke-width="4" d="M8 5v14m8-14v14"/>',
+  left:'<path d="m15 5-7 7 7 7"/>',
+  right:'<path d="m9 5 7 7-7 7"/>',
+  jump:'<path d="m5 14 7-7 7 7M12 7v14"/>',
+  block:'<path d="m12 2 8 3v6q0 6-8 11-8-5-8-11V5z"/>',
+  light:'<path d="m7 14 11-11 3-1-1 4L9 17m-5-5 8 8m-5-4-5 5"/>',
+  heavy:'<path d="m5 12 12-10h5v5L12 18m-9-8 11 11m-7-5-5 5m9-10 6-5"/>',
+  dash:'<path d="m4 5 7 7-7 7M13 5l7 7-7 7"/>',
+  special:'<path d="M14 2 4 14h7l-1 8 10-13h-7z"/>'
+};
+const icon=id=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${icons[id]}</svg>`;
+const roundBtn=(id,label,img=id)=>`<button class="round" data-do="${id}" aria-label="${label}" title="${label}">${icon(img)}</button>`;
+const btn=(id,label,primary=false,img='')=>`<button class="bar ${primary?'gold':''}" data-do="${id}">${img?icon(img):''}<span>${label}</span>${icon('arrow')}</button>`;
+const toolset=()=>`<div class="tools">${roundBtn('sound',save.muted?'Включить звук':'Выключить звук',save.muted?'mute':'sound')}${roundBtn('settings','Настройки')}${document.fullscreenEnabled ? roundBtn('expand','Полный экран'):''}</div>`;
+const helpBtn=`<button class="plain help" data-do="controls">${icon('controls')} Управление</button>`;
+const emblem=`<svg viewBox="0 0 300 64" class="emblem" fill="currentColor" aria-hidden="true">
+  <path d="M0 32l117-1 10 2H25zm300 0-117-1-10 2h102zM106 26l20 1 3 2zM194 26l-20 1-3 2z"/>
+  <path d="M144 11a21 21 0 0 0-8 37l2-4a18 18 0 0 1 6-33M156 11a21 21 0 0 1 8 37l-2-4a18 18 0 0 0-6-33"/>
+  <path d="M150 0l4 31 11 24-15-11-15 11 11-24zm-3 50 3 14 3-14-3-2z"/>
+  </svg>`;
+let view='',dialog='',mode='duel',ids=[0,5],arena=0,selecting=0,match=null;
+let sceneLine=0,ending=-1,previousDialog='',loadToken=0;
+const inputs=[{},{}], fingers=new Map();
+const taps=[{},{}];
+function clearInput() {
+  inputs[0]={};
+  inputs[1]={};
+  taps[0]={};
+  taps[1]={};
+  fingers.clear();
+  document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'));
+}
+function change(next,html,bg='cover') {
+  loadToken++;
+  view=next;
+  game.className=next;
+  clearInput();
+  backdrop.style.backgroundImage=bg ? 'url("assets/'+bg+'.webp")':'none';
+  canvas.hidden=view!=='fight';
+  screenEl.innerHTML=html;
+  closeDialog();
+}
+function closeDialog() {
+  dialog='';
+  overlay.hidden=true;
+  overlay.innerHTML='';
+  screenEl.inert=false;
+  syncMusic();
+}
+function home() {
+  match=null;
+  change('home',`<div class="top">${toolset()}</div>
+    <div class="menu">
+      <h1>${emblem}<span>Клинки</span><b>Затмения</b></h1>
+      <nav>${btn('story','Кампания',true,'story')}${btn('duel','Дуэль с ИИ',false,'duel')}${btn('versus','Два игрока',false,'versus')}${btn('training','Тренировка',false,'training')}</nav>
+    </div>${helpBtn}`);
+}
+function panel(name,title,content,closable=true) {
+  clearInput();
+  dialog=name;
+  screenEl.inert=true;
+  overlay.hidden=false;
+  overlay.innerHTML=`<div role="dialog" aria-label="${title}" class="panel ${name}">
+    ${closable?roundBtn('close','Закрыть','close'):''}<h2>${title}</h2>${content}</div>`;
+  syncMusic();
+}
+function controls() {
+  previousDialog=dialog;
+  const names=['Влево','Вправо','Прыжок','Блок','Удар','Тяжёлый удар','Рывок','Спецприём'];
+  panel('controls','Управление',`<div class="guide">
+    <div class="keys"><div>Приём<b>Игр. 1</b><b>Игр. 2</b></div>
+    ${names.map((name,i)=>`<div>${icon(actions[i])}${name}<kbd>${labels[0][i]}</kbd><kbd>${labels[1][i]}</kbd></div>`).join('')}</div>
+    <div class="tips"><h3>Бой до двух побед</h3>
+    <p>Нажми удар трижды для серии. Удар в прыжке достанет врага сверху.</p>
+    <p>Удерживай блок или нажми его прямо перед попаданием для парирования. Тяжёлый удар пробивает обычный блок.</p>
+    <p>Рывок даёт краткую неуязвимость. Укажи направление, чтобы отступить.</p>
+    <p>Спецприём стоит 60 энергии. Полоса под здоровьем станет золотой, когда он готов.</p>
+    <p>Пауза — Esc. Вдвоём можно играть на одной клавиатуре или сенсорном экране.</p></div></div>`);
+}
+function settings() {
+  previousDialog=dialog;
+  panel('settings','Настройки',`<div class="preferences">
+    ${[['music','Музыка'],['fx','Эффекты']].map(([key,text])=>`<label>${text}<input type="range" data-option="${key}" value="${save[key]}" min="0" max="100"><output>${save[key]}</output></label>`).join('')}
+    <label>Звук<input type="checkbox" data-option="muted" ${!save.muted?'checked':''}></label>
+    <label>Тряска камеры<input type="checkbox" data-option="shake" ${save.shake?'checked':''}></label>
+    </div>${btn('close','Готово',true)}`);
+}
+function pause() {
+  if (view!=='fight' || match.done) return;
+  panel('pause','Пауза',`${btn('close','Продолжить',true,'story')}${btn('retry','Начать заново')}${btn('controls','Управление')}${btn('settings','Настройки')}${btn('home','Главное меню')}`);
+}
+function campaign() {
+  mode='story';
+  change('campaign',`<header>${roundBtn('home','Главное меню','back')}<h2>Кампания</h2>${toolset()}</header>
+    <div class="chapters">
+    ${chapters.map((chapter,i)=>`<button class="chapter ${i===save.chapter?'current':''}" data-do="chapter:${i}" ${i>save.chapter?'disabled':''}>
+      <img src="assets/s${i+1}.webp" style="object-position:${[26,32,32,24,27][i]}% center"><span>Глава ${i+1}</span><strong>${chapter.title}</strong>
+      <small>${i>save.chapter?'Закрыто':i<save.chapter || save.choiceReady?'Пройдено':save.started?'Продолжить':'Начать'}</small></button>`).join('')}</div>
+    <footer>${difficulty()}<div class="endings">Открыто финалов <b>${save.finals.length} / 2</b></div>${btn('continue','К финалу',true)}</footer>`, 's0');
+  const next=$('[data-do="continue"]');
+  if (!save.finals.length && !save.choiceReady) {
+    next.querySelector('span').textContent=save.started?'Продолжить':'Начать';
+  }
+}
+let chapterIndex=0;
+function startChapter(i) {
+  chapterIndex=i;
+  save.started=true;
+  persist();
+  sceneLine=0;
+  ending=-1;
+  ids=[0,chapters[i].enemy];
+  arena=chapters[i].stage;
+  scene();
+}
+function scene() {
+  const chapter=chapters[chapterIndex];
+  const choice=ending===-2;
+  const current=choice ? endingIntro:ending>=0 ? endings[ending][sceneLine]:chapter.lines[sceneLine];
+  const [pic,speaker,text]=current;
+  const title=choice ? 'Последний выбор':ending>=0 ? 'Эпилог':`Глава ${chapterIndex+1} · ${chapter.title}`;
+  const last=ending>=0 && sceneLine===1;
+  change('scene',`<header>${roundBtn('campaign','К главам','back')}<span>${title}</span>
+    ${ending===-1?'<button class="plain" data-do="battle">К бою '+icon('dash')+'</button>':''}</header>
+    <article><div><h3>${speaker}</h3><p>${text}</p></div>
+    <aside>${choice ? btn('final:0','Отпустить',true)+btn('final:1','Остаться'):btn('next',last?'К главам':'Далее',true)}</aside></article>`,'s'+pic);
+}
+function nextScene() {
+  if (ending===-2) return;
+  sceneLine++;
+  if (ending>=0 && sceneLine>=2) campaign();
+  else if (ending===-1 && sceneLine>=chapters[chapterIndex].lines.length) launch();
+  else scene();
+}
+function difficulty() {
+  return `<div class="level"><small>Сложность</small><button data-do="level">${levels[save.level]} ${icon('arrow')}</button></div>`;
+}
+function select() {
+  const hero=heroes[ids[selecting]];
+  const player=mode==='versus'?'Игрок '+(selecting+1):selecting ? 'Соперник':'Ваш боец';
+  change('select',`<header>${roundBtn('home','Назад','back')}<h2>${modes[mode]}</h2>${toolset()}</header>
+    <div class="choices"><div class="roster">
+      <div class="tabs">${ids.map((id,i)=>`<button class="${i===selecting?'active':''}" data-do="player:${i}">${mode==='versus'?'Игрок '+(i+1):i?'Соперник':'Ваш боец'} <b>${heroes[id].name}</b></button>`).join('')}</div>
+      <div class="faces">${heroes.map((h,i)=>`<button class="face ${ids[selecting]===i?'picked':''}" data-do="hero:${i}">
+        <img src="assets/p${i}.webp"><span>${h.name}</span>${ids.map((id,j)=>id===i?'<b class="mark m'+j+'">'+(j+1)+'</b>':'').join('')}</button>`).join('')}</div>
+    </div>
+    <div class="profile" style="--hero:${hero.color}">
+      <img src="assets/p${ids[selecting]}.webp">
+      <div><small>${player} · ${hero.title}</small><h2>${hero.name}</h2>
+      <h3>${icon('special')}${hero.special}</h3><p>${hero.skill}</p></div>
+    </div></div>
+    <footer>${mode==='duel'?difficulty():helpBtn}${btn('arena','Выбор арены',true)}</footer>`, 'a'+arena);
+}
+function stages() {
+  change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${toolset()}</header>
+    <div class="maps">${arenas.map((name,i)=>`<button class="${i===arena?'picked':''}" data-do="stage:${i}"><img src="assets/a${i}.webp"><span>${name}</span></button>`).join('')}</div>
+    <footer><h3>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</h3>${btn('battle','Начать бой',true,'duel')}</footer>`, 'a'+arena);
+}
+function pad(i) {
+  return `<div class="pad pad${i}">${actions.map((action,k)=>`<button data-control="${action}" data-side="${i}" class="padkey ${action}" aria-label="${action}">${icon(action)}<small>${labels[i][k]}</small></button>`).join('')}</div>`;
+}
+function duelBanner() {
+  return `<div class="duelBanner">${ids.map(id=>`<div><img src="assets/p${id}.webp"><b>${heroes[id].name}</b><small>${heroes[id].special}</small></div>`).join('<em>VS</em>')}</div>`;
+}
+async function launch() {
+  change('loading',`<div class="loadingText">${emblem}<h2>${arenas[arena]}</h2><p>Подготовка арены…</p></div>`,'a'+arena);
+  const token=loadToken;
+  const sprites=['a'+arena,...ids.map(id=>'f'+id),...ids.map(id=>'p'+id)].map(loadArt);
+  try {
+    await Promise.all(sprites.map(img=>img.decode()));
+  } catch {
+    if (token===loadToken) {
+      for (const key in art) if (!ready(art[key])) delete art[key];
+      panel('error','Ошибка загрузки',btn('battle','Повторить',true)+btn('home','Главное меню'),false);
+    }
+    return;
+  }
+  if (loadToken!==token) return;
+  match=new Match(mode,ids,arena,save.level,sound);
+  change('fight',`<div class="battleTools">${roundBtn('pause','Пауза','pause')}</div>${duelBanner()}
+    ${mode==='training'?'<div class="lesson"></div>':''}
+    <div id="pads" class="${mode==='versus'?'double':''}">${pad(0)}${mode==='versus'?pad(1):''}</div>`,'a'+arena);
+  drawMatch(match,save.shake);
+  if (document.hidden) pause();
+}
+function results() {
+  const win=match.winner===0;
+  const story=mode==='story';
+  const title=mode==='versus'?'Победа игрока '+(match.winner+1):win?'Победа':'Поражение';
+  if (story && win) {
+    save.chapter=Math.max(save.chapter,Math.min(chapterIndex+1,4));
+    if (chapterIndex===4) save.choiceReady=true;
+    persist();
+  }
+  panel('result',title,`<div class="score">${heroes[ids[0]].name} <strong>${match.wins.join(' : ')}</strong> ${heroes[ids[1]].name}</div>
+    ${story && win?btn('after',chapterIndex===4?'Финал':'Следующая глава',true):btn('retry','Реванш',true)}
+    ${story ? btn('campaign','К главам'):btn('select','Выбрать бойцов')}${btn('home','Главное меню')}`,false);
+}
+function dismiss() {
+  if (['error','result'].includes(dialog)) return;
+  if (['controls','settings'].includes(dialog) && previousDialog==='pause') pause();
+  else closeDialog();
+}
+function back() {
+  if (dialog) dismiss();
+  else if (view==='fight') pause();
+  else if (view==='stages') select();
+  else if (view==='scene') campaign();
+  else if (view!=='home') home();
+}
+function refreshSound() {
+  const button=$('[data-do="sound"]');
+  if (button) button.outerHTML=roundBtn('sound',save.muted?'Включить звук':'Выключить звук',save.muted?'mute':'sound');
+  syncMusic();
+  persist();
+}
+function finalChoice() {
+  ending=-2;
+  scene();
+}
+function activate(command) {
+  const [action,index]=command.split(':');
+  const n=Number(index);
+  switch (action) {
+    case 'home': home(); break;
+    case 'expand':
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen().catch(()=>{});
+      break;
+    case 'sound': save.muted=!save.muted; refreshSound(); break;
+    case 'controls': controls(); break;
+    case 'settings': settings(); break;
+    case 'close': dismiss(); break;
+    case 'pause': pause(); break;
+    case 'story':
+    case 'campaign': campaign(); break;
+    case 'chapter': startChapter(n); break;
+    case 'continue':
+      if (save.choiceReady || save.finals.length) finalChoice();
+      else startChapter(save.chapter);
+      break;
+    case 'next': nextScene(); break;
+    case 'after':
+      if (chapterIndex===4) finalChoice();
+      else startChapter(chapterIndex+1);
+      break;
+    case 'final':
+      ending=n;
+      sceneLine=0;
+      if (!save.finals.includes(n)) save.finals.push(n);
+      persist();
+      scene();
+      break;
+    case 'level':
+      save.level=(save.level+1)%3;
+      persist();
+      $('.level').outerHTML=difficulty();
+      break;
+    case 'duel':
+    case 'versus':
+    case 'training':
+      mode=action;
+      ids=[0,mode==='training' ? 3:5];
+      selecting=0;
+      arena=0;
+      select();
+      break;
+    case 'player': selecting=n; select(); break;
+    case 'hero':
+      ids[selecting]=n;
+      select();
+      break;
+    case 'select': select(); break;
+    case 'arena': stages(); break;
+    case 'stage': arena=n; stages(); break;
+    case 'retry':
+    case 'battle': launch(); break;
+  }
+}
+game.addEventListener('click',event=>{
+  const button=event.target.closest('[data-do]');
+  if (button && !button.disabled) {
+    enableSound();
+    sound('click');
+    activate(button.dataset.do);
+  } else if (event.target===overlay) dismiss();
+});
+game.addEventListener('pointerover',event=>{
+  if (event.pointerType==='mouse' && event.target.closest('.bar') && !event.relatedTarget?.closest('.bar')) sound('tick');
+});
+game.addEventListener('input',event=>{
+  const el=event.target,key=el.dataset.option;
+  if (!key) return;
+  save[key]=el.type==='range'?Number(el.value):key==='muted'?!el.checked:el.checked;
+  if (el.type==='range') el.nextElementSibling.value=el.value;
+  refreshSound();
+});
+function keyState(side,action,down) {
+  inputs[side][action]=down;
+  if (down && match.intro<=0 && match.outro<=0) taps[side][action]=true;
+  const button=$('[data-side="'+side+'"][data-control="'+action+'"]');
+  if (button) button.classList.toggle('held',down);
+}
+function keyboard(event) {
+  const down=event.type==='keydown';
+  if (down && event.repeat) return;
+  if (down) enableSound();
+  if (event.code==='Escape' && down) {
+    back();
+    return;
+  }
+  if (view!=='fight' || dialog) return;
+  mappings.forEach((map,side)=>{
+    const k=map.indexOf(event.code);
+    if (k<0 || (side && mode!=='versus')) return;
+    event.preventDefault();
+    keyState(side,actions[k],down);
+  });
+}
+window.addEventListener('keydown',keyboard);
+window.addEventListener('keyup',keyboard);
+game.addEventListener('pointerdown',event=>{
+  const button=event.target.closest('[data-control]');
+  if (!button || dialog) return;
+  event.preventDefault();
+  enableSound();
+  button.setPointerCapture(event.pointerId);
+  const pair=[Number(button.dataset.side),button.dataset.control];
+  fingers.set(event.pointerId,pair);
+  keyState(...pair,true);
+});
+function release(event) {
+  const pair=fingers.get(event.pointerId);
+  if (pair) keyState(...pair,false);
+  fingers.delete(event.pointerId);
+}
+game.addEventListener('lostpointercapture',release);
+game.addEventListener('pointerup',release);
+game.addEventListener('pointercancel',release);
+game.addEventListener('contextmenu',e=>e.preventDefault());
+function blurGame() {
+  clearInput();
+  if (view==='fight' && !dialog) pause();
+}
+window.addEventListener('blur',blurGame);
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden) blurGame();
+  syncMusic();
+});
+const effects=$('#effects'),fx=effects.getContext('2d');
+function resize() {
+  effects.width=game.clientWidth;
+  effects.height=game.clientHeight;
+}
+window.addEventListener('resize',resize);
+function embers(t) {
+  const w=effects.width,h=effects.height;
+  fx.clearRect(0,0,w,h);
+  for (let i=0;i<65;i++) {
+    const x=(w*1.3+i*149.47-t*(10+i%7))%w;
+    const y=h-((i*183.7+t*(12+i%23))%h);
+    const size=(1+i%3)*h/1050;
+    fx.fillStyle=i%5 ? '#ff9c43':'#9eefff';
+    fx.globalAlpha=(.45+.38*Math.sin(i+t*2))*(x<w*.4 ? .35:1);
+    fx.fillRect(x,y,size*1.6,size);
+  }
+}
+let last=0,acc=0;
+function animate(now) {
+  const elapsed=Math.min(.075,(now-last)/1000);
+  last=now;
+  if (view==='fight' && !dialog) {
+    acc+=elapsed;
+    while (acc>=1/120) {
+      if (match.freeze>0 || match.intro>0 || match.outro>0) match.step(1/120,inputs);
+      else {
+        match.step(1/120,[{...inputs[0],...taps[0]},{...inputs[1],...taps[1]}]);
+        taps[0]={};
+        taps[1]={};
+      }
+      acc-=1/120;
+    }
+    drawMatch(match,save.shake);
+    if (mode==='training') {
+      const message=['Начни движение','Нанеси удар','Выполни тяжёлый удар','Поставь блок','Сделай рывок','Подпрыгни','Примени спецприём','Приёмы изучены · Свободный бой'][match.lesson];
+      const key=['A / D','F','G','S','R','W','H',''][match.lesson];
+      const text=key ? key+'  ·  '+message:message;
+      const lesson=$('.lesson');
+      if (lesson.textContent!==text) {
+        lesson.textContent=text;
+        document.querySelectorAll('.padkey').forEach(button=>{
+          button.classList.toggle('hint',key.includes(button.textContent));
+        });
+      }
+    }
+    if (match.done) results();
+  } else if (view==='home' || view==='scene') embers(now/1000);
+  requestAnimationFrame(animate);
+}
+resize();
+home();
+requestAnimationFrame(animate);
