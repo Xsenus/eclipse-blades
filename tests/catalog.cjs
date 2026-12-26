@@ -26,7 +26,7 @@ const assert=require('node:assert/strict');
       for(const list of [heroes,arenas,chapters]) {
         if (new Set(list.map(o=>o.id)).size!==list.length) throw Error('Duplicate id');
       }
-      const keys=[...arenas.map(a=>a.art),...heroes.flatMap(h=>[h.portrait,h.sheet]),...chapters.map(c=>c.cover)];
+      const keys=[...heroes.map(h=>'thumbs/'+h.portrait),...arenas.map(a=>a.art),...heroes.flatMap(h=>[h.portrait,h.sheet]),...chapters.map(c=>c.cover)];
       await Promise.all(keys.map(k=>loadArt(k).decode()));
       for(const h of heroes) {
         const sheet=art[h.sheet];
@@ -38,7 +38,7 @@ const assert=require('node:assert/strict');
     });
     for(const [width,height] of [[1280,720],[320,568],[390,844],[844,390]]) {
       await p.setViewportSize({width,height});
-      for(const n of [6,7,8]) {
+      for(const n of [6,7,8,9]) {
         await p.evaluate(n=>{
           for(const [list,source] of [[heroes,realHeroes],[arenas,realArenas]]) {
             list.splice(0,list.length,...source.slice(0,n));
@@ -51,8 +51,9 @@ const assert=require('node:assert/strict');
           const last=get(n-1);
           const box=await last.boundingBox();
           assert(box.width>32 && box.height>32 && box.y+box.height<=height && box.x+box.width<=width);
+          const rows=n>8?3:2;
           const vertical=type==='stage' && width<height;
-          await get(n-1-(vertical?2:Math.ceil(n/2))).focus();
+          await get(n-1-(vertical?rows:Math.ceil(n/rows))).focus();
           await p.keyboard.press('ArrowDown');
           assert(await last.evaluate(el=>el===document.activeElement));
           await last.tap();
@@ -60,7 +61,7 @@ const assert=require('node:assert/strict');
           if(type==='hero') await tap('arena');
         }
       }
-      console.log('6/7/8',width,'OK');
+      console.log('6/7/8/9',width,'OK');
     }
     for(const finals of [[],[0],[0,1]]) {
       const old={chapter:finals.length?4:3,started:true,records:[1,4,8],finals,choiceReady:!!finals.length};
