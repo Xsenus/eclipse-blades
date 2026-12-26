@@ -1026,7 +1026,11 @@ function stormMenu() {
     <div class="trialRules"><div><b class="compactRoute">${route.title}</b>1 раунд · ${stormRules.time} с · ${stormRules.energy} энергии</div>
     <div class="starCount">${icon('star')}${route.stages.filter(t=>grade(t)===2).length} / ${route.stages.length}</div></div>
     <div class="trials">${cards}</div>
-    <footer>${difficulty()}${helpBtn}</footer>`,arenaPreview(arenas[arenaIndex(route.stages[0].stage)]));
+    <footer>${difficulty()}
+      <button class="routeKey" data-do="findRoute" aria-haspopup="dialog">
+        ${icon('find')}Все серии <b>${trialRoutes.length}</b>
+      </button>
+      ${helpBtn}</footer>`,arenaPreview(arenas[arenaIndex(route.stages[0].stage)]));
   const rail=$('.routeTabs');
   const prev=$('.routePrev'),next=$('.routeNext');
   const update=()=>{
@@ -1082,6 +1086,56 @@ function centerTrialRoute() {
   const first=clamp(index-Math.floor(shown/2),0,count-shown);
   rail.scrollLeft=first===count-shown?rail.scrollWidth:rail.children[first].offsetLeft;
   rail.onscroll();
+}
+function openRoutePicker() {
+  const normalize=text=>text.toLowerCase().replaceAll('ё','е');
+  // Keep the active route and unfinished runs handy, then show recent releases.
+  // All results are text. Only choosing a route requests its scenery and rivals.
+  const items=trialRoutes.slice().reverse().map(r=>{
+    const wins=r.stages.filter(grade).length;
+    const stars=r.stages.filter(t=>grade(t)===2).length;
+    const total=r.stages.length;
+    const players=[...new Set(r.stages.map(t=>heroes[heroIndex(t.player)].name))];
+    const details=r.stages.flatMap(t=>[t.title,heroes[heroIndex(t.enemy)].name,arenas[arenaIndex(t.stage)].name]);
+    const names=normalize([r.title,r.short,r.id].join(' '));
+    const terms=normalize([names,...players,...details].join(' '));
+    const rank=r===route?0:wins && wins<total?1:2;
+    return {r,wins,stars,total,players,details,names,terms,rank};
+  }).sort((a,b)=>a.rank-b.rank);
+  const hint='Серия, боец или арена';
+  panel('finder','Все серии',`
+    <span role="status" aria-live="polite"></span>
+    <input type="search" aria-label="${hint}" placeholder="${hint}" enterkeyhint="go"
+      autocapitalize="off" autocomplete="off" spellcheck="false" aria-controls="routeMatches">
+    <div id="routeMatches" class="finderResults" role="group" aria-label="Серии испытаний"></div>`);
+  $('.finder').classList.add('routePicker');
+  const field=$('.routePicker input'),status=$('.routePicker [role=status]'),list=$('#routeMatches');
+  function result({r,wins,stars,total,players,details,names},words) {
+    // If a level or an opponent matched, show why this series was found.
+    const visible=names+' '+normalize(players.join(' '));
+    const missing=words.find(word=>!visible.includes(word));
+    const caption=missing?details.find(text=>normalize(text).includes(missing)):players.join(' и ');
+    const color=wins===total?'#81efc5':wins?'var(--blue)':'#52687d';
+    return `<button data-do="pickRoute:${r.id}" aria-pressed="${r===route}" style="--tint:${color}"
+      aria-label="${r.title}, ${caption}, пройдено ${wins} из ${total}, звёзд ${stars} из ${total}">
+      <span>${r.title}<small>Пройдено ${wins}/${total} · ${caption}</small></span>
+      <b class="routeScore ${stars?'earned':''}">${icon('star')}${stars}/${total}</b>
+    </button>`;
+  }
+  function filter() {
+    const words=normalize(field.value.trim()).split(/\s+/);
+    // Enter should prefer the route name to a match inside another route.
+    const byName=item=>words.every(word=>item.names.includes(word));
+    const found=items.filter(item=>words.every(word=>item.terms.includes(word)))
+      .sort((a,b)=>byName(b)-byName(a));
+    status.textContent=found.length+' / '+items.length;
+    list.innerHTML=found.map(item=>result(item,words)).join('') || '<p>Серии не найдены. Попробуй другое название.</p>';
+    list.scrollTop=0;
+  }
+  field.addEventListener('input',filter);
+  filter();
+  fitFinder();
+  field.focus({preventScroll:true});
 }
 function playTrial(i) {
   if (!canPlay(i)) return;
@@ -1780,7 +1834,7 @@ function dismiss() {
   }
   if (dialog==='finder') {
     closeDialog();
-    $('header [data-do^="find:"]')?.focus({preventScroll:true});
+    $('header [data-do^="find:"],.routeKey')?.focus({preventScroll:true});
     return;
   }
   if (['attackBuffer','stickOptions','tapOptions'].includes(dialog)) return settings();
@@ -1910,6 +1964,13 @@ function activate(command) {
       closeDialog();
       break;
     case 'storm': stormMenu(); break;
+    case 'findRoute': openRoutePicker(); break;
+    case 'pickRoute':
+      if (dialog==='finder' && view==='storm') {
+        activate('route:'+index);
+        $('.routeTabs [aria-pressed=true]').focus({preventScroll:true});
+      }
+      break;
     case 'route':
       route=trialRoutes.find(r=>r.id===index)||route;
       save.trialRoute=route.id;

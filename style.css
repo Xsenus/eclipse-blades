@@ -1497,3 +1497,37 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .pageLinks button{min-height:50px;padding:4px;gap:6px;grid-template-columns:30px minmax(0,1fr)}
   .pageLinks small{font-size:12px}
 }
+
+/* Quick access to every series, including partially cleared runs. */
+.storm footer{gap:clamp(6px,1vw,16px);flex-wrap:nowrap}
+.routeKey{
+  min-height:44px;padding:.4em .85em;gap:.5em;border:1px solid #62cfeacc;
+  border-radius:.55em;background:linear-gradient(110deg,#114760,#122439);
+  color:#edfbff;white-space:nowrap;font-size:clamp(13px,1em,22px);
+}
+.routeKey svg{color:#8ef0ff}
+.routeKey b{
+  padding:.14em .38em;color:#a5f4ff;background:#061724a3;border-radius:.3em;
+  font:1em Russo,Arial,sans-serif;
+}
+.storm .level button,.storm .help{min-height:44px}
+@media(max-width:620px){
+  .storm .level small{display:none}
+  .routeKey{font-size:13px;padding-inline:.55em;gap:.36em}
+}
+@media(max-width:520px){
+  .storm footer .help{
+    font-size:0;width:44px;height:44px;border-radius:50%;
+    background:#08192c;border:1px solid var(--edge);
+  }
+  .storm footer .help svg{width:23px;height:23px}
+}
+.routePicker .finderResults button{gap:6px;padding:.5em .56em}
+.routePicker .finderResults span{font:clamp(14px,4vw,16px) Russo,Arial,sans-serif}
+.routePicker .finderResults small{font:12px/1.35 Inter,Arial,sans-serif}
+.routeScore{
+  display:flex;align-items:center;gap:.32em;white-space:nowrap;padding:.4em .45em;
+  font:14px Russo,Arial,sans-serif;border-radius:6px;background:#030d1b80;color:#bad6e9;
+}
+.routeScore.earned{color:#ffd58b}
+.routeScore.earned svg{color:var(--sun)}
