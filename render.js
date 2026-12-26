@@ -130,6 +130,8 @@ const sheetImage=hero=>battleImage(hero.sheet);
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  eliza:[[113,72],[108,76],[109,72],[99,36],[41,49],[136,58],[127,142],[120,23],[67,16],[109,140],[59,77],[36,94],[100,52],[78,143],[96,99],[123,31],[46,63],[106,33],[137,70],[99,42]],
+  grim:[[123,94],[114,80],[116,79],[109,40],[24,45],[138,64],[131,139],[131,18],[72,11],[90,138],[135,79],[121,86],[108,63],[70,141],[91,109],[111,47],[85,138],[102,71],[79,16],[135,76]],
   zoe:[[107,60],[108,65],[102,85],[105,52],[54,89],[139,60],[117,140],[122,22],[73,12],[77,142],[140,89],[114,83],[115,56],[26,142],[62,107],[103,21],[30,59],[125,115],[140,128],[125,68]],
   roc:[[113,43],[113,45],[104,82],[107,36],[52,73],[137,41],[129,134],[123,16],[85,13],[69,139],[134,77],[107,79],[104,58],[73,139],[89,98],[118,64],[111,95],[60,100],[102,10],[91,27]],
   nefra:[[107,86],[108,86],[116,87],[118,58],[72,73],[127,67],[126,127],[111,33],[75,18],[88,143],[121,88],[96,91],[113,82],[91,143],[128,64],[133,71],[114,142],[63,94],[131,77],[123,35]],
@@ -196,6 +198,14 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if (p.hero.ability==='flock') {
+        const t=n+1e-9;
+        return [t<.15?16:t<flockSpec.wind?17:t<.50?18:19,0];
+      }
+      if (p.hero.ability==='vaultFall') {
+        const t=n+1e-9;
+        return [t<.20?16:t<vaultSpec.wind?17:t<.68?18:19,0];
+      }
       if (p.hero.ability==='graffiti') {
         const t=n+1e-9;
         return [t<.15?16:t<graffitiSpec.wind?17:t<.55?18:19,0];
@@ -1808,6 +1818,95 @@ function templeImpact({type,dir,seed},u,c) {
 // The inner ellipse and outer rim use the actual two damage radii.
 const thunderGlyph=new Path2D('M5 -28L-20 4H-3L-8 30L20 -5H3L14 -28Z');
 const skyBolt=new Path2D('M-12 -805L44 -605L9 -620L56 -430L10 -447L34 -312L-18 -243L26 -254L-17 -115L5 -128L0 0 M31 -310L124 -410L112 -378L178 -450 M-12 -120L-108 -226L-94 -218L-151 -314');
+// The swarm flaps around one collision centre. Keep the leading bat level.
+const nocturneWing=new Path2D('M0 0Q11 -21 33 -17Q24 -12 27 -2Q17 -7 15 4Q8 0 3 9Z');
+const nocturneStone=new Path2D('M-41 -10L-25 -34L9 -40L35 -23L43 9L23 31L-9 40L-32 25Z');
+const stoneFacet=new Path2D('M-41 -10L-25 -34L9 -40L35 -23L15 -25L-7 -5L-26 -9L-32 25Z');
+const stoneRune=new Path2D('M-16 -33L-6 -17L14 -13L2 1L11 22L0 34M2 1L-20 4L-26 17M14 -13L31 -18');
+function nightBat(x,y,t,size,c) {
+  ctx.save();ctx.translate(x,y);ctx.scale(size,size);
+  ctx.strokeStyle=c;ctx.fillStyle='#210b29';ctx.lineWidth=3;
+  const flap=.21+.91*Math.sin(t*27);
+  for (const sign of [-1,1]) {
+    ctx.save();ctx.scale(sign,flap);ctx.fill(nocturneWing);ctx.stroke(nocturneWing);ctx.restore();
+  }
+  ctx.beginPath();ctx.ellipse(0,0,6,10,0,0,TAU);ctx.fill();
+  line(-3,-3,4,-3,3,'#ffda87');
+  ctx.restore();
+}
+function flockFlight(r,c) {
+  ctx.save();ctx.translate(r.x,floorY-r.y);ctx.scale(r.dir,1);
+  glow(0,0,92,c+'de');
+  for (let j=5;j>=0;j--) {
+    const y=j?Math.sin(j*2.4+r.elapsed*13)*(24+5*j):0;
+    const x=j?25-j*14:24;
+    line(x-44,y,x,y,5,c+'bc');
+    nightBat(x,y,r.elapsed+j*.16,j ? .63:1,c);
+  }
+  ctx.restore();
+}
+function vaultStone(t,c) {
+  ctx.save();ctx.rotate(t*9);
+  glow(0,0,78,c);
+  ctx.lineJoin='round';ctx.lineWidth=5;ctx.strokeStyle=c;ctx.stroke(nocturneStone);
+  ctx.fillStyle='#1c1d35';ctx.fill(nocturneStone);
+  ctx.fillStyle='#68758b';ctx.fill(stoneFacet);
+  ctx.lineWidth=6;ctx.stroke(stoneRune);
+  ctx.lineWidth=2;ctx.strokeStyle='#fffbe5';ctx.stroke(stoneRune);
+  ctx.restore();
+}
+function vaultFlight(r,c) {
+  ctx.save();ctx.translate(r.x,floorY-r.y);ctx.scale(r.dir,1);
+  ctx.rotate(Math.atan2(1200*r.progress-430,Math.abs(r.end-r.start)));
+  for (let i=-1;i<=1;i++) line(-89+i*16,i*23,0,i*14,9,c+'a2');
+  vaultStone(r.elapsed,c);
+  ctx.restore();
+}
+function nocturneTell(p,c) {
+  ctx.save();ctx.translate(0,floorY);
+  if (p.hero.ability==='flock') {
+    const end=clamp(p.x+p.dir*flockSpec.reach,30,1250);
+    for (let dx=80;dx<Math.abs(end-p.x);dx+=39) {
+      const x=p.x+p.dir*dx;
+      line(x,-flockSpec.y,x+p.dir*16,-flockSpec.y,4,c+'ce');
+    }
+  } else {
+    const r=p.rock || vaultPath(p.x,p.dir);
+    for (let j=1;j<20;j++) {
+      const u=j/20;
+      if (u<=r.progress) continue;
+      const x=r.start+(r.end-r.start)*u,y=-(1-u)*(170+600*u);
+      line(x-3,y,x+3,y,5,c);
+    }
+    const lo=Math.max(0,r.end-vaultSpec.ground),hi=Math.min(1280,r.end+vaultSpec.ground);
+    line(lo,0,hi,0,14,'#10243a');line(lo,0,hi,0,7,c);
+    line(lo,3,lo,-19,5,c);line(hi,3,hi,-19,5,c);
+    line(r.end,-17,r.end,8,7,'#fffce2');
+  }
+  ctx.restore();
+}
+function nocturneImpact({type},u,c) {
+  if (type==='flockWind' || type==='vaultWind') return;
+  const f=u*(2-u);
+  if (type==='flockHeal') {
+    for (let i=-1;i<=1;i++) {
+      const x=i*56,y=-f*84+Math.abs(i)*33;
+      line(x-13,y,x+13,y,9,'#75ffb8');line(x,y-13,x,y+13,9,'#75ffb8');
+    }
+    return;
+  }
+  const bats=type.startsWith('flock'),floor=type==='vaultShatter'||type==='vaultSplash';
+  const radius=f*(floor?vaultSpec.ground:90);
+  glow(0,0,84,c);
+  for (let i=0;i<10;i++) {
+    const a=TAU*i/10,x=Math.cos(a)*radius,y=Math.sin(a)*radius;
+    if (bats && i%2===0) nightBat(x,y,u+i,.7,c);
+    else {
+      const h=floor?-Math.abs(y)*(1.7-u):y;
+      line(x,h,x*.74,h*.72,7,i%3?c:'#fff9bc');
+    }
+  }
+}
 // Street fighters. The bright edge is live, dull spilled paint is harmless.
 const paintStar=new Path2D('M0 -25L6 -7L28 -6L11 6L15 25L0 14L-16 24L-10 5L-27 -7L-6 -7Z');
 const gloveWake=new Path2D('M-52 68Q70 68 32 -141Q119 13 2 88L14 67Z');
@@ -3044,6 +3143,19 @@ function blade(p,frame,angle,color) {
     ctx.restore();
   }
   ctx.lineCap='round';
+  if (p.hero.ability==='flock' || p.hero.ability==='vaultFall') {
+    if (attackFor(p) && frame!==19) glow(0,0,frame===17?47:24,color+'c5');
+    if (frame===17) {
+      if (p.hero.ability==='flock') nightBat(0,-9,p.time,.8,color);
+      else {
+        ctx.translate(0,-25);
+        ctx.scale(.6,.6);
+        vaultStone(0,color);
+      }
+    }
+    ctx.restore();
+    return;
+  }
   if (p.hero.ability==='graffiti' || p.hero.ability==='uppercut') {
     if (attackFor(p) && frame!==19) glow(0,0,frame===18?52:29,color+'c5');
     if (p.hero.ability==='graffiti' && (frame===17 || frame===18)) {
@@ -3284,7 +3396,7 @@ function fighterArt(p,t,mirror) {
   } else if (p.action==='hurt') ctx.rotate(-.12*Math.sin(Math.min(1,p.time/.24)*Math.PI));
   if (p.wheel && frame>=17) wheelFlight(p,color);
   else if (p.piston || p.action==='dash' ||
-      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram','javelin','stomp','scarab','jaws','graffiti','uppercut'].includes(p.hero.ability))) {
+      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram','javelin','stomp','scarab','jaws','graffiti','uppercut','flock','vaultFall'].includes(p.hero.ability))) {
     glow(0,-78,123,color+'77');
     for (let i=1;i<=3;i++) {
       ctx.globalAlpha=.21/i;
@@ -3419,6 +3531,8 @@ function particles(effect) {
   ctx.globalAlpha=1-u;
   if (type.startsWith('tempo') || type.startsWith('sand')) {
     sandsEffect(effect,u,color);
+  } else if (type.startsWith('flock') || type.startsWith('vault')) {
+    nocturneImpact(effect,u,color);
   } else if (type.startsWith('graffiti') || type.startsWith('uppercut')) {
     streetImpact(effect,u,color);
   } else if (type.startsWith('scarab') || type.startsWith('jaws')) {
@@ -4061,6 +4175,33 @@ const moonRock=new Path2D('M-9 -14 L4 -15 L14 -5 L11 8 L-4 13 L-12 6 L-14 -4Z');
 const bambooLeaf=new Path2D('M-22 0Q-2 -11 22 0Q-4 8 -22 0Z');
 // Both panoramas move with the camera. Keep particles above the combat lane.
 const petal=new Path2D('M-8 0Q-3 -8 9 -2Q6 5 -8 0Z');
+function nocturneWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  ctx.save();ctx.translate(-dx,0);
+  const bridge=stage==='castle';
+  if (bridge) {
+    for (const x of [63,1219]) {
+      ctx.globalAlpha=.69+.15*Math.sin(8*t+x)+.11*Math.cos(17*t);
+      stageLight(x,342,124,'#ff8128e2');
+    }
+  } else {
+    ctx.globalAlpha=.56+.22*Math.sin(2*t);
+    stageLight(640,143,181,'#fff6b8b2');
+    for (const x of [193,337,519,640,761,943,1087]) {
+      ctx.globalAlpha=.49+.17*Math.sin(5*t+x);
+      stageLight(x,504,63,'#ffb64cd2');
+    }
+  }
+  for (let j=0;j<28;j+=sceneryStep(j)) {
+    const u=(j*.431+t*(bridge ? .12:.064))%1;
+    const x=j*181%1640-180+Math.sin(t*2+j)*33;
+    const y=bridge?181+u*407:535-u*431;
+    ctx.globalAlpha=.85*Math.sin(Math.PI*u);
+    ctx.fillStyle=bridge?'#ff4271':'#fff5d0';
+    ctx.beginPath();ctx.ellipse(x,y,bridge?7:2.5,bridge?3:2.5,t*3+j,0,TAU);ctx.fill();
+  }
+  ctx.restore();
+}
 function streetWeather(stage,t,dx) {
   if (reduceWharfMotion.matches) return;
   ctx.save();ctx.translate(-dx,0);
@@ -4554,6 +4695,7 @@ function neonWeather(stage,t,dx) {
   ctx.restore();
 }
 function weather(stage,t,dx) {
+  if (stage==='castle' || stage==='chapel') return nocturneWeather(stage,t,dx);
   if (stage==='yard' || stage==='rooftop') return streetWeather(stage,t,dx);
   if (stage==='delta' || stage==='crypt') return nileWeather(stage,t,dx);
   if (stage==='summit' || stage==='maze') return olympusWeather(stage,t,dx);
@@ -4792,9 +4934,14 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
         low=Math.min(low,p.paint.start,p.paint.end);
         high=Math.max(high,p.paint.start,p.paint.end);
       }
-      const x=p.javelinX??p.aftershock?.x??p.scarab?.x;
+      if (p.rock || (p.action==='special' && !p.struck && p.hero.ability==='vaultFall')) {
+        const end=p.rock?.end??vaultPath(p.x,p.dir).end;
+        low=Math.max(0,Math.min(low,end-vaultSpec.ground));
+        high=Math.min(1280,Math.max(high,end+vaultSpec.ground));
+      }
+      const x=p.flock?.x??p.rock?.x??p.javelinX??p.aftershock?.x??p.scarab?.x;
       if (x==null) continue;
-      const r=p.scarab?scarabSpec.radius:p.aftershock?stompWave.radius:javelinSpec.radius;
+      const r=p.flock?flockSpec.radius:p.rock?vaultSpec.radius:p.scarab?scarabSpec.radius:p.aftershock?stompWave.radius:javelinSpec.radius;
       low=Math.max(0,Math.min(low,x-r));
       high=Math.min(1280,Math.max(high,x+r));
     }
@@ -4850,6 +4997,12 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
       include(p.paint.start,12);include(p.paint.end,12);
     } else if (p.action==='special' && !p.struck && p.hero.ability==='graffiti') {
       include(clamp(p.x+p.dir*graffitiSpec.reach,70,1210),12);
+    }
+    include(p.flock?.x,flockSpec.radius);
+    if (p.rock || (p.action==='special' && !p.struck && p.hero.ability==='vaultFall')) {
+      const r=p.rock || vaultPath(p.x,p.dir);
+      include(r.x,vaultSpec.radius);
+      include(r.end,vaultSpec.ground);
     }
     include(p.scarab?.x,scarabSpec.radius);
     if (p.jaws) peak=Math.max(peak,jawsSpec.peak);
@@ -4908,7 +5061,7 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
   return {left,zoom:1280/width};
 }
 // Source Y where the far edge of the playable floor begins in each panorama.
-const boardEdges={yard:432,rooftop:407,delta:423,crypt:387,summit:426,maze:388,canyon:386,saloon:353,bamboo:450,palace:446,launch:476,lunar:476,reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
+const boardEdges={castle:426,chapel:410,yard:432,rooftop:407,delta:423,crypt:387,summit:426,maze:388,canyon:386,saloon:353,bamboo:450,palace:446,launch:476,lunar:476,reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
 function paintPanorama(g,stage,bg,dx) {
   if (boardEdges[stage.id]) {
     const edge=boardEdges[stage.id];
@@ -5053,6 +5206,8 @@ function drawMatch(match,shake,portrait=false) {
   for (const p of match.f) {
     const tint=matchTint(p,match);
     showMissedDash(p,match.clock,tint);
+    if (p.rock || (p.action==='special' && !p.struck &&
+        (p.hero.ability==='flock' || p.hero.ability==='vaultFall'))) nocturneTell(p,tint);
     if (p.action==='special' && !p.struck &&
         (p.hero.ability==='graffiti' || p.hero.ability==='uppercut')) streetTell(p,tint);
     if (p.paint) paintStrip(p.paint,tint);
@@ -5112,6 +5267,8 @@ function drawMatch(match,shake,portrait=false) {
     if (p.falcon) huntingBird(p.falcon,matchTint(p,match));
     if (p.ball) roundShot(p.ball,matchTint(p,match));
     if (p.paintTime>0) paintStatus(p,matchTint(match.f[1-p.side],match));
+    if (p.flock) flockFlight(p.flock,matchTint(p,match));
+    if (p.rock) vaultFlight(p.rock,matchTint(p,match));
     if (p.scarab) scarabFlight(p.scarab,matchTint(p,match));
     if (p.aftershock) stompFront(p.aftershock,matchTint(p,match));
     if (p.gear) rollingGear(p.gear,matchTint(p,match));
