@@ -56,6 +56,10 @@ function pearlTarget(p,o) {
 }
 const surgeSpec={start:.125, wind:.325, second:.625, end:1.025, advance:90, range:220, finishRange:340,
   height:145, damage:10, finishDamage:12, boostDamage:17, push:110, stun:.2};
+const railSpec={aim:.25, wind:.5, end:.93, near:450, far:620, range:1080, y:100, height:110,
+  damage:15, boostDamage:26, push:280};
+const grappleSpec={wind:.5, end:1.25, range:238, height:42, duration:.4, peak:160, landing:260,
+  breaker:true, damage:25, push:225, stun:.32};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -161,7 +165,13 @@ const heroes = [
     special:'Жемчужина', skill:'Жемчужина пролетает сквозь врага и взрывается вдали. Вблизи нажми молнию дважды. От взрыва спасает блок.' },
   { id:'kai', portrait:'p34', sheet:'f34', ability:'surge', aiRange:surgeSpec.advance+surgeSpec.finishRange,
     name:'Кай', title:'Страж рифа', color:'#44f6ee', speed:326, power:1,
-    special:'Прибой', skill:'Шаг с трезубцем и волна. Если выпад попал, волна сильнее. Даже после выпада можно успеть поставить блок.' }
+    special:'Прибой', skill:'Шаг с трезубцем и волна. Если выпад попал, волна сильнее. Даже после выпада можно успеть поставить блок.' },
+  { id:'vega', portrait:'p35', sheet:'f35', ability:'rail', aiRange:railSpec.range,
+    name:'Вега', title:'Пилот', color:'#52ffda', speed:356, power:1,
+    special:'Точный луч', skill:'Луч наносит 26 урона в зоне прицела и 15 за её пределами. Перепрыгни луч или поставь блок.' },
+  { id:'atlas', portrait:'p36', sheet:'f36', ability:'grapple', aiRange:grappleSpec.range,
+    name:'Атлас', title:'Тяжёлый робот', color:'#ff983d', speed:308, power:1,
+    special:'Захват', skill:'Поднимает соперника и бросает на землю даже сквозь блок. Отойди, подпрыгни или парируй на вспышке.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -198,7 +208,9 @@ const arenas = [
   {id:'canopy', name:'Над кронами', art:'a31', thumb:'thumbs/a31'},
   {id:'cenote', name:'Лунное озеро', art:'a32', thumb:'thumbs/a32'},
   {id:'reef', name:'Коралловый риф', art:'a33', thumb:'thumbs/a33'},
-  {id:'abyss', name:'Врата бездны', art:'a34', thumb:'thumbs/a34'}
+  {id:'abyss', name:'Врата бездны', art:'a34', thumb:'thumbs/a34'},
+  {id:'launch', name:'Космодром', art:'a35', thumb:'thumbs/a35'},
+  {id:'lunar', name:'Лунная база', art:'a36', thumb:'thumbs/a36'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
@@ -359,6 +371,17 @@ const depthsLevels=[
     hint:'Когда бой начнётся, дважды нажми молнию.',
     goal:'Взорви жемчужину вблизи',report:m=>'Досрочные взрывы · '+m.stats[0].manualPearls,earned:m=>m.stats[0].manualPearls>0}
 ];
+const orbitLevels=[
+  {id:'bullseye',title:'В яблочко',player:'vega',enemy:'golem',stage:'launch',startGap:610,
+    hint:'Стреляй, пока Гран в зоне прицела.',
+    goal:'Попади усиленным лучом',report:m=>'Точные попадания · '+m.stats[0].bullseyes,earned:m=>m.stats[0].bullseyes>0},
+  {id:'takedown',title:'Невесомость',player:'atlas',enemy:'tar',stage:'lunar',startGap:210,
+    hint:'Схвати Тара вблизи, пока он на земле.',
+    goal:'Брось Тара на землю',report:m=>'Броски · '+m.stats[0].grapples,earned:m=>m.stats[0].grapples>0},
+  {id:'horizon',title:'За горизонтом',player:'vega',enemy:'atlas',stage:'launch',startGap:940,
+    hint:'Стреляй до того, как Атлас войдёт в зону прицела.',
+    goal:'Попади дальше прицела',report:m=>'Дальние попадания · '+m.stats[0].longShots,earned:m=>m.stats[0].longShots>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
@@ -373,7 +396,8 @@ const trialRoutes=[
   {id:'fox',title:'Лисьи огни',short:'Лисы',stages:foxLevels},
   {id:'fleet',title:'Небесный флот',short:'Флот',stages:fleetLevels},
   {id:'hunt',title:'Дикая охота',short:'Охота',stages:huntLevels},
-  {id:'depths',title:'Тайны глубин',short:'Бездна',stages:depthsLevels}
+  {id:'depths',title:'Тайны глубин',short:'Бездна',stages:depthsLevels},
+  {id:'orbit',title:'Звёздный рубеж',short:'Орбита',stages:orbitLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},
