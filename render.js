@@ -20,6 +20,7 @@ const hands={
   vespa:[[103,67],[108,72],[112,70],[110,45],[55,36],[133,52],[136,114],[113,22],[88,25],[87,134],[128,82],[100,80],[53,93],[83,136],[46,80],[33,46]],
   ion:[[108,65],[110,70],[122,71],[118,45],[59,40],[137,54],[134,116],[119,20],[91,28],[93,136],[131,87],[106,80],[52,90],[86,136],[49,86],[37,58]],
   orren:[[106,65],[113,68],[119,68],[117,47],[54,40],[133,52],[140,115],[117,19],[88,23],[94,136],[134,83],[101,78],[50,94],[85,136],[48,86],[37,57]],
+  saira:[[103,76],[105,80],[111,75],[108,54],[76,47],[132,57],[129,118],[105,26],[76,24],[87,142],[126,80],[100,80],[54,96],[84,140],[44,91],[27,52]],
   nox:[[107,65],[108,71],[116,72],[114,44],[55,40],[136,56],[137,116],[115,20],[88,22],[92,135],[131,84],[97,78],[53,91],[88,136],[48,86],[36,50]]
 };
 function pose(p,t) {
@@ -39,6 +40,7 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if (p.hero.ability==='beacon') return n<.2 ? [8,-2.35] : n<.35 ? [7,-.7] : [14,-2.5];
       if (n<.31) return [15,-2.3];
       if (p.hero.ability==='quake') return [9,0];
       if (['lunge','warp'].includes(p.hero.ability)) return [10,-.2];
@@ -84,6 +86,23 @@ function blade(p,frame,angle,color) {
   line(-13,0,14,0,3,'#9ba2ae');
   line(-8,0,5,0,5,'#20252e');
   line(11,-6,11,6,3,'#e9e5d9');
+  if (p.hero.ability==='beacon') {
+    // Gaff head, with a broad brass spine and a recurved luminous tip.
+    line(12,-9,12,9,3,'#ffcd79');
+    for (const [width,tint] of [[17,color+'35'],[9,'#594330'],[6,color],[2,'#fffde1']]) {
+      ctx.beginPath();
+      ctx.moveTo(15,0);
+      ctx.lineTo(70,-3);
+      ctx.bezierCurveTo(97,-4,99,18,76,21);
+      ctx.lineTo(81,14);
+      ctx.lineJoin='round';
+      ctx.lineWidth=width;
+      ctx.strokeStyle=tint;
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
   for (const [w,alpha] of [[22,'19'],[14,'38'],[9,'80'],[6,'ff']]) line(15,0,99,0,w,color+alpha);
   line(14,0,100,0,3,'#fff');
   glow(16,0,22,color+'92');
@@ -136,6 +155,15 @@ function fighterArt(p,t,mirror) {
   if (p.flash>0 && p.action==='hurt') ctx.filter='brightness(2.8)';
   ctx.drawImage(sheet,frame%4*384,Math.floor(frame/4)*384,384,384,-75,-148,150,150);
   ctx.filter='none';
+  if (p.hero.ability==='beacon' && p.retreating && p.action==='walk') {
+    const [x,y]=hands[p.hero.id][frame];
+    ctx.beginPath();
+    ctx.moveTo(x-75,y-148);
+    ctx.quadraticCurveTo(44,25,83+Math.sin(p.time*9)*15,-7);
+    ctx.strokeStyle='#efbf6d';
+    ctx.lineWidth=1.6;
+    ctx.stroke();
+  }
   blade(p,frame,angle,color);
   if (attack?.breaker && p.time<attack.wind) {
     const flash=p.time>=attack.wind-warningTime;
@@ -183,13 +211,52 @@ function frostLine(x,progress,y=floorY) {
   }
   ctx.restore();
 }
+function drawBeacon(p,mirror) {
+  const {x,pulses,elapsed}=p.beacon;
+  const color=mirror ? '#ff8155' : p.hero.color;
+  const {radius,height,delay}=beaconSpec;
+  ctx.save();
+  ctx.translate(x,floorY);
+  ctx.fillStyle='#041825bc';
+  ctx.beginPath();
+  ctx.moveTo(-radius,2);
+  ctx.lineTo(0,-height-14);
+  ctx.lineTo(radius,2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.lineWidth=3;
+  ctx.strokeStyle=color;
+  ctx.stroke();
+  const left=1-elapsed/delay;
+  glow(0,-12,50-24*left,color+'ba');
+  for (let i=0;i<3;i++) {
+    const cx=(i-1)*28;
+    line(cx-10,-9,cx+10,-9,6,i<pulses?'#596471':'#ffde85');
+  }
+  // One or two gold rings also identify the owner in mirror matches.
+  for (let i=0;i<=p.side;i++) {
+    ctx.beginPath();
+    ctx.arc(0,-30,7+i*5,0,TAU);
+    ctx.strokeStyle='#fff4c4';
+    ctx.lineWidth=2;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 function particles(effect) {
   const {x,y,age,color,seed,type}=effect;
   const u=age/.52;
   ctx.save();
   ctx.translate(x,floorY-y);
   ctx.globalAlpha=1-u;
-  if (type==='damage') {
+  if (type==='pulse') {
+    for (const side of [-1,1]) {
+      const x=side*beaconSpec.radius;
+      line(x,0,0,-beaconSpec.height-80*u,7*(1-u),color);
+      line(0,-8,x,-100*u,4*(1-u),'#ffe796');
+    }
+    glow(0,-20,90*(1-u),'#fff9bfba');
+  } else if (type==='damage') {
     caption('−'+effect.damage,0,-u*66,26,'#ffeec0');
   } else if (type==='sparks') {
     if (u<.32) glow(0,0,113*(1-u),'#fff9df');
@@ -399,6 +466,9 @@ function drawMatch(match,shake,portrait=false) {
       frostLine(p.x,clamp(p.time/moves.special.wind,0,1));
   }
   for (const p of match.f) fighterArt(p,match.clock,p.side && match.ids[0]===match.ids[1]);
+  for (const p of match.f) {
+    if (p.beacon) drawBeacon(p,p.side && match.ids[0]===match.ids[1]);
+  }
   for (const effect of match.effects) particles(effect);
   for (const b of match.bolts) {
     if (b.delay>0) continue;

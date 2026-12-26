@@ -1,5 +1,6 @@
 'use strict';
 
+const beaconSpec={reach:260, radius:70, height:45, delay:.6, damage:18, push:290};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -18,7 +19,10 @@ const heroes = [
     special:'Ледолом', skill:'Удар по земле пробивает блок в широком радиусе. Спасает прыжок.' },
   { id:'nox', portrait:'p5', sheet:'f5', ability:'pull', aiRange:1280,
     name:'Нокс', title:'Хранитель тени', color:'#ff3647', speed:310, power:1.06,
-    special:'Затмение', skill:'Притягивает врага издалека и оглушает, открывая его для серии ударов.' }
+    special:'Затмение', skill:'Притягивает врага издалека и оглушает, открывая его для серии ударов.' },
+  { id:'saira', portrait:'p6', sheet:'f6', ability:'beacon', aiRange:beaconSpec.reach+beaconSpec.radius,
+    name:'Сайра', title:'Смотрительница огней', color:'#4fffc9', speed:324, power:1,
+    special:'Швартов', skill:'Ставит маяк перед собой. Уйди из треугольника до третьего гудка или сбей маяк ударом по Сайре.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0'},

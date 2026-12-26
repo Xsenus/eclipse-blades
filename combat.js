@@ -147,6 +147,10 @@ class Match {
     }
     if (!this.goal || this.goal==='walk') return {};
     const distance=Math.abs(o.x-p.x);
+    if (this.goal==='power' && o.hero.ability==='beacon') {
+      if (o.beacon || o.action==='special' || Math.abs(distance-beaconSpec.reach)<4) return {};
+      return (o.x<p.x)===(distance>beaconSpec.reach) ? {left:true} : {right:true};
+    }
     if (distance>183 && p.action!=='heavy') return o.x<p.x ? {left:true}:{right:true};
     if (this.goal==='break') return {block:true};
     if (this.goal!=='guard' && this.goal!=='parry') return {};
@@ -165,10 +169,17 @@ class Match {
     p.think=(.22+random()*.16)*(1.25-level*.32);
     const move=dir=>dir===1 ? 'right':'left';
     const intent={};
-    if (d<290 && moves[o.action] && random()<[.15,.48,.78][level]) {
+    const placing=p.hero.ability==='beacon';
+    const threat=o.beacon && Math.abs(p.x-o.beacon.x)<=beaconSpec.radius;
+    if (threat && random()<[.25,.55,.8][level]) {
+      if (p.x<160 || p.x>1120) intent.jump=true;
+      else intent[move(Math.sign(p.x-o.beacon.x)||-p.dir)]=true;
+    } else if (placing && d<185 && p.x>130 && p.x<1150 && random()<.48) {
+      intent[move(-p.dir)]=true;
+    } else if (d<290 && moves[o.action] && random()<[.15,.48,.78][level]) {
       if (o.action==='heavy' && level>0) intent.jump=true;
       else intent.block=true;
-    } else if (p.energy>=60 && random()<.48 && d<p.hero.aiRange) {
+    } else if (p.energy>=60 && random()<.48 && d<p.hero.aiRange && (!placing || d>=beaconSpec.reach-beaconSpec.radius)) {
       intent.special=true;
     } else if (d>204) {
       intent[move(p.dir)]=true;
@@ -192,7 +203,7 @@ class Match {
       if (!o.side) this.parryResult('ВОВРЕМЯ',true);
       if (!o.side) this.complete(this.goal==='guard'?'guard':'parry');
       o.energy=Math.min(100,o.energy+22);
-      if (attack!==moves.bolt) {
+      if (attack!==moves.bolt && attack!==beaconSpec) {
         this.set(p,'hurt');
         p.stun=.56;
         p.vx=-p.dir*330;
@@ -222,8 +233,13 @@ class Match {
     }
     const damage=Math.round(attack.damage*p.hero.power);
     o.hp=Math.max(0,o.hp-damage);
+    if (o.beacon) {
+      this.effect('sparks',o,o.hero.color,o.beacon.x,12);
+      this.sound('unmoor');
+      o.beacon=null;
+    }
     o.energy=Math.min(100,o.energy+damage*.9);
-    if (p.action!=='special' && attack!==moves.bolt) p.energy=Math.min(100,p.energy+14);
+    if (p.action!=='special' && attack!==moves.bolt && attack!==beaconSpec) p.energy=Math.min(100,p.energy+14);
     o.vx=(Math.sign(o.x-p.x)||p.dir)*attack.push;
     o.vy=attack.launch||0;
     o.stun=blocking ? .63:attack.stun||.24;
@@ -237,7 +253,7 @@ class Match {
     stats.hits++;
     stats.best=Math.max(stats.best,p.chain);
     if (p.side===0) {
-      if (attack===moves.bolt || p.action==='special') this.complete('power');
+      if (attack===moves.bolt || attack===beaconSpec || p.action==='special') this.complete('power');
       else if (p.action==='third' && p.chain>=3) this.complete('combo');
       else if (attack.breaker && blocking) this.complete('break');
       else this.complete(p.action);
@@ -262,6 +278,8 @@ class Match {
         plan.effect='dash';
         strike.launch=540;
         break;
+      case 'beacon':
+        return {anchor:clamp(p.x+p.dir*beaconSpec.reach,70,1210)};
       case 'volley':
         return {volley:true};
       case 'warp':
@@ -298,7 +316,10 @@ class Match {
     return plan;
   }
   cast(p,plan) {
-    this.sound('power');
+    if (plan.anchor!=null) {
+      p.beacon={x:plan.anchor, placed:this.clock, elapsed:0, pulses:0};
+      this.sound('moor');
+    } else this.sound('power');
     this.stats[p.side].specials++;
     if (plan.volley) {
       for (let i=0;i<3;i++) this.bolts.push({p,x:p.x+p.dir*94,y:95+i*26,dir:p.dir,delay:i*.14});
@@ -308,6 +329,25 @@ class Match {
     p.x=plan.x??p.x;
     p.dir=plan.dir??p.dir;
     if (plan.ring) this.effect('ring',p);
+  }
+  advanceBeacons(dt) {
+    // Capture simultaneous discharges before either one can cancel the other.
+    const bursts=[];
+    for (const owner of this.f) {
+      const marker=owner.beacon;
+      if (!marker || marker.placed===this.clock) continue;
+      marker.elapsed+=dt;
+      if (marker.elapsed+1e-9 < (marker.pulses+1)*beaconSpec.delay/3) continue;
+      marker.pulses++;
+      this.sound(marker.pulses===3?'beaconLast':'beacon');
+      if (marker.pulses<3) continue;
+      owner.beacon=null;
+      this.effect('pulse',owner,owner.hero.color,marker.x,0);
+      const target=this.f[1-owner.side];
+      if (Math.abs(target.x-marker.x)<=beaconSpec.radius && target.y<=beaconSpec.height)
+        bursts.push([owner,target]);
+    }
+    for (const [owner,target] of bursts) this.hit(owner,target,beaconSpec);
   }
   startAttack(p,key) {
     if (key==='special') {
@@ -344,6 +384,7 @@ class Match {
     p.y=Math.max(0,p.y+p.vy*dt);
     p.vy=p.y>0 ? p.vy-2090*dt:0;
     const direction=Number(!!input.right)-Number(!!input.left);
+    p.retreating=direction*p.dir<0;
     const pressed=['special','heavy','light','dash','jump'].find(key=>input[key]);
     if (pressed) {
       p.buffer=pressed;
@@ -520,6 +561,7 @@ class Match {
       }
       return bolt.x>0 && bolt.x<1280;
     });
+    this.advanceBeacons(dt);
     if (this.practice) {
       if (this.drill==='series') this.updateSeries();
       for (const p of this.f) {
@@ -532,6 +574,7 @@ class Match {
       if (this.winner>=0) this.wins[this.winner]++;
       this.outro=2;
       this.f.forEach(p=>{
+        p.beacon=null;
         p.y=0;
         this.set(p,this.winner===p.side ? 'win':'down');
       });

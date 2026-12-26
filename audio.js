@@ -103,6 +103,20 @@ function sound(name) {
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
       break;
+    case 'moor':
+      tone('noise',2400,160,.3,.32);
+      tone('triangle',430,120,.17,.18);
+      break;
+    case 'unmoor':
+      tone('noise',5100,780,.2,.36);
+      break;
+    case 'beacon':
+    case 'beaconLast': {
+      const final=name==='beaconLast';
+      tone('triangle',final?530:380,final?415:369,final?.28:.13,.37);
+      tone('sine',final?1060:760,final?830:738,.13,.13);
+      break;
+    }
     case 'guardCue':
       tone('triangle',2700,1800,.072,.19);
       tone('noise',4600,1100,.056,.21);
