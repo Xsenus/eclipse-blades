@@ -2081,12 +2081,15 @@ class Match {
     if (p.action!=='special') return tap;
     if (p.tempoPhase===1 && !p.tempoQueued) {
       const s=specialTimings[p.hero.ability];
+      // A tap on the last visible ×2 frame arrives on the next simulation step.
+      // Accept the closing tick, but don't invite another tap on that frame.
       const ready=p.time+1e-9>=s.open && p.time<=s.close+1e-9;
-      if (ready && !p.tempoReady) {
+      const show=ready && p.time+1e-9<s.close;
+      if (show && !p.tempoReady) {
         if (s===stompSpec) this.effect('stompReady',p);
         this.sound(s===stompSpec?'stompReady':'tempoCue');
       }
-      p.tempoReady=ready && !tap;
+      p.tempoReady=show && !tap;
       if (ready && tap) {
         p.tempoQueued=true;
         p.struck=false;
