@@ -134,6 +134,7 @@ function pause() {
   panel('pause','Пауза',`${btn('close','Продолжить',true,'story')}${restart}${free}${btn('controls','Управление')}${btn('settings','Настройки')}${btn('home','Главное меню')}`);
 }
 function exercises() {
+  previousDialog=dialog;
   panel('exercises','Упражнения',btn('parry','Парирование · 3 из 5',true)+
     btn('series','Два быстрых удара')+btn('free','Свободный бой')+btn('retry','Все уроки'));
 }
@@ -385,7 +386,7 @@ function results() {
 }
 function dismiss() {
   if (['error','result'].includes(dialog)) return;
-  if (['controls','settings'].includes(dialog) && previousDialog==='pause') pause();
+  if (['controls','settings','exercises'].includes(dialog) && previousDialog==='pause') pause();
   else closeDialog();
 }
 function back() {
@@ -448,9 +449,17 @@ function activate(command) {
       if (mode==='survival') $('.rules strong').textContent='Рекорд · '+save.records[save.level];
       break;
     case 'exercises': exercises(); break;
+    case 'resumeLesson':
+      match.startDrill(null);
+      match.lesson=match.resumeLesson;
+      delete match.resumeLesson;
+      closeDialog();
+      break;
     case 'parry':
     case 'series':
     case 'free':
+      if (dialog==='challenge') match.resumeLesson=match.lesson;
+      else if (action!=='parry') delete match.resumeLesson;
       clearInput();
       match.startDrill(action==='free' ? null : action);
       closeDialog();
@@ -653,6 +662,10 @@ function showLesson() {
   if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
     lesson.innerHTML=`<b>${index+1}/${lessons.length}</b>${keys}<span>${step.text}</span>`;
+    if (lesson.dataset.goal==='parry' && step.goal==='power') {
+      panel('challenge','Парирование',`<p>Точно в цель! Сможешь отразить три удара из пяти?</p>
+        ${btn('parry','Пройти испытание',true)}${btn('close','К следующему уроку')}`,false);
+    }
   } else if (match.drill==='series') {
     const cue=match.seriesStage==='stun' ? 'Оглушение · зажми блок' :
       match.seriesStage==='ready' ? 'Блок доступен!' : 'Пропусти первый, парируй второй';
@@ -663,9 +676,11 @@ function showLesson() {
     if (match.tries===5) {
       panel('result',match.successes>=3?'Испытание пройдено':'Попробуй ещё',
         `<p>Парирования · ${match.successes} из 5</p><p>${match.feedback}</p>`+
-        btn('parry','Повторить',true)+btn('free','Свободный бой'),false);
+        (match.resumeLesson!=null ? btn('resumeLesson','К следующему уроку',true) : '')+
+        btn('parry','Повторить',match.resumeLesson==null)+btn('free','Свободный бой'),false);
     }
   } else lesson.innerHTML='Свободный бой <button class="plain" data-do="exercises">Упражнения ›</button>';
+  lesson.dataset.goal=step?.goal||'';
   document.querySelectorAll('.padkey').forEach(button=>{
     button.classList.toggle('hint',Boolean(step?.keys.includes(button.dataset.control) ||
         (button.dataset.control==='block' &&
