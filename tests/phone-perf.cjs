@@ -29,14 +29,14 @@ const server=http.createServer((request,response)=>{
   response.end(file);
 });
 
-async function measure(browser,key,viewport) {
+async function measure(browser,key,viewport,stage='roofs') {
   const page=await browser.newPage({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:2});
   try {
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('response',r=>{if(!r.ok() && r.url().includes('/assets/')) errors.push(r.url());});
     await page.goto('http://127.0.0.1:'+server.address().port+'/'+key+'/index.html');
-    const sample=await page.evaluate(async()=>{
+    const sample=await page.evaluate(async stage=>{
       const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
       const ready=async()=>{
         await document.fonts.ready;
@@ -46,6 +46,12 @@ async function measure(browser,key,viewport) {
       await ready();
       document.querySelector('[data-do="versus"]').click();
       await ready();
+      if (stage!=='roofs') {
+        const pair=['raik','lumi'];
+        if (stage==='heights') pair.reverse();
+        ids=pair.map(heroIndex);
+        arena=arenaIndex(stage);
+      }
       document.querySelector('[data-do="arena"]').click();
       await ready();
       const start=performance.now();
@@ -53,13 +59,20 @@ async function measure(browser,key,viewport) {
       await frame();
       await frame();
       const first=performance.now()-start;
-      if (match.mode!=='versus' || arenas[match.arena].id!=='roofs' ||
-          match.f.map(p=>p.hero.id).join('/')!=='reina/nox') throw Error('Mismatched scenario');
+      const pair={roofs:'reina/nox',forge:'raik/lumi',heights:'lumi/raik'}[stage];
+      if (match.mode!=='versus' || arenas[match.arena].id!==stage ||
+          match.f.map(p=>p.hero.id).join('/')!==pair) throw Error('Mismatched scenario');
       // Hold light attack against the same idle player. Sample until the
       // first real frame at or beyond two seconds (240 simulation steps).
-      match.f[1].x=match.f[0].x+170;
       match.intro=0;
-      inputs[0].light=true;
+      if (stage==='roofs') {
+        match.f[1].x=match.f[0].x+170;
+        inputs[0].light=true;
+      } else {
+        if (stage==='forge') match.f[1].x=match.f[0].x+285;
+        match.f[0].energy=100;
+        taps[0].special=true;
+      }
       let writes=0;
       const observer=new MutationObserver(records=>writes+=records.length);
       observer.observe(document.querySelector('.duelBanner'),{subtree:true,childList:true,characterData:true,attributes:true});
@@ -83,7 +96,7 @@ async function measure(browser,key,viewport) {
       return {first,draws,spacing:frames.slice(1).map((t,i)=>t-frames[i]),writes,
         requests:requests.length,bytes:requests.reduce((sum,r)=>sum+r.transferSize,0),
         width:canvas.width,height:canvas.height,damage:100-match.f[1].hp};
-    });
+    },stage);
     assert.deepEqual(errors,[]);
     assert.ok(sample.damage>0 && sample.spacing.length>2);
     return sample;
@@ -121,6 +134,15 @@ function summary(rows) {
       }
     }
     assert.equal(new Set(Object.values(rows).flat().map(row=>row.damage)).size,1,'Mismatched damage during test');
+    for (const [width,height] of [[390,844],[844,390]]) {
+      for (let i=0;i<pairs;i++) for (const stage of ['forge','heights']) {
+        const label=width+'×'+height+' '+stage;
+        const sample=await measure(browser,'after',{width,height},stage);
+        assert.equal(sample.damage,stage==='forge'?22:24);
+        (rows[label]??=[]).push(sample);
+        console.log(label,i+1,'of',pairs,sample.draws.length,'frames');
+      }
+    }
     for (const [label,data] of Object.entries(rows)) stats[label]=summary(data);
     console.table(stats);
     if (process.argv[3]) fs.writeFileSync(process.argv[3],JSON.stringify({meta,stats,rows},null,2)+'\n');
