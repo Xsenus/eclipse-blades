@@ -1,0 +1,27 @@
+{
+  "name": "Клинки затмения",
+  "short_name": "Клинки",
+  "lang": "ru",
+  "description": "Файтинг с сюжетной кампанией, тренировкой, выживанием и дуэлями против ИИ или друга на одном устройстве.",
+  "categories": ["games"],
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#060c17",
+  "background_color": "#060c17",
+  "icons": [
+    {
+      "src": "./assets/icons/reina-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/reina-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    }
+  ]
+}
