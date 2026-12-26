@@ -120,6 +120,67 @@ function sound(name) {
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
       break;
+    case 'cannonWind':
+      // A lock snapping shut, then a short sputter from the fuse.
+      tone('noise',4440,880,.088,.244,0,0,.003);
+      tone('triangle',798,247,.109,.172,0,0,.004);
+      tone('sine',1490,1220,.133,.08,.037,0,.003);
+      tone('noise',1910,6720,.177,.284,.056,.16,.083);
+      break;
+    case 'cannonFire':
+      // The powder crack leads the recoil and the much slower barrel boom.
+      tone('noise',6260,790,.119,.364,0,0,.003);
+      tone('sine',182,37,.48,.299,.004,0,.006);
+      tone('triangle',311,72,.235,.138,.013,0,.007);
+      for (const pan of [-.44,.44]) tone('noise',1150,91,.427,.321,pan<0?.018:.039,pan,.019);
+      break;
+    case 'cannonBounce':
+      tone('noise',5320,1480,.099,.31,0,0,.002);
+      tone('triangle',840,278,.123,.137,.004,0,.004);
+      tone('sine',3210,1900,.127,.11,.008,.24,.006);
+      tone('sine',642,2860,.194,.143,.026,-.22,.03);
+      break;
+    case 'cannonHit':
+      tone('triangle',249,51,.264,.203,0,0,.005);
+      tone('noise',2220,138,.278,.34,.008,0,.006);
+      for (const [t,pan] of [[.021,-.31],[.072,.19],[.148,.43]]) {
+        tone('noise',3120,501,.116,.227,t,pan,.003);
+        tone('triangle',635,152,.091,.092,t,pan,.003);
+      }
+      break;
+    case 'anchorWind':
+      // Three taut links clinking before the anchor turns across the body.
+      for (const t of [0,.034,.056]) {
+        tone('noise',3750,790,.063,.217,t,0,.002);
+        tone('sine',1540,1340,.095,.109,t,0,.003);
+      }
+      tone('triangle',304,104,.119,.136,0,0,.013);
+      break;
+    case 'anchorGuard':
+      tone('sine',488,393,.328,.162,0,0,.006);
+      tone('sine',1042,981,.279,.087,.005,0,.005);
+      tone('noise',451,1970,.371,.242,.044,.19,.146);
+      break;
+    case 'anchorReflect':
+      // An abrupt clang followed by the shot whistling back out.
+      tone('noise',5850,1500,.118,.272,0,0,.002);
+      tone('sine',1276,1097,.252,.16,0,0,.003);
+      tone('sine',2310,2110,.188,.091,.005,-.27,.004);
+      tone('triangle',2804,356,.19,.129,.021,.38,.023);
+      break;
+    case 'anchorSlam':
+      // Water breaks around the flukes even on a miss.
+      tone('sine',135,41,.336,.213,0,0,.009);
+      tone('noise',510,129,.284,.336,0,0,.006);
+      for (const [t,pan] of [[.011,-.37],[.045,.42],[.138,-.4]])
+        tone('noise',662,4310,.194,.228,t,pan,.036);
+      break;
+    case 'anchorHit':
+      tone('triangle',376,75,.194,.214,0,0,.005);
+      tone('noise',2930,407,.154,.292,.012,0,.003);
+      tone('sine',743,513,.228,.121,.017,0,.004);
+      tone('sine',1380,1195,.159,.074,.037,.22,.004);
+      break;
     case 'recallWind':
       // A dry grip shift and a narrow flare of fox fire before the lunge.
       tone('noise',4120,730,.076,.223,0,0,.003);

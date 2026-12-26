@@ -35,6 +35,10 @@ const recallSpec={start:.15, wind:.45, back:.85, end:1.05, advance:430, range:20
   damage:22, push:150};
 const chimeSpec={wind:.4, end:.8, speed:960, reach:600, radius:42, height:82,
   damage:19, boostDamage:28, push:270};
+const cannonSpec={wind:.25, end:.7, offset:72, speed:960, radius:40, bounce:304, second:456,
+  damage:15, boostDamage:25, push:225};
+const anchorSpec={guard:.1, close:.65, wind:.675, end:1.125, range:255, height:148, damage:24,
+  push:430, launch:280, reflectRange:104, reflectSpeed:1320, reflectDamage:28};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -122,7 +126,13 @@ const heroes = [
     special:'Лисий след', skill:'Совершает рывок, бьёт нагинатой и возвращается к огню. Поставь блок и ответь быстрым ударом, чтобы сорвать возврат.' },
   { id:'goro', portrait:'p28', sheet:'f28', ability:'chime', aiRange:chimeSpec.reach,
     name:'Горо', title:'Монах', color:'#58ffe1', speed:313, power:1,
-    special:'Набат', skill:'Шлёт низкую волну в обе стороны. Поглотив Маховик, волна наносит 28 урона вместо 19. Перепрыгни её или поставь блок.' }
+    special:'Набат', skill:'Шлёт низкую волну в обе стороны. Поглотив Маховик, волна наносит 28 урона вместо 19. Перепрыгни её или поставь блок.' },
+  { id:'kess', portrait:'p29', sheet:'f29', ability:'cannon', aiRange:cannonSpec.offset+cannonSpec.bounce+cannonSpec.second+cannonSpec.radius,
+    name:'Кэсс', title:'Капитан', color:'#ff557c', speed:349, power:1,
+    special:'Рикошет', skill:'Стреляет ядром по дуге. После отскока от палубы урон растёт с 15 до 25. Перепрыгни ядро или поставь блок.' },
+  { id:'brig', portrait:'p30', sheet:'f30', ability:'anchor', aiRange:anchorSpec.range,
+    name:'Бриг', title:'Водолаз', color:'#54ffd8', speed:295, power:1,
+    special:'Волнорез', skill:'Бьёт якорем вблизи. Пока якорь светится, отражает ядро Кэсс на 28 урона. От удара и отражения спасает блок.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -153,7 +163,9 @@ const arenas = [
   {id:'depot', name:'Паровозное депо', art:'a25', thumb:'thumbs/a25'},
   {id:'express', name:'Крыша экспресса', art:'a26', thumb:'thumbs/a26'},
   {id:'shrine', name:'Мост фонарей', art:'a27', thumb:'thumbs/a27'},
-  {id:'falls', name:'Нефритовый каскад', art:'a28', thumb:'thumbs/a28'}
+  {id:'falls', name:'Нефритовый каскад', art:'a28', thumb:'thumbs/a28'},
+  {id:'flagship', name:'Палуба флагмана', art:'a29', thumb:'thumbs/a29'},
+  {id:'haven', name:'Тихая гавань', art:'a30', thumb:'thumbs/a30'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
@@ -281,6 +293,17 @@ const foxLevels=[
     hint:'На «БОЙ!» пусти волну навстречу Маховику.',
     goal:'Попади усиленной волной',report:m=>'С усилением · '+m.stats[0].resonances,earned:m=>m.stats[0].resonances>0}
 ];
+const fleetLevels=[
+  {id:'skip',title:'Над палубой',player:'kess',enemy:'aya',stage:'flagship',startGap:710,
+    hint:'Выстрели издали, чтобы ядро успело отскочить.',
+    goal:'Попади после отскока',report:m=>'С отскоком · '+m.stats[0].bounces,earned:m=>m.stats[0].bounces>0},
+  {id:'breakwater',title:'На якоре',player:'brig',enemy:'goro',stage:'haven',startGap:220,
+    hint:'Ударь якорем, пока Горо рядом.',
+    goal:'Попади Волнорезом',report:m=>'Удары якорем · '+m.stats[0].anchors,earned:m=>m.stats[0].anchors>0},
+  {id:'returnfire',title:'Ответный огонь',player:'brig',enemy:'kess',stage:'flagship',startGap:500,openingCast:true,
+    hint:'На «БОЙ!» подними якорь навстречу ядру Кэсс.',
+    goal:'Попади отражённым ядром',report:m=>'Возвраты с попаданием · '+m.stats[0].returns,earned:m=>m.stats[0].returns>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
@@ -292,7 +315,8 @@ const trialRoutes=[
   {id:'neon',title:'Неоновый ливень',short:'Неон',stages:neonLevels},
   {id:'circus',title:'Лунный цирк',short:'Цирк',stages:circusLevels},
   {id:'steam',title:'Стальной экспресс',short:'Рельсы',stages:steamLevels},
-  {id:'fox',title:'Лисьи огни',short:'Лисы',stages:foxLevels}
+  {id:'fox',title:'Лисьи огни',short:'Лисы',stages:foxLevels},
+  {id:'fleet',title:'Небесный флот',short:'Флот',stages:fleetLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},

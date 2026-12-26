@@ -187,11 +187,19 @@ applyPadOptions();
 const tallScreen=matchMedia('(orientation:portrait)');
 const layoutKey=()=>tallScreen.matches?'portrait':'landscape';
 let padDraft=null,padDrag=null;
+// Slots are named by their default occupants. Never use arbitrary save data
+// as a CSS value or selector. Movement and attack keep separate thumb zones.
+const padSlots=['jump','dash','block','special','light','heavy'];
 function layoutProfile(source={}) {
-  const unit=n=>clamp(Number(n)||0,0,1);
-  return {moveX:unit(source?.moveX),moveY:unit(source?.moveY),
+  const order=source?.order;
+  const valid=Array.isArray(order) && order.length===padSlots.length &&
+    padSlots.every((key,i)=>order.includes(key) && (i<2)===(order.indexOf(key)<2));
+  const numeric=n=>typeof n==='number' || typeof n==='string' ? Number(n)||0:0;
+  const unit=n=>clamp(numeric(n),0,1);
+  return {order:valid ? order.slice():padSlots.slice(),
+    moveX:unit(source?.moveX),moveY:unit(source?.moveY),
     attackX:unit(source?.attackX),attackY:unit(source?.attackY),
-    opacity:clamp(Number(source?.opacity)||100,40,100)};
+    opacity:clamp(numeric(source?.opacity)||100,40,100)};
 }
 function positionPads(profile) {
   for (const name of ['moveX','moveY','attackX','attackY']) game.style.setProperty('--'+name,profile[name]);
@@ -200,12 +208,20 @@ function displayLayout() {
   const key=layoutKey();
   const profile=padDraft?.[key] || layoutProfile(save.padLayout?.[key]);
   positionPads(profile);
+  // Only solo grids use these slots. Buttons keep their action, cue and label.
+  profile.order.forEach((action,i)=>game.style.setProperty('--slot-'+action,padSlots[i]));
   game.style.setProperty('--pad-opacity',profile.opacity/100);
   if (dialog==='layout') {
     const slider=$('.layout input');
     slider.value=profile.opacity;
     slider.nextElementSibling.value=profile.opacity+'%';
     $('.layout .orientation').textContent=tallScreen.matches?'Вертикальная':'Горизонтальная';
+    profile.order.forEach((action,i)=>{
+      const group=i<2?'Движение':'Атака';
+      const row=i<4?'верхний':'нижний';
+      const side=(i%2===1)!==(save.padMirror===true)?'справа':'слева';
+      $('.previewPad .'+action).setAttribute('aria-description',group+', '+row+' ряд, '+side);
+    });
   }
 }
 function editLayout() {
@@ -213,7 +229,11 @@ function editLayout() {
   panel('layout','Раскладка',`
     <div class="layoutTools">
       <strong class="orientation"></strong>
-      <p>Перетащи кнопки внутри рамок.</p>
+      <div class="layoutModes" role="group" aria-label="Что настроить">
+        <button data-do="layoutMode:groups">Группы</button>
+        <button data-do="layoutMode:keys">Расстановка кнопок</button>
+      </div>
+      <p class="layoutHint" role="status"></p>
       <label>Видимость<input type="range" min="40" max="100" step="5"><output></output></label>
       <div class="layoutActions">${btn('resetLayout','Сбросить')}${btn('saveLayout','Сохранить',true)}</div>
       <p class="rotateTip">Поверни телефон, чтобы настроить вторую раскладку.</p>
@@ -225,13 +245,86 @@ function editLayout() {
     padDraft[layoutKey()].opacity=Number(event.target.value);
     displayLayout();
   };
+  // Keyboard and assistive activation have no pointer sequence.
+  $('.previewPad').onclick=event=>{
+    const key=event.target.closest('.padkey:enabled');
+    if (!event.detail && key) pickButton(key);
+  };
+  layoutMode(false);
   displayLayout();
+}
+function layoutMode(reorder) {
+  endDrag();
+  const editor=$('.layout');
+  editor.classList.toggle('reorder',reorder);
+  for (const button of editor.querySelectorAll('.layoutModes button')) {
+    button.setAttribute('aria-pressed',String(button.dataset.do===(reorder?'layoutMode:keys':'layoutMode:groups')));
+  }
+  const reset=$('.layout [data-do=resetLayout]');
+  reset.title=reorder?'Сбросить порядок кнопок':'Сбросить положение и видимость групп';
+  reset.setAttribute('aria-label',reset.title);
+  for (const key of editor.querySelectorAll('.padkey')) {
+    key.disabled=!reorder || !padSlots.includes(key.dataset.control);
+    if (key.disabled) key.removeAttribute('aria-pressed');
+    else key.setAttribute('aria-pressed','false');
+  }
+  layoutHint();
+}
+function layoutHint(message) {
+  const reorder=$('.layout.reorder');
+  $('.layoutHint').textContent=message || (reorder
+    ? 'В одной группе нажми две кнопки или перетащи одну на другую.'
+    : 'Перетащи группы внутри рамок.');
+}
+function pickButton(key) {
+  const first=$('.previewPad [aria-pressed=true]');
+  if (first===key) {
+    first.setAttribute('aria-pressed','false');
+    layoutHint();
+  } else if (first && first.parentElement===key.parentElement) swapButtons(first,key);
+  else {
+    first?.setAttribute('aria-pressed','false');
+    key.setAttribute('aria-pressed','true');
+    layoutHint('«'+key.getAttribute('aria-label')+'» · Нажми другую кнопку в этой группе.');
+  }
+}
+function swapButtons(first,second) {
+  const order=padDraft[layoutKey()].order;
+  const i=order.indexOf(first.dataset.control),j=order.indexOf(second.dataset.control);
+  [order[i],order[j]]=[order[j],order[i]];
+  $('.previewPad [aria-pressed=true]')?.setAttribute('aria-pressed','false');
+  layoutHint('Обмен · '+first.getAttribute('aria-label')+' ↔ '+second.getAttribute('aria-label'));
+  displayLayout();
+}
+function dropTarget(drag,event) {
+  const key=document.elementFromPoint(event.clientX,event.clientY)?.closest('.padkey:enabled');
+  return key && key!==drag.key && key.parentElement===drag.group ? key:null;
+}
+function moveButton(drag,event) {
+  if (!drag.ghost) {
+    if (Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<8) return;
+    $('.previewPad [aria-pressed=true]')?.setAttribute('aria-pressed','false');
+    drag.key.classList.add('moving');
+    const ghost=document.createElement('span');
+    ghost.className='dragIcon';
+    ghost.innerHTML=icon(drag.key.dataset.control);
+    $('.layout').append(ghost);
+    drag.ghost=ghost;
+  }
+  drag.ghost.style.left=event.clientX+'px';
+  drag.ghost.style.top=event.clientY+'px';
+  const target=dropTarget(drag,event);
+  if (target===drag.target) return;
+  drag.target?.classList.remove('dropHere');
+  drag.target=target;
+  target?.classList.add('dropHere');
+  layoutHint(target ? 'Отпусти для обмена · '+target.getAttribute('aria-label') : 'Перетащи на кнопку в той же группе.');
 }
 // After captured drags Chromium may suppress the next synthetic click.
 game.addEventListener('touchend',event=>{
   // Pad actions are already handled by pointer events. A synthetic click
   // after a pause can otherwise land on the newly opened menu underneath.
-  if (event.target.closest('#pads')) {
+  if (event.target.closest('#pads,.previewPad')) {
     event.preventDefault();
     return;
   }
@@ -243,35 +336,57 @@ game.addEventListener('touchend',event=>{
   if (button.contains(document.elementFromPoint(clientX,clientY))) button.click();
 },{passive:false});
 function finishLayout(commit) {
+  endDrag();
   if (commit) {
     save.padLayout=padDraft;
     persist();
   }
   padDraft=null;
-  padDrag=null;
   settings();
   displayLayout();
 }
 function endDrag(event) {
   if (!padDrag || (event && event.pointerId!==padDrag.id)) return;
-  const {group,profile,name,x,y}=padDrag;
+  const drag=padDrag;
+  padDrag=null;
+  if (drag.key) {
+    drag.key.classList.remove('moving');
+    drag.ghost?.remove();
+    drag.target?.classList.remove('dropHere');
+    if (event?.type==='pointerup' && drag.profile===padDraft[layoutKey()]) {
+      const other=dropTarget(drag,event);
+      if (other) return swapButtons(drag.key,other);
+      if (!drag.ghost && drag.key.contains(document.elementFromPoint(event.clientX,event.clientY))) {
+        return pickButton(drag.key);
+      }
+    }
+    return layoutHint();
+  }
+  const {group,profile,name,x,y}=drag;
   if (event?.type!=='pointerup') {
     profile[name+'X']=x;
     profile[name+'Y']=y;
     displayLayout();
   }
   group.classList.remove('dragging');
-  padDrag=null;
 }
 tallScreen.addEventListener('change',()=>{
   if (view==='fight') clearInput();
   endDrag();
+  if (dialog==='layout') layoutMode(!!$('.layout.reorder'));
   displayLayout();
 });
 game.addEventListener('pointerdown',event=>{
   const group=event.target.closest('.previewPad [data-cluster]');
   if (!group || padDrag) return;
   event.preventDefault();
+  if ($('.layout.reorder')) {
+    const key=event.target.closest('.padkey:enabled');
+    if (!key) return;
+    group.setPointerCapture(event.pointerId);
+    padDrag={group,key,profile:padDraft[layoutKey()],id:event.pointerId,startX:event.clientX,startY:event.clientY};
+    return;
+  }
   const name=group.dataset.cluster;
   const profile=padDraft[layoutKey()];
   const zone=$('.previewPad .boundary').getBoundingClientRect();
@@ -284,6 +399,7 @@ game.addEventListener('pointerdown',event=>{
 });
 game.addEventListener('pointermove',event=>{
   if (!padDrag || event.pointerId!==padDrag.id) return;
+  if (padDrag.key) return moveButton(padDrag,event);
   const {profile,name,x,y,startX,startY,sign,width,height}=padDrag;
   if (width>0) profile[name+'X']=clamp(x+sign*(event.clientX-startX)/width,0,1);
   if (height>0) profile[name+'Y']=clamp(y+(startY-event.clientY)/height,0,1);
@@ -673,7 +789,7 @@ function select() {
 const portraitSizes=new Map([
   ...['p0','p1','p2','p3','p4','p5','p6','p7','p8','p9','p10'].map(key=>[key,216]),
   ...['p11','p12','p13','p14','p15','p16'].map(key=>[key,184]),
-  ...['p17','p18','p19','p20','p21','p22','p23','p24','p25','p26','p27','p28'].map(key=>[key,208])
+  ...['p17','p18','p19','p20','p21','p22','p23','p24','p25','p26','p27','p28','p29','p30'].map(key=>[key,208])
 ]);
 function fighterArtKeys() {
   // Allow for a rotation, the 16px canvas grid and the 500/504 portrait crop.
@@ -1024,12 +1140,18 @@ function activate(command) {
       }
       break;
     case 'layout': editLayout(); break;
+    case 'layoutMode': layoutMode(index==='keys'); break;
     case 'saveLayout': finishLayout(true); break;
-    case 'resetLayout':
-      endDrag();
-      padDraft[layoutKey()]=layoutProfile();
+    case 'resetLayout': {
+      const reorder=!!$('.layout.reorder');
+      layoutMode(reorder);
+      const key=layoutKey();
+      if (reorder) padDraft[key].order=padSlots.slice();
+      else padDraft[key]=layoutProfile({order:padDraft[key].order});
+      layoutHint(reorder?'Порядок кнопок сброшен.':'Положение и видимость групп сброшены.');
       displayLayout();
       break;
+    }
     case 'close': dismiss(); break;
     case 'pause': pause(); break;
     case 'story':
