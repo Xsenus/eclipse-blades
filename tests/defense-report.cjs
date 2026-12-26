@@ -31,17 +31,34 @@ const wk=process.env.WEBKIT==='1';
   const label=p.locator('.recStatus strong');
   await run('tail');
   assert.equal(await label.textContent(),'Защита 0/1');
-  await run('ready',118);
-  assert.equal(await label.textContent(),'Приготовься');
-  await p.locator('.pad0 .block').tap();
-  await p.keyboard.down('s');
-  await run('tail');
-  await p.keyboard.up('s');
-  assert.equal(await label.textContent(),'Защита 1/1');
-  assert.equal(await p.locator('.recInput div').textContent(),'Парировано 1');
+  const client=wk?null:await p.context().newCDPSession(p);
+  const touch=(type,...touchPoints)=>client.send('Input.dispatchTouchEvent',{type,touchPoints});
+  const shield=p.locator('.pad0 .block');
+  const finger=async()=>{
+   const box=await shield.boundingBox();
+   return {x:box.x+box.width/2,y:box.y+box.height/2,id:1};
+  };
   for(const [width,height] of [[390,844],[844,390],[320,568],[568,320]]){
    await p.setViewportSize({width,height});
    await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+   await run('ready',118);
+   assert.equal(await label.textContent(),'Приготовься');
+   assert.deepEqual(await p.evaluate(()=>match.recordDefense),{parries:0,blocks:0,hits:0});
+   if(wk){
+    await shield.tap();
+    await p.keyboard.down('s');
+   }else{
+    await touch('touchStart',await finger());
+    assert.ok(await p.evaluate(()=>inputs[0].block));
+   }
+   await run('tail');
+   if(wk)await p.keyboard.up('s');
+   else{
+    await touch(width>height?'touchCancel':'touchEnd');
+    assert.ok(await p.evaluate(()=>!inputs[0].block));
+   }
+   assert.equal(await label.textContent(),'Защита 1/1');
+   assert.equal(await p.locator('.recInput div').textContent(),'Парировано 1');
    const bad=await p.evaluate(()=>[...document.querySelectorAll('.recStatus,.recInput,.recInput div')].some(b=>
      b.scrollWidth>b.clientWidth+1||b.getBoundingClientRect().right>innerWidth+1));
    assert.equal(bad,false,'Clipping at '+width);
@@ -49,6 +66,8 @@ const wk=process.env.WEBKIT==='1';
   }
   await run('ready');
   assert.deepEqual(await p.evaluate(()=>match.recordDefense),{parries:0,blocks:0,hits:0});
+  await run('tail');
+  assert.equal(await label.textContent(),'Защита 0/1','Shield stuck on next repeat');
   assert.deepEqual(errors,[]);
   console.log('Hit, parry, next repeat and four layouts OK');
  }finally{await browser.close()}
