@@ -38,7 +38,7 @@ const assert=require('node:assert/strict');
     });
     for(const [width,height] of [[1280,720],[320,568],[568,320],[390,844],[844,390]]) {
       await p.setViewportSize({width,height});
-      for(const n of [6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21]) {
+      for(const n of [6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]) {
         await p.evaluate(n=>{
           for(const [list,source] of [[heroes,realHeroes],[arenas,realArenas]]) {
             list.splice(0,list.length,...source.slice(0,n));
@@ -69,7 +69,7 @@ const assert=require('node:assert/strict');
           if(type==='hero') await tap('arena');
         }
       }
-      console.log('6–21',width,'OK');
+      console.log('6–23',width,'OK');
     }
     for(const finals of [[],[0],[0,1]]) {
       const old={chapter:finals.length?4:3,started:true,records:[1,4,8],finals,choiceReady:!!finals.length};

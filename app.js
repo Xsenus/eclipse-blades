@@ -506,8 +506,14 @@ function stormMenu() {
       <span class="bonus ${grade(t)===2?'earned':''}">${icon('star')}${t.goal}</span>
     </button>`;
   }).join('');
-  const tabs=trialRoutes.map(r=>`<button data-do="route:${r.id}" aria-pressed="${route===r}" aria-label="${r.title}">
-    <span>${r.title}</span><span class="compactRoute">${r.short}</span></button>`).join('');
+  const tabs=trialRoutes.map(r=>{
+    const earned=r.stages.filter(t=>grade(t)===2).length;
+    const marks=r.stages.map(t=>`<i class="${grade(t)===2?'earned':grade(t)?'won':''}">${icon('star')}</i>`).join('');
+    return `<button data-do="route:${r.id}" aria-pressed="${route===r}"
+      aria-label="${r.title}, звёзд ${earned} из ${r.stages.length}">
+      <span>${r.title}</span><span class="compactRoute">${r.short}</span>
+      <span class="routeProgress" aria-hidden="true">${marks}</span></button>`;
+  }).join('');
   change('storm',`<header>${roundBtn('home','Главное меню','back')}
     <div role="group" aria-label="Испытания" class="routeTabs">${tabs}</div>
     </header>
@@ -1318,7 +1324,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    const powers={tempo:'Нажми ещё раз на ×2',harpoon:'Подтяни соперника гарпуном',icebreaker:'Попади Ледоколом'};
+    const powers={tempo:'Нажми ещё раз на ×2',harpoon:'Подтяни соперника гарпуном',icebreaker:'Попади Ледоколом',
+      slide:'Попади подкатом',mine:'Подорви мину под соперником'};
     const text=step.goal==='power' ? powers[match.f[0].hero.ability]||step.text:step.text;
     lesson.innerHTML=`<b>${index+1}/${lessons.length}</b>${keys}<span>${text}</span>`;
     if (lesson.dataset.goal==='parry' && step.goal==='power') {
