@@ -2523,13 +2523,36 @@ const meterShade=ctx.createLinearGradient(0,0,0,160);
 meterShade.addColorStop(0,'#040914fb');
 meterShade.addColorStop(1,'#04091400');
 const fightCueTime=.6;
+function paintMeterShade(g=ctx) {
+  g.fillStyle=meterShade;
+  g.fillRect(0,0,1280,160);
+}
+// The backdrop under the landscape meters never animates. Rasterize it once
+// at the actual HUD resolution. Nothing else (bars, icons, labels) is cached.
+let meterLayer;
+function shadeMeters() {
+  if (!phoneBattle.matches) return paintMeterShade();
+  const height=Math.ceil(canvas.height*160/720);
+  if (meterLayer?.width!==canvas.width || meterLayer.height!==height) {
+    const layer=document.createElement('canvas');
+    layer.width=canvas.width;
+    layer.height=height;
+    const g=layer.getContext('2d');
+    if (!g) return paintMeterShade();
+    g.scale(canvas.width/1280,canvas.height/720);
+    paintMeterShade(g);
+    layer.addEventListener('contextlost',()=>{if (meterLayer===layer) meterLayer=null;});
+    meterLayer=layer;
+  }
+  ctx.save();
+  ctx.resetTransform();
+  ctx.drawImage(meterLayer,0,0);
+  ctx.restore();
+}
 function hud(match,portrait,lens,height) {
   const hasBanner=portrait && match.f.some(p=>p.action==='special' && p.time<.61);
   // On phones in portrait, the DOM above the arena has room for full-size meters.
-  if (!portrait) {
-    ctx.fillStyle=meterShade;
-    ctx.fillRect(0,0,1280,160);
-  }
+  if (!portrait) shadeMeters();
   const digits=portrait ? 0:clamp(Math.ceil(14/Math.min(innerWidth/1280,innerHeight/720)),16,32);
   match.f.forEach((p,i)=>{
     if (!portrait) drawMeters(match,p,i,digits);
