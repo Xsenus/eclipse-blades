@@ -147,6 +147,7 @@ function closeDialog() {
   if (dialog==='offline') offlineGame.close();
   dialog='';
   last=null;
+  openingPainted=false;
   nextPaint=null;
   acc=0;
   overlay.hidden=true;
@@ -443,6 +444,10 @@ function padTools() {
       <span>Темп тапа<small><span>${tapIntervals.get(save.tapInterval)} · </span>${save.tapInterval} мс</small></span>${icon('arrow')}
     </button>`;
 }
+function showFieldSize() {
+  const label=$('#fieldSize');
+  if (label) label.textContent=(save.lightGraphics?'Вкл':'Авто')+' · '+canvas.width+'×'+canvas.height;
+}
 function settings() {
   const returnTo=['attackBuffer','stickOptions','tapOptions'].includes(dialog)?dialog:null;
   if (!returnTo && dialog!=='layout') previousDialog=dialog;
@@ -451,7 +456,8 @@ function settings() {
     <label>Звук<input type="checkbox" data-option="muted" ${!save.muted?'checked':''}></label>
     <label>Тряска камеры<input type="checkbox" data-option="shake" ${save.shake?'checked':''}></label>
     <div class="graphicsOptions">
-      <label>Лёгкая графика<input type="checkbox" data-option="lightGraphics" ${save.lightGraphics===true?'checked':''}></label>
+      <label><span>Лёгкая графика${view==='fight'?'<small id="fieldSize" role="status"></small>':''}</span>
+        <input type="checkbox" aria-label="Лёгкая графика" data-option="lightGraphics" ${save.lightGraphics===true?'checked':''}></label>
       <label title="Энергосбережение">30 FPS<input type="checkbox" data-option="eco" aria-label="Энергосбережение · 30 FPS" ${save.eco===true?'checked':''}></label>
     </div>
     ${typeof navigator.vibrate==='function' ? `<label>Вибрация в бою<input type="checkbox" data-option="vibration" ${save.vibration===true?'checked':''}></label>`:''}
@@ -471,6 +477,7 @@ function settings() {
       </button>
       ${btn('close','Готово',true)}
     </div>`);
+  if (view==='fight') showFieldSize();
   if (returnTo) $('.settings [data-do="'+returnTo+'"]')?.focus({preventScroll:true});
 }
 function tapOptions() {
@@ -1581,7 +1588,10 @@ function keepArt(keys) {
 }
 function prepareArt(key) {
   const image=loadArt(key);
-  image.decode().catch(()=>{
+  image.decode().then(()=>{
+    if (view==='stages' && !dialog && !document.hidden && art[key]===image &&
+        key===arenas[arena].art && ready(image)) image.margins?.();
+  }).catch(()=>{
     // Drop only this failed speculative load so a later launch can retry.
     if (view==='stages' && art[key]===image && !ready(image)) delete art[key];
   });
@@ -1981,6 +1991,9 @@ async function launch(replay=null) {
     drawFight();
     if (match.practice && !replay) rememberTraining();
   }
+  // launch and startSparring already painted the initial state. The first
+  // animation callback establishes the clock without advancing the fight.
+  openingPainted=true;
   if (document.hidden) pause();
 }
 function results() {
@@ -2845,6 +2858,7 @@ function resize() {
   if (effects.height!==h) effects.height=h;
   if (view==='fight') {
     fitBattleCanvas();
+    openingPainted=false;
     nextPaint=null;
     if (dialog) drawFight();
   }
@@ -2925,7 +2939,7 @@ function showLesson() {
           (match.drill==='parry' || ['stun','ready'].includes(match.seriesStage)))));
   });
 }
-let last=null,acc=0,pendingDraw=null,nextPaint=null;
+let last=null,acc=0,pendingDraw=null,nextPaint=null,openingPainted=false;
 // Limit painting only. Keep input, simulation and sound on every animation
 // tick. Anchor to the previous deadline for 60/90/120 Hz and uneven frames.
 function paintDue(now,firstStep=false) {
@@ -3160,8 +3174,9 @@ function animate(now) {
       (mode==='versus' && !secondDashing && match.f[1].action==='dash');
     if (paintDue(now,firstStep || dashStarted) || resized || match.done) {
       if (firstStep) stick.firstStep=false;
-      drawFight();
+      if (!openingPainted || elapsed || resized || match.done) drawFight();
     }
+    openingPainted=false;
     if (mode==='training') showLesson();
     if (match.done) results();
   } else if (!dialog && animateEmbers() && paintDue(now)) embers(now/1000);
