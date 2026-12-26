@@ -2,38 +2,73 @@
 
 const music={theme:new Audio('assets/theme.mp3'), battle:new Audio('assets/battle.mp3')};
 for (const track of Object.values(music)) track.loop=true;
-let audio,noise,unlocked=false;
+let audio,mixer,unlocked=false;
+
+function createMixer(ctx,local=location.protocol==='file:') {
+  const music=ctx.createGain(), fx=ctx.createGain(), duck=ctx.createGain();
+  const limit=ctx.createWaveShaper();
+  // Unity through the knee, then soft compression. Local MP3s play natively
+  // because file: MediaElementAudioSources can be silenced by CORS.
+  const ceiling=local ? .64:.92;
+  const knee=ceiling*.75, room=ceiling-knee;
+  limit.curve=Float32Array.from({length:2049},(_,i)=>{
+    const x=i/1024-1;
+    return Math.abs(x)<=knee ? x:Math.sign(x)*(knee+room*Math.tanh((Math.abs(x)-knee)/room));
+  });
+  music.connect(duck).connect(limit);
+  fx.connect(limit);
+  limit.connect(ctx.destination);
+  const noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
+  const samples=noise.getChannelData(0);
+  for (let i=0;i<samples.length;i++) samples[i]=Math.random()*2-1;
+  return {music,fx,duck,local,noise,voices:new Set()};
+}
+
 function enableSound() {
   if (!audio && window.AudioContext) {
     audio=new AudioContext();
-    noise=audio.createBuffer(1,audio.sampleRate,audio.sampleRate);
-    const samples=noise.getChannelData(0);
-    for (let i=0;i<samples.length;i++) samples[i]=Math.random()*2-1;
+    mixer=createMixer(audio);
+    if (!mixer.local) {
+      for (const track of Object.values(music)) audio.createMediaElementSource(track).connect(mixer.music);
+    }
   }
-  if (audio?.state==='suspended') audio.resume();
+  if (audio?.state==='suspended' || audio?.state==='interrupted') audio.resume().catch(()=>{});
   if (!unlocked) {
     unlocked=true;
     syncMusic();
   }
 }
 function syncMusic() {
+  const audible=unlocked && !document.hidden && !save.muted;
+  const volume=audible ? save.music*(dialog ? .0012:.003):0;
+  if (mixer) {
+    mixer.music.gain.value=volume;
+    mixer.fx.gain.value=audible ? save.fx*.006:0;
+    if (!mixer.fx.gain.value) {
+      for (const source of mixer.voices) source.stop();
+      mixer.voices.clear();
+      mixer.duck.gain.cancelScheduledValues(audio.currentTime);
+      mixer.duck.gain.value=1;
+    }
+  }
   for (const [name,track] of Object.entries(music)) {
-    const playing=unlocked && !document.hidden && !save.muted && save.music>0 &&
-      name===(view==='fight' ? 'battle':'theme');
-    if (playing) {
-      track.volume=save.music*(dialog ? .002:.005);
-      if (track.paused) track.play().catch(()=>{unlocked=false;});
+    if (volume && name===(view==='fight' ? 'battle':'theme')) {
+      // Leave at least 0.30 headroom for native audio on file: pages.
+      track.volume=!mixer || mixer.local ? volume:1;
+      if (track.paused) track.play().catch(error=>{
+        if (error.name==='NotAllowedError') unlocked=false;
+      });
     } else track.pause();
   }
 }
-function tone(type,start,end,duration,volume,delay=0) {
-  if (!audio || save.muted || !save.fx) return;
+function tone(type,start,end,duration,volume,delay=0,pan=0) {
+  if (!mixer?.fx.gain.value) return;
   const at=audio.currentTime+delay;
   const gain=audio.createGain();
   let source;
   if (type==='noise') {
     source=audio.createBufferSource();
-    source.buffer=noise;
+    source.buffer=mixer.noise;
     const filter=audio.createBiquadFilter();
     filter.type='bandpass';
     filter.frequency.setValueAtTime(start,at);
@@ -47,9 +82,17 @@ function tone(type,start,end,duration,volume,delay=0) {
     source.connect(gain);
   }
   gain.gain.setValueAtTime(.0001,at);
-  gain.gain.exponentialRampToValueAtTime(volume*save.fx/100,at+.012);
+  gain.gain.exponentialRampToValueAtTime(volume,at+.012);
   gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
-  gain.connect(audio.destination);
+  if (pan && audio.createStereoPanner) {
+    const spread=audio.createStereoPanner();
+    spread.pan.setValueAtTime(0,at);
+    spread.pan.linearRampToValueAtTime(pan,at+.085);
+    gain.connect(spread).connect(mixer.fx);
+  } else gain.connect(mixer.fx);
+  const voices=mixer.voices;
+  voices.add(source);
+  source.onended=()=>voices.delete(source);
   source.start(at);
   source.stop(at+duration);
 }
@@ -65,7 +108,13 @@ function sound(name) {
       tone('noise',4600,1100,.056,.21);
       break;
     case 'warning':
-      tone('sine',905,1520,.18,.16);
+      if (mixer?.fx.gain.value) {
+        const gain=mixer.duck.gain, now=audio.currentTime;
+        gain.cancelScheduledValues(now);
+        gain.setTargetAtTime(.48,now,.008);
+        gain.setTargetAtTime(1,now+.12,.045);
+      }
+      tone('sine',905,1520,.18,.34);
       break;
     case 'memory':
       tone('noise',3200,700,.82,.15);
@@ -90,15 +139,23 @@ function sound(name) {
     }
     case 'crash':
     case 'hit':
-      tone('noise',8000,380,.24,.78);
-      tone('sine',220,39,.36,.68);
-      tone('square',148,56,.22,.11);
-      if (name==='crash') tone('noise',1600,120,.65,.62);
+      tone('noise',8000,380,.24,.62);
+      tone('sine',220,39,.36,.49);
+      tone('square',148,56,.22,.08);
+      if (name==='crash') tone('noise',1600,120,.65,.38);
       break;
     case 'block':
+      tone('noise',1200,280,.13,.42);
+      tone('sine',270,105,.18,.43);
+      break;
     case 'parry':
-      tone('noise',5900,1100,.3,.34);
-      for (const f of [1120,1732,2110]) tone('sine',f,f*.99,name==='parry' ? .87:.39,.12);
+      tone('noise',6300,3100,.11,.3);
+      for (const f of [1170,1810,2730]) tone('sine',f,f*.99,.84,.17);
+      break;
+    case 'clash':
+      tone('noise',4600,1100,.21,.45);
+      tone('triangle',1320,470,.42,.28,0,-.95);
+      tone('triangle',1320,2850,.48,.28,.025,.95);
       break;
     case 'iceWind':
       tone('noise',470,5600,.35,.27);
@@ -110,15 +167,18 @@ function sound(name) {
       break;
     case 'charge': tone('sawtooth',98,540,.71,.17); break;
     case 'power':
-      tone('noise',3100,100,.92,.91);
-      tone('triangle',640,41,.73,.46);
+      tone('noise',3100,100,.92,.53);
+      tone('triangle',640,41,.73,.32);
       break;
     case 'round':
     case 'fight':
-    case 'finish':
-      tone('sine',141,36,.89,.64);
-      tone('noise',1500,88,.85,.43);
-      (name==='finish' ? [220,330,440,554]:[147,220]).forEach((f,i)=>tone('triangle',f,f,1,.26,i*.105));
+    case 'finish': {
+      // Leave the first transient to the killing blow.
+      const delay=name==='finish' ? .075:0;
+      tone('sine',141,36,.89,.55,delay);
+      tone('noise',1500,88,.85,.36,delay);
+      (name==='finish' ? [220,330,440,554]:[147,220]).forEach((f,i)=>tone('triangle',f,f,1,.26,delay+i*.105));
       break;
+    }
   }
 }

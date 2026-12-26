@@ -371,7 +371,7 @@ class Match {
       this.effect('sparks',a,'#ffe993',(a.x+b.x)/2,130+(a.y+b.y)/2);
       this.freeze=.105;
       this.shake=6;
-      this.sound('parry');
+      this.sound('clash');
       return;
     }
     for (const p of this.f) {
