@@ -997,7 +997,60 @@ function maskWeather(stage,t,dx) {
   }
   ctx.restore();
 }
+// Air currents and crystal motes share the fight clock. The portal ring
+// and sun are fixed in the panorama, while nearby particles have parallax.
+function skyWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  ctx.save();
+  if (stage==='clouds') {
+    const x=961-dx;
+    ctx.globalAlpha=.5+.2*Math.sin(t*1.8);
+    glow(x,114,121,'#fffba9c9');
+    ctx.globalAlpha=.65;
+    ctx.beginPath();
+    for(let i=0;i<9;i++) {
+      const u=(t*24+i*971)%1610-214;
+      const v=284+42*Math.sin(t*.6+i)+Math.sin(3*i)*59;
+      const span=5+3*Math.cos(i),flap=span*Math.sin(t*5+i);
+      ctx.moveTo(u-span,v-flap);
+      ctx.quadraticCurveTo(u-1,v-1-flap,u,v);
+      ctx.quadraticCurveTo(u+2,v-1-flap,u+span,v-flap);
+    }
+    ctx.lineWidth=2;ctx.strokeStyle='#26354c';ctx.stroke();
+    ctx.beginPath();
+    for(let i=0;i<23;i++) {
+      const x=(i*601+t*(91+11*(i%6)))%1512-110-dx*.7;
+      const y=234+i*103%346+Math.sin(i+t*.91)*9;
+      ctx.moveTo(x,y);ctx.lineTo(x+14+i%7*3,y-2);
+    }
+    ctx.lineWidth=1.7;ctx.strokeStyle='#fff8e177';ctx.stroke();
+  } else {
+    const x=1075-dx;
+    ctx.globalAlpha=.47+.2*Math.sin(2*t);
+    glow(x,247,154,'#d79affb8');
+    for(let i=0;i<28;i++) {
+      const y=586-(t*(19+i%11)+163*i)%584;
+      const cx=(i*2053%1320)-dx*.6+Math.sin(i+t*.61)*17;
+      const r=2+i%5;
+      ctx.fillStyle=i%2?'#ffbcff':'#a6dbff';
+      ctx.beginPath();
+      ctx.moveTo(cx,y-r*1.9);ctx.lineTo(cx+r*.72,y);
+      ctx.lineTo(cx,y+r*1.9);ctx.lineTo(cx-r*.72,y);ctx.fill();
+    }
+    ctx.globalAlpha=.78;
+    ctx.strokeStyle='#f7dfffbd';ctx.lineWidth=1.6;
+    ctx.beginPath();
+    for(let i=0;i<17;i++) {
+      const cx=x+62*Math.sin(i*9+t*.95),y=488+i*5;
+      ctx.moveTo(cx-8,y);
+      ctx.lineTo(cx+10+7*Math.sin(t+i),y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 function weather(stage,t,dx) {
+  if (stage==='clouds' || stage==='prism') return skyWeather(stage,t,dx);
   if (stage==='festival' || stage==='jade') return maskWeather(stage,t,dx);
   if (stage==='sun' || stage==='lagoon') return tideWeather(stage,t,dx);
   if (stage==='forge' || stage==='heights') return mountainWeather(stage,t);
@@ -1204,6 +1257,12 @@ function drawMatch(match,shake,portrait=false) {
   const bg=art[stage.art];
   const dx=(match.focus-640)*.21;
   if (stage.id==='wharf') wharfBackdrop(bg,match,dx);
+  else if (stage.id==='clouds' || stage.id==='prism') {
+    const left=(stage.id==='clouds'?-238:-383)-dx;
+    const edge=stage.id==='clouds'?508:519;
+    ctx.drawImage(bg,0,0,bg.width,edge,left,-8,1878,584);
+    ctx.drawImage(bg,0,edge,bg.width,bg.height-edge,left,576,1878,152);
+  }
   else if (stage.id==='festival' || stage.id==='jade') {
     const left=(stage.id==='festival'?-156:-324)-dx;
     ctx.drawImage(bg,0,0,bg.width,520,left,-8,1878,584);
