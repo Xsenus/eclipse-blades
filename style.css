@@ -372,6 +372,19 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   :is(.select,.stages) .round{min-width:35px;min-height:35px}
   :is(.select,.stages) .round svg{width:16px;height:16px}
 }
+/* Six cards per row still leave room for a thumb on small screens. */
+@media(max-width:680px) {
+  .faces:has(.face:nth-child(16)){column-gap:1vw}
+  .faces:has(.face:nth-child(16)) .face{padding:.28em .08em}
+  .faces:has(.face:nth-child(16)) .shuffle span{display:none}
+  .faces:has(.face:nth-child(16)) .mark{top:.22em;left:.2em;font-size:.9em}
+  .faces:has(.face:nth-child(16)) .mark.m1{left:auto;right:.2em}
+}
+@media(max-height:510px) and (min-aspect-ratio:9/10) {
+  .maps:has(button:nth-child(16)){gap:.54em}
+  .maps:has(button:nth-child(16)) button{padding:.45em}
+  .maps:has(button:nth-child(16)) span{overflow-wrap:normal;letter-spacing:-.02em}
+}
 .loadingText{margin:auto;text-align:center}
 .loadingText .emblem{margin:auto auto 1em}
 .loadingText p{margin-top:1em}
@@ -400,6 +413,18 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 .padkey svg{width:1.24em}
 .padkey.special{color:#ffd385}
 .ridgeCue #screen .solo .block:not(.held){background:#ffcf62;color:#091526;border-color:#fff6ce;box-shadow:0 0 1.1em #ffc553bb}
+.pad .special[style*="--heat"]::after{
+  content:'';position:absolute;inset:-4px;border-radius:inherit;pointer-events:none;
+  padding:4px;background:conic-gradient(#ffea91 var(--heat),#44180699 var(--heat));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude
+}
+#pads .pad .special.ignited{box-shadow:0 0 1.4em #ff7628;background:#ff6c21;color:#140e0a}
+#pads .pad.bound :is(.jump,.dash,.joystick,.left,.right){border-color:#98febc;color:#90d8ac}
+#pads .pad.bound :is(.jump,.dash)::after{
+  content:'';position:absolute;pointer-events:none;left:10%;right:10%;height:3px;transform:rotate(-45deg);
+  background:#bcffd5;box-shadow:0 0 4px #0e3e17
+}
 .padkey.hint{box-shadow:0 0 .8em #ffba4c88;border-color:var(--sun);color:#ffd385}
 .padkey.held{color:#001020;background:var(--sun)}
 .double{gap:4em;padding:0 2em}

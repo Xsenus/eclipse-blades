@@ -84,6 +84,7 @@ const smallDisplay=matchMedia('(max-width:950px)');
 function change(next,html,bg=smallDisplay.matches?'cover-phone':'cover') {
   clearTimeout(portraitTimer);
   if (next!=='stages') clearTimeout(fighterTimer);
+  if (view==='fight') combatPads=[];
   if (view==='scene' && next!=='scene') backdrop.getAnimations().forEach(animation=>animation.cancel());
   loadToken++;
   view=next;
@@ -564,7 +565,26 @@ function updateBanner() {
     }
   });
 }
+// Use simulation time for the ring and restrictions, even in 30 FPS mode.
+let combatPads=[];
+function updatePadCues(pad,i) {
+  const p=match.f[i];
+  const rooted=p.rootTime>0;
+  const charge=p.hammerCharged && !p.struck ? 12:
+    p.hammerHold ? Math.min(11,Math.floor(12*p.time/hammerSpec.hold)):0;
+  if (rooted!==pad.rooted) {
+    pad.el.classList.toggle('bound',rooted);
+    pad.rooted=rooted;
+  }
+  if (charge!==pad.charge) {
+    pad.special.classList.toggle('ignited',charge===12);
+    if (charge) pad.special.style.setProperty('--heat',charge*30+'deg');
+    else pad.special.style.removeProperty('--heat');
+    pad.charge=charge;
+  }
+}
 function drawFight() {
+  combatPads.forEach(updatePadCues);
   const portrait=portraitFight.matches;
   if (portrait) updateBanner();
   // Project the wave from its current position, including either direction.
@@ -618,6 +638,9 @@ async function launch() {
     ${mode==='training'?'<div class="lesson"></div>':''}
     ${mode==='storm'?`<div class="trialGoal"><span>${icon('star')}${match.trial.goal}</span><p>${match.trial.hint}</p></div>`:''}
     <div id="pads" class="${mode==='versus'?'double':''}">${pad(0)}${mode==='versus'?pad(1):''}</div>`,arenas[arena].art);
+  combatPads=Array.from(screenEl.querySelectorAll('.pad'),el=>({
+    el,special:el.querySelector('.special'),charge:0,rooted:false
+  }));
   adjustResolution(0);
   drawFight();
   if (document.hidden) pause();
