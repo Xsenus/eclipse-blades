@@ -64,7 +64,9 @@ async function platformSave(namespace, cloud) {
         // A timer in another tab may already have sent or replaced our draft.
         const pending = draft();
         if (!pending || pending.needsRead || pending.base === undefined || pending.base !== confirmed()) return;
-        await bounded(cloud.save(pending.value));
+        // SDK writes cannot be cancelled. Keep both guards until the actual
+        // request settles, even when it takes longer than the read deadline.
+        await cloud.save(pending.value);
         remember(pending.value);
         const latest = draft();
         if (!latest) return;
@@ -78,8 +80,12 @@ async function platformSave(namespace, cloud) {
 
   if (cloud) {
     try {
-      await exclusive(async () => {
+      // Time out startup even when another tab is holding the lock for a
+      // long write. A late read must not touch the running offline game.
+      await bounded(exclusive(async () => {
+        if (!cloud) return;
         const base = (await bounded(cloud.load())) ?? null;
+        if (!cloud) return;
         if (base !== null) {
           const data = JSON.parse(base);
           if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('Invalid profile');
@@ -96,7 +102,7 @@ async function platformSave(namespace, cloud) {
           if (base !== null) write(localKey, base);
           write(draftKey, null);
         }
-      });
+      }));
     } catch {
       // A failed read is NOT an empty cloud profile. Continue keeping a draft
       // relative to the last confirmed snapshot, but do not upload this session.
@@ -109,10 +115,49 @@ async function platformSave(namespace, cloud) {
     window.addEventListener('pagehide', flush);
     document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
   }
+  // The in-memory game profile and the shared checkpoint can diverge. Keep
+  // this tab's own snapshot, even across a read for the favorite picker.
+  function localProfile(raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+    } catch { /* Let the game replace a malformed cache with defaults. */ }
+    return {};
+  }
+  let checkpoint = read(localKey);
+  let view = localProfile(checkpoint);
+  function edit(value, shared, favoriteOnly) {
+    const next = JSON.parse(value);
+    const latest = localProfile(shared);
+    if (favoriteOnly) {
+      view.favorites = next.favorites;
+      return JSON.stringify({...latest, favorites:next.favorites});
+    }
+    const prior = view;
+    view = next;
+    if (checkpoint === shared) {
+      checkpoint = value;
+      return value;
+    }
+    // Only changes relative to this tab's own view are edits. An unchanged
+    // chapter, resume point or record must never replace a newer shared one.
+    const fields = new Set([...Object.keys(prior), ...Object.keys(next)]);
+    for (const name of fields) {
+      if (JSON.stringify(prior[name]) === JSON.stringify(next[name])) continue;
+      if (Object.hasOwn(next, name)) latest[name] = next[name];
+      else delete latest[name];
+    }
+    return JSON.stringify(latest);
+  }
   return {
+    // Capture the normalized profile after the game fills in legacy defaults.
+    capture(value) { view = JSON.parse(value); },
     getItem(k) { return k === key ? read(localKey) : null; },
-    setItem(k, value) {
-      if (k !== key || value === read(localKey)) return;
+    setItem(k, value, favoriteOnly = false) {
+      if (k !== key) return;
+      const shared = read(localKey);
+      value = edit(value, shared, favoriteOnly);
+      if (value === shared) return;
       write(localKey, value);
       if (canQueue) {
         // Older clients kept the confirmed baseline only inside pending drafts.

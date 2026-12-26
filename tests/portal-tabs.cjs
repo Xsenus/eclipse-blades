@@ -34,6 +34,7 @@ async function check(browser, platform) {
   const url = new URL(yandex ? 'yandex/' : 'vk/?vk_client='+platform+'&vk_user_id=101',root);
   const errors = [];
   let snapshot = {chapter:2,started:true,muted:false}, offline = false;
+  let delayWrite = false, releaseWrite, requests = 0;
   const writes = [];
   const context = await browser.newContext({viewport:{width:1280,height:720}});
   context.setDefaultTimeout(24000);
@@ -41,7 +42,12 @@ async function check(browser, platform) {
     if (offline) throw Error('simulated load failure');
     return JSON.stringify(snapshot);
   });
-  await context.exposeFunction('profileWrite', value => {
+  await context.exposeFunction('profileWrite', async value => {
+    requests++;
+    if (delayWrite) {
+      delayWrite = false;
+      await new Promise(resolve=>{ releaseWrite=resolve; });
+    }
     snapshot = JSON.parse(value);
     writes.push(snapshot);
   });
@@ -74,6 +80,9 @@ async function check(browser, platform) {
     await picker.getByRole('button',{name:'Дуэль с ИИ',exact:true}).click();
     const star = picker.locator('[data-do="favorite:hero"]');
     await star.waitFor();
+    offline = true;
+    const sleeping = await open();
+    offline = false;
     // A second tab loads a newer chapter from another device and changes a
     // setting. The first tab must apply its favorite to that shared checkpoint.
     snapshot = {...snapshot,chapter:3};
@@ -106,9 +115,39 @@ async function check(browser, platform) {
     await fresh.getByRole('button',{name:'Выключить звук'}).waitFor();
     await fresh.getByRole('button',{name:'Дуэль с ИИ',exact:true}).click();
     assert.equal(await fresh.locator('[data-do="favorite:hero"]').getAttribute('aria-pressed'),'true');
+    // This tab failed its startup read at chapter 2. Its in-memory profile
+    // predates both the new chapter and the favorite saved by other tabs.
+    await fresh.close();
+    await sleeping.bringToFront();
+    await sleeping.getByRole('button',{name:'Выключить звук'}).click();
+    await sleeping.close();
+    const recovered = await open();
+    await recovered.getByRole('button',{name:'Включить звук'}).waitFor();
+    await waitFor(()=>snapshot.muted===true);
+    assert.equal(snapshot.chapter,3);
+    assert.equal(snapshot.favorites.hero.length,1);
+    if (yandex) {
+      // Hold a real Web Lock across two tabs, beyond the 5.5s read deadline.
+      const next = await open();
+      const start = requests;
+      delayWrite = true;
+      await recovered.bringToFront();
+      await recovered.getByRole('button',{name:'Включить звук'}).click();
+      await waitFor(()=>releaseWrite);
+      await next.bringToFront();
+      await next.getByRole('button',{name:'Дуэль с ИИ',exact:true}).click();
+      await next.locator('[data-do="favorite:hero"]').click();
+      await next.waitForTimeout(6100);
+      assert.equal(requests,start+1);
+      releaseWrite();
+      await waitFor(()=>snapshot.favorites.hero.length===0);
+      assert.equal(snapshot.chapter,3);
+      assert.equal(snapshot.muted,false);
+      assert.equal(requests,start+2);
+    }
     assert.deepEqual(errors,[]);
-    console.log(platform, 'chapter',snapshot.chapter,'favorite',snapshot.favorites.hero[0],
-      'writes',writes.length,'two tabs, offline replay and fresh cloud load OK');
+    console.log(platform, 'chapter',snapshot.chapter,'favorites',snapshot.favorites.hero,
+      'writes',writes.length,'stale settings, favorites, offline replay and fresh cloud load OK');
   } finally { await context.close(); }
 }
 

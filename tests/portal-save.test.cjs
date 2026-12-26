@@ -38,6 +38,14 @@ function origin(initial) {
     return {
       get:() => adapter.getItem(slot),
       set:value => adapter.setItem(slot,value),
+      capture:value => adapter.capture(value),
+      favorite:value => adapter.setItem(slot,value,true),
+      async expire() {
+        for (const [id,{fn,ms}] of [...timers]) {
+          if (ms===5500) { timers.delete(id); fn(); }
+        }
+        await new Promise(resolve=>setImmediate(resolve));
+      },
       async flush() {
         for (const [id,{fn,ms}] of [...timers]) {
           if (ms===800) { timers.delete(id); await fn(); }
@@ -121,6 +129,83 @@ test('two tabs keep the newer checkpoint when the older tab favorites a fighter'
   assert.equal(restored.chapter,3);
   assert.deepEqual(restored.favorites.hero,['reina']);
   assert.equal(cloud.writes.length,2);
+});
+
+for (const offline of [true,false]) {
+  test('a stale '+(offline?'offline':'online')+' settings edit leaves newer progress intact', async () => {
+    const {cloud,unavailable,launch,shared} = origin(chapter(2));
+    const fight = await launch(), settings = await launch(offline ? unavailable : cloud);
+    const held = JSON.parse(settings.get());
+    fight.set(JSON.stringify({...JSON.parse(chapter(3)),chapterId:'new',resume:{line:7}}));
+    await fight.flush();
+    settings.set(JSON.stringify({...held,muted:true}));
+    settings.set(JSON.stringify({...held,muted:true,music:10}));
+    assert.equal(JSON.parse(fight.get()).chapter,3);
+    await settings.flush();
+    const next = await launch();
+    await next.flush();
+    shared.clear();
+    const result = JSON.parse((await launch()).get());
+    assert.equal(result.chapter,3);
+    assert.equal(result.chapterId,'new');
+    assert.equal(result.resume.line,7);
+    assert.equal(result.muted,true);
+    assert.equal(result.music,10);
+  });
+}
+
+test('a slow request retains its write guard past the read timeout', async () => {
+  const {cloud,launch,shared,key} = origin(chapter(2));
+  let complete;
+  const requests = [];
+  const tab = await launch({...cloud, async save(value) {
+    requests.push(value);
+    if (requests.length===1) await new Promise(resolve=>{ complete=resolve; });
+    cloud.snapshot=value;
+  }});
+  tab.set(chapter(3));
+  const first = tab.flush();
+  await tab.expire();
+  tab.set(chapter(4));
+  await tab.flush();
+  assert.deepEqual(requests,[chapter(3)]);
+  assert.equal(JSON.parse(shared.get(key+':pending')).value,chapter(4));
+  complete();
+  await first;
+  await tab.flush();
+  assert.deepEqual(requests,[chapter(3),chapter(4)]);
+  assert.equal(shared.has(key+':pending'),false);
+  shared.clear();
+  assert.equal((await launch()).get(),chapter(4));
+});
+
+test('a favorite read is not a refresh of the whole in-game view', async () => {
+  const {cloud,unavailable,launch} = origin(chapter(2));
+  const fight = await launch(), older = await launch(unavailable);
+  const held = {...JSON.parse(older.get()), chapterId:'old', muted:false, music:54, storm:{}};
+  older.capture(JSON.stringify(held));
+  fight.set(JSON.stringify({...held, chapter:4,chapterId:'new',music:35,storm:{rank:6}}));
+  await fight.flush();
+  const favorites = {hero:['reina'], stage:[]};
+  older.favorite(JSON.stringify({...JSON.parse(older.get()),favorites}));
+  older.set(JSON.stringify({...held, favorites, muted:true}));
+  const next = await launch();
+  await next.flush();
+  const result = JSON.parse(cloud.snapshot);
+  assert.equal(result.chapter,4);
+  assert.equal(result.chapterId,'new');
+  assert.equal(result.music,35);
+  assert.equal(result.muted,true);
+  assert.deepEqual(result.storm,{rank:6});
+  assert.deepEqual(result.favorites,favorites);
+});
+
+test('a malformed local slot can be replaced on an offline start', async () => {
+  const {shared,key,unavailable,launch} = origin(chapter(1));
+  shared.set(key,'{');
+  const tab = await launch(unavailable);
+  tab.set(chapter(2));
+  assert.equal(tab.get(),chapter(2));
 });
 
 test('a stale timer from the first tab cannot resend an older save', async () => {

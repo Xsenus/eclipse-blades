@@ -36,6 +36,13 @@ def adapt_portal(script, platform):
     if script.count("localStorage.") != 4:
         raise ValueError("Review changed save-slot access")
     script = script.replace("localStorage.", "portal.storage.")
+    persist = "function persist() {"
+    favorite = "portal.storage.setItem(slot,JSON.stringify({...current,favorites}))"
+    if script.count(persist) != 1 or script.count(favorite) != 1:
+        raise ValueError("Review in-memory profile initialization and favorite edits")
+    script = script.replace(persist, """portal.storage.capture(JSON.stringify({...save,chapterId:chapters[save.chapter].id}));
+function persist() {""")
+    script = script.replace(favorite, "portal.storage.setItem(slot,JSON.stringify({...current,favorites}),true)")
     sound = "const audible=unlocked && !document.hidden && !save.muted;"
     if script.count(sound) != 1:
         raise ValueError("Review audio and pause transitions")
