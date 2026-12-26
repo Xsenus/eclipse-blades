@@ -1571,6 +1571,9 @@ function fleetWeapon(p,color,frame) {
   ctx.beginPath();ctx.arc(60,0,6,0,TAU);ctx.fillStyle=color;ctx.fill();
   if (power) glow(60,0,38,color+'bc');
 }
+// Frame 17 puts the muzzle 132 units in front of the lead foot. Combat
+// starts at the wrist so a point-blank shot still connects inside the barrel.
+const barrelTravel=132-cannonSpec.offset;
 function roundShot(r,color) {
   ctx.save();ctx.translate(r.x,floorY-r.y);ctx.scale(r.dir,1);
   const hot=r.bounced || r.reflected,fire=r.reflected?color:r.bounced?'#ffb73c':color;
@@ -1583,8 +1586,13 @@ function roundShot(r,color) {
     line(to-12,r.y-23,to,r.y-12,4,'#ffe18f');
     line(to,r.y-12,to+12,r.y-23,4,'#ffe18f');
   }
+  const visibleTravel=r.reflected?dist:dist-barrelTravel;
+  if (visibleTravel<0) {
+    ctx.restore();
+    return; // The muzzle flash covers the ball until it leaves the gun.
+  }
   for(let i=5;i>=1;i--) {
-    const back=Math.min(dist,i*(r.reflected?26:18));
+    const back=Math.min(visibleTravel,i*(r.reflected?26:18));
     const y=r.reflected?0:r.y-cannonHeight(dist-back);
     ctx.beginPath();ctx.arc(-back,y,22-i*3,0,TAU);
     ctx.globalAlpha=(6-i)*.16;ctx.fillStyle=i>2?fire:'#fff9ac';ctx.fill();
@@ -1641,6 +1649,15 @@ function fleetImpact({dir,type},u,color) {
       line(i*9,0,i*(23+u*18),-y,7,i%2?color:'#fff9b9');
     }
     return;
+  }
+  if (type==='cannonFire') {
+    ctx.translate(barrelTravel,0);
+    const burst=Math.max(0,1-u*5);
+    if (burst) {
+      glow(0,0,76*burst,'#ffb737ef');
+      for (let i=-1;i<=1;i++)
+        line(-8,0,(i?52:97)*burst,(i*28-12)*burst,(i?12:22)*burst,i?'#ffad3a':'#fffad8');
+    }
   }
   const bounce=type==='cannonBounce',reflect=type==='anchorReflect';
   const shade=bounce?'#ffb03c':color;

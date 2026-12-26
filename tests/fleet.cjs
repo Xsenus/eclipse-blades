@@ -55,7 +55,7 @@ const assert=require('node:assert/strict');
       });
       for (const [side,ticks,gap,name,hp,frame,fx] of [
         [0,7,710,'wind',100,16,'cannonWind'],[0,24,710,'aim',100,17],
-        [0,35,710,'fire',100,18,'cannonFire'],[0,55,710,'flight',100,19],
+        [0,30,710,'fire',100,18,'cannonFire'],[0,38,710,'muzzle',100,18,'cannonFire'],[0,55,710,'flight',100,19],
         [0,68,710,'bounce',100,19,'cannonBounce'],[0,96,710,'arc',100,0],
         [0,105,710,'hit',75,0,'cannonHit'],[0,55,300,'near',85,19,'cannonHit'],
         [1,8,220,'brace',100,16,'anchorWind'],[1,30,220,'guard',100,17,'anchorGuard'],
