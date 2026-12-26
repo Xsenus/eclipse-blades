@@ -40,6 +40,25 @@ test('Сокол вылетает на +21, перелетает цель, ра�
   }
 });
 
+test('При прыжке через Яру до вылета сокол летит за спину противника с новой стороны',()=>{
+  for (const side of [0,1]) {
+    const m=duel(side?[0,yara]:[yara,0],125);
+    const p=m.f[side],o=m.f[1-side],walk=side?{right:true}:{left:true};
+    const press=(ticks,own,reply)=>step(m,ticks,...(side?[reply,own]:[own,reply]));
+    p.energy=60;
+    press(1,{},jump);
+    press(60,{},walk);
+    press(1,special,walk);
+    const before=p.dir;
+    press(21,{},walk);
+    assert.equal(p.dir,-before);
+    assert.equal(p.falcon.dir,p.dir);
+    assert.equal(p.falcon.mark,o.x);
+    assert.equal(p.falcon.turn,o.x+130*p.dir);
+    assert.ok((p.falcon.turn-p.falcon.start)*p.dir>0);
+  }
+});
+
 test('Отметка остаётся на месте. Выход из зоны и слишком далёкая цель дают промах',()=>{
   for (const d of [896,897]) {
     const m=start(yara,d);

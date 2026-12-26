@@ -847,7 +847,9 @@ class Match {
     const plan={};
     switch (p.hero.ability) {
       case 'falcon':
-        return {falcon:clamp(o.x,p.x-falconSpec.reach,p.x+falconSpec.reach)};
+        // A jumping opponent can cross over during the wind-up. Lock both
+        // the target and the direction on release, before either cast moves.
+        return {falcon:clamp(o.x,p.x-falconSpec.reach,p.x+falconSpec.reach),dir:Math.sign(o.x-p.x)||p.dir};
       case 'claw': {
         const s=attackFor(p);
         const left=p.clawBoost ? s.advance*Math.max(0,s.wind-p.time)/(s.wind-p.clawAt):0;
@@ -991,10 +993,10 @@ class Match {
   }
   cast(p,plan) {
     if (plan.falcon!=null) {
-      const x=p.x+45*p.dir;
-      p.falcon={x,start:x,y:132,mark:plan.falcon,turn:clamp(plan.falcon+130*p.dir,35,1245),
-        dir:p.dir,elapsed:0,placed:this.clock,returning:false};
-      this.effect('falconLaunch',p,p.hero.color,x,132);
+      const x=p.x+45*plan.dir;
+      p.falcon={x,start:x,y:132,mark:plan.falcon,turn:clamp(plan.falcon+130*plan.dir,35,1245),
+        dir:plan.dir,elapsed:0,placed:this.clock,returning:false};
+      this.effect('falconLaunch',p,p.hero.color,x,132,plan.dir);
       this.sound('falconLaunch');
     } else if (plan.claw) {
       if (!p.rootTime) p.vy=405;
