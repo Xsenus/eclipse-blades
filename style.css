@@ -242,7 +242,7 @@ input{accent-color:var(--sun)}
 .trialRules .compactRoute{display:inline;margin-right:1em;color:#fff}
 @media(min-width:1580px){
   .routeStrip>button{display:none}
-  .routeTabs button{font-size:clamp(14px,.89vw,19px)}
+  .routeTabs button{flex:1 1 0;font-size:clamp(14px,.89vw,19px)}
   .routeTabs button span:first-child{display:block}
   .routeTabs .compactRoute{display:none}
 }

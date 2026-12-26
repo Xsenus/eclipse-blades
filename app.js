@@ -1120,18 +1120,31 @@ function updatePadCues(pad,i) {
     pad.el.classList.toggle('reeled',follow);
     pad.follow=follow;
   }
-  if (p.hero.ability==='rail' || p.hero.ability==='grapple') {
-    // Show range before the player commits. The hit still checks the target
-    // at the end of the wind-up, so an opponent can move out or defend.
-    const o=match.f[1-i],gap=Math.abs(o.x-p.x),rail=p.hero.ability==='rail';
-    const spec=rail?railSpec:grappleSpec;
-    const lock=!match.outro && p.energy>=60 && !p.y && !p.stun &&
-      (p.action==='idle' || p.action==='walk') && o.y<=spec.height &&
-      (rail ? gap>=spec.near && gap<=spec.far:gap<=spec.range);
-    if (pad.lock!==lock) {
-      pad.special.classList.toggle('inRange',lock);
-      pad.special.setAttribute('aria-label',p.hero.special+(lock ? (rail?' · в прицеле':' · в зоне захвата'):''));
-      pad.lock=lock;
+  const ability=p.hero.ability;
+  if (ability==='rail' || ability==='grapple' || ability==='wyrm' || ability==='roar') {
+    // These hints use the current positions. The enemy can still dodge or defend.
+    const o=match.f[1-i],gap=Math.abs(o.x-p.x);
+    let cue='';
+    if (!match.outro && p.energy>=60 && !p.y && !p.stun &&
+        (p.action==='idle' || p.action==='walk')) {
+      if (ability==='rail' && o.y<=railSpec.height && gap>=railSpec.near && gap<=railSpec.far)
+        cue=' · в прицеле';
+      if (ability==='grapple' && o.y<=grappleSpec.height && gap<=grappleSpec.range)
+        cue=' · в зоне захвата';
+      if (ability==='roar' && o.y<=roarSpec.height && gap<=roarSpec.range)
+        cue=' · в зоне рыка';
+      if (ability==='wyrm' && !p.wyrm && o.y<=wyrmSpec.height) {
+        const xs=wyrmCenters(p.x,p.dir);
+        for (let j=0;j<xs.length;j++) if (Math.abs(o.x-xs[j])<=wyrmSpec.radius) {
+          cue=' · столб '+(j+1);
+          break;
+        }
+      }
+    }
+    if (pad.lock!==cue) {
+      pad.special.classList.toggle('inRange',!!cue);
+      pad.special.setAttribute('aria-label',p.hero.special+cue);
+      pad.lock=cue;
     }
   }
   if (p.hero.ability==='pearl') {
@@ -1995,7 +2008,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    const powers={rail:'Поймай цель в прицел',grapple:'Схвати соперника вблизи',
+    const powers={wyrm:'Наведи одну из трёх печатей',roar:'Подойди ближе и прими удар',
+      rail:'Поймай цель в прицел',grapple:'Схвати соперника вблизи',
       pearl:'Вблизи нажми молнию дважды',surge:'Начни Прибой с близкой дистанции',
       tempo:'Нажми ещё раз на ×2',harpoon:'Подтяни соперника гарпуном',icebreaker:'Попади Ледоколом',
       slide:'Попади подкатом',mine:'Подорви мину под соперником'};

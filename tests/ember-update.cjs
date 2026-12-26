@@ -1,6 +1,6 @@
 'use strict';
 // Upgrade an installed build using the actual manifests of both releases.
-// Use FROM_DEPTHS=1, FROM_HUNT=1, FROM_FLEET=1, FROM_FOX=1, FROM_STEAM=1, FROM_CIRCUS=1, FROM_NEON=1, FROM_NORTH=1, FROM_SANDS=1 or FROM_EMBER=1 to exercise the next release in the same harness.
+// Use FROM_ORBIT=1, FROM_DEPTHS=1, FROM_HUNT=1, FROM_FLEET=1, FROM_FOX=1, FROM_STEAM=1, FROM_CIRCUS=1, FROM_NEON=1, FROM_NORTH=1, FROM_SANDS=1 or FROM_EMBER=1 to exercise the next release in the same harness.
 // Requires Git history. The server only serves resources listed by the game.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -10,6 +10,7 @@ const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),prefix='/eclipse-blades/';
 const upgrades=[
+  ['orbit','5e295d05ff69f99d2ab0b5e6f2365705440080f6',37,{spark:2,bigtop:2,trail:2,skip:2,swoop:2,glimmer:2,breaker:2,bubble:2,bullseye:2,takedown:2,horizon:1},'dragon','lin','bamboo'],
   ['depths','9120df20304099d00b6797fc70e2d3dbccc96325',35,{spark:2,bigtop:2,trail:2,skip:2,swoop:2,glimmer:2,breaker:2,bubble:1},'orbit','vega','launch'],
   ['hunt','3dac7d6f965fcbdb20157914a677ddb46cd8904c',33,{spark:2,bigtop:2,trail:2,skip:2,swoop:2,talon:2,ambush:1},'depths','mari','reef'],
   ['fleet','d4281f7b0a52d5455babd06d2fdf5e2ac8fc279d',31,{spark:2,bigtop:2,spin:2,trail:2,skip:2,breakwater:1},'hunt','yara','canopy'],
