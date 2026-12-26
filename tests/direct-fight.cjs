@@ -1,5 +1,5 @@
 'use strict';
-// Cold chapter-1 checkpoint and #trials/west start, with and without known thumbnail widths.
+// Cold chapter-1 checkpoint and #trials/olympus start, with and without known thumbnail widths.
 // GAME_URL=http://127.0.0.1:4173/ RUNS=3 node tests/direct-fight.cjs
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -10,7 +10,7 @@ const errors=[];
 async function open(browser,deviceScaleFactor,trial=false) {
   const p=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor,isMobile:true,hasTouch:true});
   p.on('pageerror',e=>errors.push(e.message));
-  await p.goto(url+(trial?'#trials/west':''));
+  await p.goto(url+(trial?'#trials/olympus':''));
   return p;
 }
 async function measure(browser,known,dpr=2,trial=false) {
@@ -19,8 +19,8 @@ async function measure(browser,known,dpr=2,trial=false) {
     await p.evaluate(async ({known,trial})=>{
       // No visit to the character picker. This is the first battle after a reload.
       if (trial) {
-        if (view!=='storm' || route.id!=='west') throw Error('Trial link did not open');
-        if (!known) portraitSizes.delete('p39');
+        if (view!=='storm' || route.id!=='olympus') throw Error('Trial link did not open');
+        if (!known) portraitSizes.delete('p41');
       } else {
         if (!known) portraitSizes.clear();
         save.started=true;
@@ -43,7 +43,7 @@ async function measure(browser,known,dpr=2,trial=false) {
       if (view!=='loading') throw Error('Battle did not start loading');
       while (view==='loading' && !dialog && performance.now()-start<12000) await frame();
       if (view!=='fight' || match.mode!==(trial?'storm':'story')) throw Error('Direct fight failed');
-      if (trial && match.trial.id!=='quick') throw Error('Wrong trial');
+      if (trial && match.trial.id!=='bolt') throw Error('Wrong trial');
       await frame();
       const ms=performance.now()-start;
       const files=performance.getEntriesByType('resource').filter(r=>/\/[afp]\d+\.webp$/.test(r.name));
@@ -55,7 +55,7 @@ async function measure(browser,known,dpr=2,trial=false) {
       return {ms,bytes:bytes(files),portraits:bytes(portraits),paths:portraits.map(r=>r.name.split('/assets/')[1]).sort()};
     },trial);
     const prefix=known && dpr===2?'thumbs/':'';
-    assert.deepEqual(sample.paths,trial?[prefix+'p39.webp']:[prefix+'p0.webp',prefix+'p1.webp']);
+    assert.deepEqual(sample.paths,trial?[prefix+'p41.webp']:[prefix+'p0.webp',prefix+'p1.webp']);
     assert.ok(sample.portraits>0);
     await p.setViewportSize({width:844,height:390});
     await p.evaluate(()=>{
@@ -73,7 +73,7 @@ async function measure(browser,known,dpr=2,trial=false) {
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'});
   try {
     for (const trial of [false,true]) {
-      console.log(trial?'#trials/west':'Chapter 1');
+      console.log(trial?'#trials/olympus':'Chapter 1');
       const pair=[[],[]];
       for(let i=0;i<runs;i++) for(const known of i%2?[1,0]:[0,1])
         pair[known].push(await measure(browser,known,2,trial));

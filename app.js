@@ -953,7 +953,7 @@ function select() {
 const portraitSizes=new Map([
   ...['p0','p1','p2','p3','p4','p5','p6','p7','p8','p9','p10'].map(key=>[key,216]),
   ...['p11','p12','p13','p14','p15','p16'].map(key=>[key,184]),
-  ...Array.from({length:24},(_,i)=>['p'+(17+i),208]) // p17–p40
+  ...Array.from({length:26},(_,i)=>['p'+(17+i),208]) // p17–p42
 ]);
 function fighterArtKeys() {
   // Allow for a rotation, the 16px canvas grid and the 500/504 portrait crop.
@@ -1124,12 +1124,17 @@ function updatePadCues(pad,i) {
     pad.follow=follow;
   }
   const ability=p.hero.ability;
-  if (ability==='rail' || ability==='grapple' || ability==='wyrm' || ability==='roar' || ability==='ram') {
+  if (ability==='rail' || ability==='grapple' || ability==='wyrm' || ability==='roar' || ability==='ram' ||
+      ability==='javelin' || ability==='stomp') {
     // These hints use the current positions. The enemy can still dodge or defend.
     const o=match.f[1-i],gap=Math.abs(o.x-p.x);
     let cue='';
     if (!match.outro && p.energy>=60 && !p.y && !p.stun &&
         (p.action==='idle' || p.action==='walk')) {
+      if (ability==='javelin' && gap<=javelinSpec.reach+javelinSpec.radius)
+        cue=gap<=javelinSpec.reach+javelinSpec.core ? ' · центр метки':' · край метки';
+      if (ability==='stomp' && gap<=stompWave.range && o.y<=stompWave.height)
+        cue=gap<=stompSpec.range && o.y<=stompSpec.height ? ' · вблизи':' · в зоне волны';
       if (ability==='ram' && o.y<=ramSpec.height && gap<=ramSpec.advance+ramSpec.range)
         cue=gap>=ramSpec.range+ramSpec.boostAt ? ' · с разгоном':' · вблизи';
       if (ability==='rail' && o.y<=railSpec.height && gap>=railSpec.near && gap<=railSpec.far)
@@ -1146,8 +1151,12 @@ function updatePadCues(pad,i) {
         }
       }
     }
+    if (ability==='stomp') {
+      if (p.tempoReady) cue=' · нажми ещё раз';
+      else if (p.tempoQueued && !p.struck) cue=' · волна готова';
+    }
     if (pad.lock!==cue) {
-      pad.special.classList.toggle('inRange',!!cue);
+      pad.special.classList.toggle('inRange',!!cue && p.action!=='special');
       pad.special.setAttribute('aria-label',p.hero.special+cue);
       pad.lock=cue;
     }
@@ -2029,7 +2038,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    const powers={draw:'Отпусти молнию на золотой вспышке',ram:'Начни разбег издалека',
+    const powers={javelin:'Попади молнией по метке',stomp:'Нажми ещё раз на ×2',
+      draw:'Отпусти молнию на золотой вспышке',ram:'Начни разбег издалека',
       wyrm:'Наведи одну из трёх печатей',roar:'Подойди ближе и прими удар',
       rail:'Поймай цель в прицел',grapple:'Схвати соперника вблизи',
       pearl:'Вблизи нажми молнию дважды',surge:'Начни Прибой с близкой дистанции',
@@ -2163,13 +2173,13 @@ function playerControls(side,attack,withTaps) {
   const repeat=!defend && !p.buffer && elapsed+1/120>=attack.end;
   // Keep a held, buffered pearl latched until the physical release. A
   // filtered frame here would turn the hold into a second tap at launch.
-  const cast=p.drawLatched || p.pearlDown || !!p.pearl || (p.action==='special' &&
-    (p.hero.ability==='tempo' || p.hero.ability==='pearl' || p.hammerLatched));
+  const cast=p.drawLatched || p.tempoDown || p.pearlDown || !!p.pearl || (p.action==='special' &&
+    (doubleTap(p) || p.hero.ability==='pearl' || p.hammerLatched));
   // On normal timing Siv can also call the quick cut during a successful reel.
   const reel=save.attackBuffer===190 && p.harpoon?.hooked && !defend && fresh.light;
   const out=fresh ? input:{...held};
   for (const key of strikeKeys) {
-    // Zar and Mari read the second edge. Jess and Magn need the entire hold.
+    // Zar, Minos and Mari read the second edge. Jess and Magn need the entire hold.
     if ((key==='special' && cast) || (key==='light' && reel)) continue;
     if (input[key] && !(opening && fresh[key]) && !(repeat && held[key])) out[key]=false;
   }

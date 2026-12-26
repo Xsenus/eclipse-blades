@@ -1,11 +1,11 @@
 {
-  "version": "0a24c2f5c4a2a52656063148094d5a4714bb595aec9b523d905138c1d61ef4dd",
-  "bytes": 45894632,
+  "version": "e660ebfd77de5a6cae6e7b6f0e3594fbf403c82875453d995fda2e7c3401874a",
+  "bytes": 47712376,
   "files": [
     {
       "url": "app.js",
-      "bytes": 107889,
-      "hash": "cde025730d5c5ce815764046fcc36d8a656152f6aa21e90658a53a3b6300434d"
+      "bytes": 108621,
+      "hash": "90cdde9400183783395e05960ce94189d16a4d4c8161f1293091d82675e2382c"
     },
     {
       "url": "assets/a0.webp",
@@ -186,6 +186,16 @@
       "url": "assets/a40.webp",
       "bytes": 221934,
       "hash": "2ff9adac1e5b8c4379beef12343f57dae20ceb2fc4dfce98e6b6265b9daa3361"
+    },
+    {
+      "url": "assets/a41.webp",
+      "bytes": 221838,
+      "hash": "26a8433ff392853a2bb509bed17199541d257b68ee461f4c40061c1d56f79831"
+    },
+    {
+      "url": "assets/a42.webp",
+      "bytes": 248482,
+      "hash": "2cb7764b4d8bd82473be76729cf97f36754da46278c78898f19e02fdbdb1375c"
     },
     {
       "url": "assets/a5.webp",
@@ -406,6 +416,16 @@
       "url": "assets/f40.webp",
       "bytes": 524424,
       "hash": "2f63d429fea79924b80a76e9f19e6ab1b659a7317322921d5e4c7db36546309d"
+    },
+    {
+      "url": "assets/f41.webp",
+      "bytes": 535970,
+      "hash": "429d1b11b6961dede50ea12fdde3ff108d060111c4f323e5c11f94e1b655d51b"
+    },
+    {
+      "url": "assets/f42.webp",
+      "bytes": 473322,
+      "hash": "9105ca5225e717c6c08955156358e1ad9a0bb192fdf7407caee6cc8d07d25766"
     },
     {
       "url": "assets/f5.webp",
@@ -641,6 +661,16 @@
       "url": "assets/p40.webp",
       "bytes": 105074,
       "hash": "9203d0c40b12cc53f9f95b996cd44cb8d783f974af6f3a2c624fcf7e30dc6189"
+    },
+    {
+      "url": "assets/p41.webp",
+      "bytes": 113084,
+      "hash": "814c903279b42566f320fd614c97d6ff512f804847b3953be3899defe3df8380"
+    },
+    {
+      "url": "assets/p42.webp",
+      "bytes": 102154,
+      "hash": "ae622aee59ff41648ffc5d35d8913934d372bc1e8ccda86c49383ad19121c0bb"
     },
     {
       "url": "assets/p5.webp",
@@ -923,6 +953,16 @@
       "hash": "ba37cfe374d007746a55f01af689df5f4dcc99f6e19be12ff0408ca3c0c2bc3c"
     },
     {
+      "url": "assets/thumbs/a41.webp",
+      "bytes": 32018,
+      "hash": "3e6a93927c3a118a3b82bc5a141af663e0f0610b297b5421b7c2a2ff42d22ba2"
+    },
+    {
+      "url": "assets/thumbs/a42.webp",
+      "bytes": 28208,
+      "hash": "b8f2ecdf1c8da19b562f58bf25b18c31a8a4e5c6f135752ace4ccd3fd538ef4b"
+    },
+    {
       "url": "assets/thumbs/a5.webp",
       "bytes": 37058,
       "hash": "9ef7c20f90035edbc94de4601f6f016def41b6118abdc691d116101b4fa430ae"
@@ -1128,6 +1168,16 @@
       "hash": "56fd2cb12dbbff6b58270cae378ce355367083300fc508426023a738f2a52493"
     },
     {
+      "url": "assets/thumbs/p41.webp",
+      "bytes": 22754,
+      "hash": "161c6bf4f46605ff697cc30128db5fbccd20c1bf7aa4427bd6d6f92a0a79f56c"
+    },
+    {
+      "url": "assets/thumbs/p42.webp",
+      "bytes": 19132,
+      "hash": "ab5d8750425591c3c52cae9350f2aaf41c4a5365eb8ce44f4d8313cbca70614c"
+    },
+    {
       "url": "assets/thumbs/p5.webp",
       "bytes": 13878,
       "hash": "17b4c4596f0acf7bfa394c076c31c5f46cca0dee3fcaa90d21710fd096fb73aa"
@@ -1164,18 +1214,18 @@
     },
     {
       "url": "audio.js",
-      "bytes": 43152,
-      "hash": "2d554bb2589906e0b1f914f766fb216ad3b41dd99fee7516072e8a77a6d9aad3"
+      "bytes": 47676,
+      "hash": "52a54b1328e2a2fc0a514314b2d8d5223faaf4c85e09a21d959e1e5488639df0"
     },
     {
       "url": "combat.js",
-      "bytes": 107470,
-      "hash": "65302876d30d9bf9ffc9e71176ea10377455135f358024581ff0f911913701ed"
+      "bytes": 111931,
+      "hash": "e9bc0ae0a885e23ad955db9a1ca09202d94c3c4aacfc72a5f5e99e303d9433e5"
     },
     {
       "url": "data.js",
-      "bytes": 52929,
-      "hash": "963958abf927d4c72eb57865d240f35442650556e4ab07257fbe9fc8ed2a56f9"
+      "bytes": 55465,
+      "hash": "441129c3d303359c5ceb19ba7107b6eb7a81a84528bc84769fd5502f4b003d7b"
     },
     {
       "url": "index.html",
@@ -1194,8 +1244,8 @@
     },
     {
       "url": "render.js",
-      "bytes": 179549,
-      "hash": "91646db8eefba7fc79c0652ce21ffd0e09329462c7db774f2ae0f02a3480a718"
+      "bytes": 188078,
+      "hash": "f8150d8680e87b79ed7d3d4df1a16658250a636f6e9444077ddc813cc0fe757f"
     },
     {
       "url": "style.css",
