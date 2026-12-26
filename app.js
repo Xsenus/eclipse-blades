@@ -599,16 +599,18 @@ game.addEventListener('pointermove',event=>{
   const action=el.dataset.control;
   if (action===pair[1] || !['left','right'].includes(action)) return;
   fingers.set(event.pointerId,[pair[0],action]);
-  keyState(...pair,false);
+  releaseControl(pair,true);
   keyState(pair[0],action,true);
 });
+function releaseControl([side,action],discardTap) {
+  // keyState keeps the action held if another finger or a keyboard key owns it.
+  keyState(side,action,false);
+  if (discardTap && !inputs[side][action]) delete taps[side][action];
+}
 function release(event) {
   const pair=fingers.get(event.pointerId);
   fingers.delete(event.pointerId);
-  if (!pair) return;
-  const [side,action]=pair;
-  keyState(side,action,false);
-  if (event.type==='pointercancel' && !inputs[side][action]) delete taps[side][action];
+  if (pair) releaseControl(pair,event.type==='pointercancel');
 }
 game.addEventListener('lostpointercapture',release);
 game.addEventListener('pointerup',release);

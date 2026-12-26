@@ -76,6 +76,28 @@ const { chromium } = require('playwright');
     await tap('home');
 
     await launch('versus');
+    // Hit stop keeps taps pending until the next actionable tick.
+    await page.evaluate(()=>{match.freeze=10;});
+    const start = await point('.pad0 .left',1);
+    const end = await point('.pad0 .right',1);
+    await touch('touchStart',start);
+    await touch('touchMove',end);
+    await page.waitForFunction(()=>inputs[0].right && !inputs[0].left);
+    await touch('touchCancel');
+    await released();
+    assert.deepEqual(await page.evaluate(()=>taps[0]),{},'cancelled swipe left a pending tap');
+
+    const other = {...start,id:2,y:start.y+8};
+    await page.keyboard.down('KeyD');
+    await touch('touchStart',start,other);
+    await touch('touchMove',end,other);
+    await page.waitForFunction(()=>fingers.size===2 && [...fingers.values()].some(pair=>pair[1]==='right'));
+    assert.ok(await page.evaluate(()=>inputs[0].left && taps[0].left),'second finger still holds left');
+    await touch('touchCancel');
+    assert.ok(await page.evaluate(()=>inputs[0].right && taps[0].right && !taps[0].left),'keyboard still holds right');
+    await page.keyboard.up('KeyD');
+    await page.evaluate(()=>{match.freeze=0;});
+    await released();
     await page.evaluate(()=>{match.f[1].hp=21; match.f[0].energy=60;});
     await page.waitForSelector('.vitals.critical');
     assert.equal(await page.locator('.vitals.charged').count(),1);
