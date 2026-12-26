@@ -11,6 +11,7 @@ const moves = {
   bolt:   { damage:8, push:70 }
 };
 const clamp = (n,lo,hi) => Math.min(hi, Math.max(lo,n));
+const beaconX=(x,dir)=>clamp(x+dir*beaconSpec.reach,70,1210);
 const quakeRange=485, quakeHeight=45;
 const lungeGap=112;
 const parryWindow=.21;
@@ -148,8 +149,9 @@ class Match {
     if (!this.goal || this.goal==='walk') return {};
     const distance=Math.abs(o.x-p.x);
     if (this.goal==='power' && o.hero.ability==='beacon') {
-      if (o.beacon || o.action==='special' || Math.abs(distance-beaconSpec.reach)<4) return {};
-      return (o.x<p.x)===(distance>beaconSpec.reach) ? {left:true} : {right:true};
+      const target=beaconX(o.x,Math.sign(p.x-o.x));
+      if (o.beacon || o.action==='special' || Math.abs(p.x-target)<4) return {};
+      return p.x>target ? {left:true} : {right:true};
     }
     if (distance>183 && p.action!=='heavy') return o.x<p.x ? {left:true}:{right:true};
     if (this.goal==='break') return {block:true};
@@ -279,7 +281,7 @@ class Match {
         strike.launch=540;
         break;
       case 'beacon':
-        return {anchor:clamp(p.x+p.dir*beaconSpec.reach,70,1210)};
+        return {anchor:beaconX(p.x,p.dir)};
       case 'volley':
         return {volley:true};
       case 'warp':

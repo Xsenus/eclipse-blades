@@ -97,3 +97,17 @@ test('У стены от импульса спасают шаг к Сайре, �
     assert.equal(m.f[1].hp,100);
   }
 });
+test('В девятом уроке манекен останавливается у стены на месте будущего маяка',()=>{
+  for (const dir of [1,-1]) {
+    const m=duel([id,0],150,'training');
+    m.lesson=lessons.findIndex(l=>l.goal==='power');
+    const [a,b]=m.f;
+    b.x=dir>0 ? 1210:70;
+    a.x=b.x-150*dir;
+    step(m,60);
+    assert.equal(b.action,'idle');
+    step(m,1,{special:true});
+    step(m,114);
+    assert.equal(m.lesson,lessons.length);
+  }
+});
