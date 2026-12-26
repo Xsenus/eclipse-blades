@@ -159,6 +159,24 @@ const wk=process.env.WEBKIT==='1';
     await p.evaluate(()=>{save.favorites={hero:'bad',stage:['removed',42,'roofs','roofs']};persist();});
     await p.reload();
     assert.deepEqual(await p.evaluate(()=>save.favorites),{hero:[],stage:['roofs']});
+    // Change the campaign and the same favorites list from another tab.
+    await tap('versus');
+    const other=await p.context().newPage();
+    await other.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
+    const newer=await other.evaluate(()=>{
+      save.chapter=3;
+      save.resume={chapter:3,chapterId:chapters[3].id,line:0,battle:true};
+      save.storm.bats=2;
+      save.favorites.hero=['minos'];
+      persist();
+      return JSON.parse(localStorage.getItem(slot));
+    });
+    await other.close();
+    await toggle('hero','reina');
+    const merged=await p.evaluate(()=>JSON.parse(localStorage.getItem(slot)));
+    assert.deepEqual(merged,{...newer,favorites:{hero:['minos','reina'],stage:['roofs']}});
+    await toggle('hero','reina',false);
+    assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem(slot))),newer);
     assert.deepEqual(errors,[]);
     console.log('Favorites OK: touch, viewport, PvP, search, shuffle, legacy saves, fifth page and deferred images');
   } finally {await browser.close();}

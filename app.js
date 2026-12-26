@@ -6,8 +6,8 @@ const save={music:54,fx:75,muted:false,shake:true,chapter:0,started:false,finals
 const slot='eclipse-v1';
 try { Object.assign(save,JSON.parse(localStorage.getItem(slot))); } catch {}
 // Persist catalog IDs. A missing or malformed list is harmless to the other one.
-function favoriteIds(kind,items) {
-  const saved=save.favorites?.[kind];
+function favoriteIds(kind,items,source=save) {
+  const saved=source.favorites?.[kind];
   return Array.isArray(saved) ? items.filter(item=>saved.includes(item.id)).map(item=>item.id) : [];
 }
 save.favorites={hero:favoriteIds('hero',heroes),stage:favoriteIds('stage',arenas)};
@@ -922,13 +922,25 @@ function catalogTools(kind) {
 }
 function toggleFavorite(kind) {
   const item=kind==='hero'?heroes[ids[selecting]]:arenas[arena];
-  const list=save.favorites[kind],active=!list.includes(item.id);
-  if (active) list.push(item.id);
-  else list.splice(list.indexOf(item.id),1);
-  // Do not rebuild the grid or disturb a swipe, keyboard focus or pending art loads.
+  const active=!save.favorites[kind].includes(item.id);
+  // A second tab may have reached a new checkpoint or starred another card.
+  // Apply just this button's intended state to the latest stored lists.
+  let current=save;
+  try {
+    const stored=JSON.parse(localStorage.getItem(slot));
+    if (stored && typeof stored==='object' && !Array.isArray(stored)) current=stored;
+  } catch {}
+  const favorites={hero:favoriteIds('hero',heroes,current),stage:favoriteIds('stage',arenas,current)};
+  const list=favorites[kind],pos=list.indexOf(item.id);
+  if (active && pos<0) list.push(item.id);
+  if (!active && pos>=0) list.splice(pos,1);
+  save.favorites=favorites;
+  try { localStorage.setItem(slot,JSON.stringify({...current,favorites})); } catch {}
+  // Keep focus, in-flight previews and the current swipe intact.
   $('.favoriteKey').setAttribute('aria-pressed',active);
-  $('#catalog .picked').classList.toggle('favorite',active);
-  persist();
+  const items=kind==='hero'?heroes:arenas;
+  const cards=document.querySelectorAll('#catalog [data-preview]');
+  cards.forEach((card,i)=>card.classList.toggle('favorite',list.includes(items[i].id)));
 }
 // The on-screen keyboard can shrink and pan the visual viewport without
 // resizing the game. Keep the search field and the results in that viewport.
