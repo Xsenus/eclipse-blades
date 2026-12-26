@@ -165,6 +165,7 @@ async function check(browser,id,dpr) {
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'});
   try {
     const stages=new Set([benchmark,'canopy','roofs']);
+    if (process.env.TOYBOX==='1') stages.add('workshop').add('railway');
     if (process.env.NOCTURNE==='1') stages.add('castle').add('chapel');
     if (process.env.STREET==='1') stages.add('yard').add('rooftop');
     if (process.env.NILE==='1') stages.add('delta').add('crypt');
