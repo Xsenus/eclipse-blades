@@ -235,6 +235,29 @@ test('Пока действует метка, её нельзя заменить
 function decide(m,roll=.3) {
   return m.ai(m.f[1],m.f[0],1/120,()=>roll);
 }
+test('Зар бережёт энергию у блока и за пределом уверенного удара. После промаха отвечает при следующем решении',()=>{
+  for (const [distance,reply] of [[180,guard],[270,guard],[460,{}]]) {
+    const m=duel([0,zar],distance);
+    m.f[1].energy=60;
+    step(m,1,reply);
+    const choice=decide(m);
+    assert.ok(!choice.special);
+    assert.ok(distance===180?choice.heavy:choice.left);
+  }
+  const m=duel([0,zar],280);
+  const [o,p]=m.f;
+  p.energy=60;
+  step(m,1,light);
+  step(m,14);
+  assert.ok(o.struck && p.hp===100);
+  const previous=decide(m,.5);
+  assert.ok(previous.special);
+  p.x=o.x+210;
+  assert.equal(decide(m),previous);
+  p.think=0;
+  assert.ok(decide(m).light);
+});
+
 test('ИИ за Зара и Вею проводит полный приём на средней дистанции на всех уровнях',()=>{
   for (const hero of [zar,veya]) for (const level of [0,1,2]) {
     const m=duel([0,hero],400);

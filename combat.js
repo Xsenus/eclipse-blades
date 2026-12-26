@@ -319,6 +319,7 @@ class Match {
     const move=dir=>dir===1 ? 'right':'left';
     const intent={};
     const placing=p.hero.ability==='beacon';
+    const tempo=p.hero.ability==='tempo';
     const mark=o.dive?.x??o.geyserX;
     const zone=o.dive ? diveSpec:geyserSpec;
     const marked=mark!=null && !o.struck;
@@ -338,7 +339,8 @@ class Match {
       p.hero.ability==='aegis' ? (d<=aegisSpec.range && !attackFor(o) && !o.beacon &&
         !o.crescent && !o.ridge && !o.phantom && !o.thorn && !this.bolts.length ? .16:0) :
       p.hero.ability==='forgeHammer' ? (o.action==='block' ? .88:.52) :
-      p.hero.ability==='tempo' ? (d<=tempoSpec.range ? .62:.41) :
+      tempo ? (o.action==='block' || d<=moves.light.range || d>420 || o.y>tempoSpec.height ? 0 :
+        d<=tempoSpec.range ? .54:.31) :
       p.hero.ability==='hourglass' ? (d>230 ? .65:.27) :
       p.hero.ability==='thorn' ? (d>320 ? .69:.16) :
       p.hero.ability==='dive' ? (d>250 && d<=diveSpec.reach ? .7:.19) :
@@ -408,6 +410,12 @@ class Match {
       else intent[move(Math.sign(p.x-o.beacon.x)||-p.dir)]=true;
     } else if (placing && d<185 && p.x>130 && p.x<1150 && random()<.48) {
       intent[move(-p.dir)]=true;
+    } else if (tempo && d<=moves.light.range && !aegisOpen(o) &&
+        (o.stun || (o.struck && attackFor(o)) || p.comboTime || o.action==='block') &&
+        random()<[.36,.57,.79][level]) {
+      // Punish recovery with a quick cut. Save the slow follow-up for open space.
+      if (o.action==='block') intent.heavy=true;
+      else intent.light=true;
     } else if (!timed && d<290 && moves[o.action] && !aegisOpen(o) && random()<[.15,.48,.78][level]) {
       if (o.action==='heavy' && level>0) intent.jump=true;
       else intent.block=true;
