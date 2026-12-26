@@ -200,6 +200,26 @@ function arenaIntro(stage) {
       tone('noise',1753,334,.177,.182,t,pan,.013);
       tone('triangle',252,114,.149,.074,t+.022,pan,.006);
     }
+  } else if (stage==='bistro') {
+    // A pan sizzles on the left. The service bell rings across the counter.
+    tone('noise',1960,5070,.917,.169,.024,-.39,.238);
+    tone('noise',5320,2020,.722,.142,.309,-.24,.114);
+    for (const t of [.186,.23,.346,.571,.722])
+      tone('noise',6480,1350,.063,.124,t,-.46,.003);
+    tone('triangle',1120,357,.07,.068,.421,.39,.004);
+    tone('sine',1616,1611,.748,.079,.424,.34,.004);
+    tone('sine',1624,1618,.619,.042,.426,.39,.006);
+    tone('sine',3951,3927,.295,.033,.425,.27,.005);
+  } else if (stage==='market') {
+    // A bamboo steamer vents, then porcelain bowls nest in a stack.
+    tone('noise',601,2921,.684,.184,.082,.41,.189);
+    tone('noise',1767,443,.873,.161,.246,.23,.265);
+    for (const [t,pan,f] of [[.314,-.51,907],[.54,-.35,730],[.809,-.2,816]]) {
+      tone('triangle',462,172,.108,.083,t,pan,.004);
+      tone('noise',2905,475,.089,.157,t+.009,pan,.003);
+      tone('sine',f,f*.977,.191,.083,t+.016,pan,.005);
+      tone('sine',f*2.47,f*2.43,.151,.047,t+.039,pan,.004);
+    }
   }
 }
 function sound(name) {
@@ -208,6 +228,88 @@ function sound(name) {
     case 'success':
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
+      break;
+    case 'pepperWind':
+      // A knife hits the board and strikes a spark off the blade.
+      tone('triangle',683,175,.133,.157,0,0,.004);
+      tone('noise',1380,329,.104,.309,.003,-.21,.005);
+      tone('sine',368,128,.158,.134,.018,0,.008);
+      tone('noise',2070,5530,.182,.262,.084,.17,.053);
+      tone('sine',1297,1944,.152,.099,.127,.23,.008);
+      tone('noise',5720,743,.141,.245,.173,-.22,.004);
+      break;
+    case 'pepperThrow':
+      // A soft pop, a whistle up the arc and a small trail of sparks.
+      tone('sine',278,849,.154,.153,0,0,.008);
+      tone('noise',757,3329,.211,.29,.006,-.24,.023);
+      tone('triangle',189,103,.135,.113,.009,0,.016);
+      tone('sine',634,1430,.287,.095,.062,.19,.068);
+      for (const [t,pan] of [[.05,-.27],[.117,.24],[.209,-.17]])
+        tone('noise',4380,1012,.079,.198,t,pan,.003);
+      break;
+    case 'pepperBoost':
+      // The second tap opens the gas. Its rising hiss cuts through the throw.
+      tone('triangle',706,213,.084,.132,0,0,.003);
+      tone('noise',2310,5390,.172,.291,.011,-.28,.019);
+      tone('noise',499,2420,.231,.352,.023,.26,.067);
+      tone('sine',311,1216,.204,.142,.017,0,.03);
+      tone('sine',243,95,.191,.137,.055,0,.023);
+      break;
+    case 'pepperBurst':
+    case 'pepperGold':
+      // The blast also plays on a miss. The wider, hotter flare crackles longer.
+      tone('sine',255,58,.273,.19,0,0,.006);
+      tone('noise',2690,301,.218,.329,.003,-.2,.009);
+      tone('triangle',486,109,.17,.129,.009,.17,.012);
+      tone('noise',689,1895,.302,.272,.029,.24,.052);
+      if (name==='pepperGold') {
+        tone('triangle',223,64,.326,.157,.08,0,.017);
+        tone('noise',1960,348,.367,.283,.072,-.28,.042);
+        for (const [t,pan] of [[.103,.37],[.138,-.35],[.229,.29],[.31,-.22]])
+          tone('noise',5530,795,.107,.207,t,pan,.004);
+      }
+      break;
+    case 'pepperHit':
+      // A sharp skin snap followed by two seeds popping on contact.
+      tone('noise',4320,713,.124,.289,.011,.19,.004);
+      tone('triangle',994,346,.096,.148,.015,0,.005);
+      tone('sine',433,1104,.104,.113,.058,.23,.004);
+      tone('sine',752,1547,.112,.126,.112,-.25,.005);
+      break;
+    case 'wokWind':
+      // The heavy pan scrapes across the stove ring.
+      tone('triangle',319,178,.126,.162,0,0,.008);
+      tone('noise',1146,4224,.142,.319,.006,.26,.029);
+      tone('sine',617,532,.157,.114,.027,-.13,.009);
+      tone('noise',3370,486,.088,.201,.078,-.19,.005);
+      break;
+    case 'wokStep':
+      tone('sine',202,56,.226,.178,0,0,.007);
+      tone('noise',2070,276,.134,.256,.002,.19,.006);
+      tone('triangle',463,212,.108,.134,.03,-.22,.006);
+      tone('noise',522,2110,.218,.249,.019,-.2,.079);
+      break;
+    case 'wokSwing':
+      tone('triangle',187,754,.212,.167,0,0,.014);
+      tone('noise',657,3290,.176,.368,.006,-.23,.036);
+      tone('noise',3280,572,.186,.244,.049,.29,.033);
+      tone('sine',983,1131,.143,.079,.027,.14,.011);
+      break;
+    case 'wokHit':
+    case 'wokBreak':
+      // Inharmonic steel partials ring after the hit. Breaking guard adds
+      // a low second knock and a rattle from the loose handle.
+      tone('triangle',473,122,.148,.138,.012,0,.004);
+      tone('noise',3632,648,.157,.297,.017,.19,.004);
+      tone('sine',714,686,.429,.148,.027,0,.005);
+      tone('sine',1612,1539,.297,.101,.032,-.19,.005);
+      tone('sine',2736,2594,.248,.071,.041,.24,.006);
+      if (name==='wokBreak') {
+        tone('triangle',247,69,.259,.183,.081,0,.014);
+        tone('noise',2382,418,.202,.27,.093,-.17,.007);
+        tone('sine',452,417,.371,.124,.101,0,.007);
+        tone('noise',4129,1175,.113,.194,.166,.22,.004);
+      }
       break;
     case 'bunnyWind':
       // Two twists of the key, with a ratchet catching on each tooth.

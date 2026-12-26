@@ -41,7 +41,9 @@ const {chromium}=require('playwright');
       'flockWind','flockLaunch','flockHit','flockHeal',
       'vaultWind','vaultThrow','vaultHit','vaultShatter','vaultSplash',
       'bunnyWind','bunnyGo','bunnyHop','bunnyHit','bunnyGold',
-      'springWind','springFire','springReady','springHit','springGold','springBack'];
+      'springWind','springFire','springReady','springHit','springGold','springBack',
+      'pepperWind','pepperThrow','pepperBoost','pepperBurst','pepperGold','pepperHit',
+      'wokWind','wokStep','wokSwing','wokHit','wokBreak'];
     const result=await page.evaluate(async names=>{
       const rate=48000;
       const bytes=await (await fetch('assets/battle.mp3')).arrayBuffer();
@@ -129,7 +131,8 @@ const {chromium}=require('playwright');
       const muted=await render([[0,names]],{mute:true});
       const zero=await render([[0,names]],{fx:0});
       const intros=[];
-      for (const stage of ['saloon','summit','maze','delta','crypt','yard','rooftop','castle','chapel','workshop','railway']) {
+      for (const stage of ['saloon','summit','maze','delta','crypt','yard','rooftop','castle','chapel',
+        'workshop','railway','bistro','market']) {
         const full=await render([],{stage});
         const cut=await render([],{stage,cut:true});
         const local=await render([],{stage,music:true,local:true});
@@ -152,7 +155,9 @@ const {chromium}=require('playwright');
         ['eliza',{}],['eliza',{},0,'heal'],['eliza',{},0,'close'],
         ['grim',{}],['grim',{},0,'splash'],
         ['nina',{}],['nina',{},0,'edge'],['nina',{},0,'far'],
-        ['otto',{}],['otto',{},0,'edge'],['otto',{},0,'far']]) {
+        ['otto',{}],['otto',{},0,'edge'],['otto',{},0,'far'],
+        ['rosa',{}],['rosa',{},110],['rosa',{},0,60],['rosa',{},0,97],
+        ['bao',{}],['bao',{block:true}]]) {
         const reflectionGap=hero==='brig' && variant;
         const manual=variant==='manual',far=variant==='far';
         const timeline=new Map();
@@ -164,7 +169,8 @@ const {chromium}=require('playwright');
           vega:far?'atlas':'golem',atlas:'mari',lin:variant===2?'atlas':'golem',shen:'tar',
           jess:'golem',hank:reply.block?'atlas':'tar',rhea:'golem',minos:far?'atlas':'tar',
           nefra:variant?'shen':'golem',sebek:'tar',zoe:variant?'roc':'golem',roc:'zoe',
-          eliza:variant?'atlas':'golem',grim:'shen',nina:variant?'atlas':'golem',otto:'shen'}[hero];
+          eliza:variant?'atlas':'golem',grim:'shen',nina:variant?'atlas':'golem',otto:'shen',
+          rosa:'golem',bao:'atlas'}[hero];
         const opponent=rival?heroIndex(rival):0;
         const m=new Match('versus',[heroIndex(hero),opponent],0,1,name=>{
           if (!timeline.has(tick)) timeline.set(tick,[]);
@@ -185,7 +191,7 @@ const {chromium}=require('playwright');
           nefra:variant==='edge'?348:far?750:variant==='gold'?490:300,sebek:350,
           zoe:variant?185:450,roc:250,
           eliza:variant==='close'?135:variant?385:500,grim:variant?600:500,
-          nina:far?650:variant?385:240,otto:far?600:variant?565:300};
+          nina:far?650:variant?385:240,otto:far?600:variant?565:300,rosa:490,bao:270};
         if (hero==='vega' || hero==='lin') m.f[0].x=640-gap[hero]/2;
         m.f[1].x=m.f[0].x+(gap[hero]||170);
         m.f[1].hp=({rin:25,zar:30,veya:28,siv:22,ulf:25,kira:23,volt:22,lyra:24,felix:23,ruta:25,bron:27,aya:30,goro:28,kess:25,brig:reflectionGap?28:24,
@@ -196,13 +202,13 @@ const {chromium}=require('playwright');
           nefra:variant && !far?26:16,sebek:reply.jump?29:20,
           zoe:variant?26:19,roc:reply.jump?30:21,
           eliza:variant==='close'?3:16,grim:variant?14:25,
-          nina:variant?26:15,otto:variant?27:17})[hero]||10;
+          nina:variant?26:15,otto:variant?27:17,rosa:variant?27:17,bao:reply.block?28:20})[hero]||10;
         if (hero==='eliza' && variant) m.f[0].hp=75;
         const cleanse=hero==='veya' && reply.light;
         if (cleanse) m.f[0].hp=6;
         for (;tick<240 && !m.outro;tick++) {
           const press=tick<=hold || (hero==='zar' && tick===76) || (manual && tick===30) ||
-            (hero==='minos' && variant && tick===60);
+            (hero==='minos' && variant && tick===60) || (hero==='rosa' && tick===variant);
           // Aya's return only sounds if her first hit leaves a live opponent.
           const follow=(hero==='siv' && tick>=100) || (hero==='aya' && tick>=114) ||
             (hero==='zoe' && variant==='follow' && tick>=93);
@@ -338,9 +344,38 @@ const {chromium}=require('playwright');
                 last.includes('springReady')!==(variant==='edge'))))
             throw Error('Unexpected '+hero+' finishing sounds: '+played.join());
         }
+        if (hero==='rosa' || hero==='bao') {
+          // Holding the first tap must not trigger ignition. Pressing on the
+          // last visible cue (tick 96, processed at 97) lets the boost ring
+          // over the explosion, hit and KO.
+          const expected=hero==='rosa'
+            ? ['pepperWind','pepperThrow',...(variant?['pepperBoost','pepperGold']:['pepperBurst']),'pepperHit']
+            : ['wokWind','wokStep','wokSwing',reply.block?'wokBreak':'wokHit'];
+          const played=[...timeline.values()].flat().filter(name=>/^(pepper|wok)/.test(name));
+          const last=timeline.get(tick-1)||[];
+          if (played.join()!==expected.join() || !expected.slice(-2).every(name=>last.includes(name)) ||
+              !last.includes('finish') || (hero==='rosa' && variant && !timeline.get(variant)?.includes('pepperBoost')))
+            throw Error('Unexpected '+hero+' finishing sounds: '+played.join());
+        }
         const web=await render(timeline,{music:true});
         const local=await render(timeline,{music:true,local:true});
         fights.push({events:Array.from(timeline.values()).flat(),web:web.peak,local:local.peak});
+      }
+      // On a miss the pepper still explodes and the pan still swings.
+      // Neither should play the extra impact sound.
+      for (const [hero,gap,expected] of [
+        ['rosa',675,['pepperWind','pepperThrow','pepperBurst']],
+        ['bao',360,['wokWind','wokStep','wokSwing']]
+      ]) {
+        const cues=[];
+        const m=new Match('versus',[heroIndex(hero),0],0,1,name=>{
+          if (/^(pepper|wok)/.test(name)) cues.push(name);
+        });
+        m.intro=0;
+        m.f[0].energy=60;
+        m.f[1].x=m.f[0].x+gap;
+        for (let tick=0;tick<145;tick++) m.step(1/120,[{special:tick===0},{}]);
+        if (cues.join()!==expected.join()) throw Error('Unexpected '+hero+' miss: '+cues.join());
       }
       // Both gloves chime, collide and recoil on one tick. A held block also
       // triggers recoil, while a parry breaks the spring and silences it.

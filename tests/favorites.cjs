@@ -119,7 +119,12 @@ const wk=process.env.WEBKIT==='1';
     const before=await saved();
     await p.reload();
     requests.clear();
-    // Move saved IDs to a fifth page without shipping fake art or relying on a specific roster size.
+    // Move saved IDs to the last page without shipping fake art or relying on a specific roster size.
+    async function checkLastPage() {
+      const last=await p.locator('#catalog .catalogPage').count()-1;
+      assert.ok(last>=4);
+      assert.equal(await p.locator('#catalog').getAttribute('data-page'),String(last));
+    }
     const hidden=await p.evaluate(()=>{
       function moveLast(list,id) {
         const [item]=list.splice(list.findIndex(item=>item.id===id),1);
@@ -141,7 +146,7 @@ const wk=process.env.WEBKIT==='1';
     await tap('pick:'+await index('hero','rhea'));
     await resize(844,390,wide);
     await check('hero','rhea',true);
-    assert.equal(await p.locator('#catalog').getAttribute('data-page'),'4');
+    await checkLastPage();
     await tap('player:1');
     await open('hero');
     await tap('pick:'+await index('hero','minos'));
@@ -150,7 +155,7 @@ const wk=process.env.WEBKIT==='1';
     for (const prefix of ['','thumbs/']) assert.ok(!requests.has(prefix+hidden[1]+'.webp'));
     await tap('pick:'+await index('stage','maze'));
     await check('stage','maze',true);
-    assert.equal(await p.locator('#catalog').getAttribute('data-page'),'4');
+    await checkLastPage();
     await toggle('stage','maze',false);
     await tap('battle');
     await p.waitForSelector('.battleTools');
@@ -179,6 +184,6 @@ const wk=process.env.WEBKIT==='1';
     await toggle('hero','reina',false);
     assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem(slot))),newer);
     assert.deepEqual(errors,[]);
-    console.log('Favorites OK: touch, viewport, PvP, search, shuffle, legacy saves, fifth page and deferred images');
+    console.log('Favorites OK: touch, viewport, PvP, search, shuffle, legacy saves, last page and deferred images');
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
