@@ -112,6 +112,25 @@ const assert=require('node:assert/strict');
     await p.keyboard.press('Enter');
     await ready(endStage);
     assert.deepEqual(await p.evaluate(()=>[view,arena]),['stages',firstOnLast]);
+    // Replay a compositor overshoot to the opposite end of a three-page
+    // strip. Native flings can jump a page despite scroll-snap-stop:always.
+    for (const [from,to] of [[endStage,0],[0,endStage]]) {
+      await p.evaluate(from=>{
+        const strip=$('#catalog');
+        strip.dispatchEvent(new Event('scrollend'));
+        strip.scrollLeft=strip.children[from].offsetLeft;
+      },from);
+      await ready(from);
+      await p.evaluate(to=>{
+        const strip=$('#catalog');
+        const start=new Event('touchstart');
+        Object.defineProperty(start,'touches',{value:[{}]});
+        strip.dispatchEvent(start);
+        strip.scrollLeft=strip.children[to].offsetLeft;
+      },to);
+      await ready(from+Math.sign(to-from));
+    }
+    await p.evaluate(()=>$('#catalog').dispatchEvent(new Event('scrollend')));
     await tap('stage:'+stageLast);
     await resize(320,568,portrait);await ready(endStage);await check(portrait);
     assert.equal(await p.locator('.chosenArena b').innerText(),await p.locator('.maps .picked').innerText());
