@@ -1597,8 +1597,11 @@ function dashBufferOn() {
 }
 function dashWindow(p) {
   const attack=attackFor(p),limit=.15+1e-9;
+  // Only a fresh jump cancels a pending dash. Landing with the original
+  // jump still held must not revoke a command accepted in the air.
+  const heldJump=inputs[0].jump && !p.y && !p.nextDash;
   return !match.done && match.intro<=0 && match.outro<=0 && p.hp>0 && !p.stun && !p.rootTime &&
-    !inputs[0].block && (!inputs[0].jump || p.y>0) && !taps[0].block && !taps[0].jump &&
+    !inputs[0].block && !heldJump && !taps[0].block && !taps[0].jump &&
     p.action!=='hurt' && p.action!=='dash' && p.action!=='special' && p.cooldown<=limit &&
     (!attack || (p.time>=attack.wind && attack.end-p.time<=limit));
 }

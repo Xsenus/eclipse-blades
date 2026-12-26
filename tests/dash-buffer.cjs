@@ -261,6 +261,16 @@ const {chromium}=require('playwright');
       a=setup(.12);
       press('dash');steps(1);press('jump');steps(20);
       verify(a.action==='jump' && !a.cooldown && !a.nextDash,'Jump failed to cancel a dash');
+      // Holding jump through the landing must not count as another tap.
+      for (const action of ['air','']) {
+        a=setup(action?0:.1,action);
+        a.y=13;a.vy=-480;
+        press('jump',true);steps(1);
+        press('left',true);press('dash');steps(4);
+        verify(!a.y && a.nextDash===-1,'Lost dash on landing '+action);
+        steps(10);
+        verify(a.action==='dash' && a.heading===-1,'Held jump overrode dash '+action);
+      }
       save.dashBuffer=false;
       a=setup(0,'light',.17);
       press('dash');steps(23);
