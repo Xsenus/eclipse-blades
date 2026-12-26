@@ -969,7 +969,9 @@ function centerTrialRoute() {
   const shown=Math.min(count,Math.max(1,Math.floor((width+5)/tile)));
   rail.style.setProperty('--shown',shown);
   const index=[...rail.children].indexOf(item);
-  rail.scrollLeft=Math.round(clamp(index-Math.floor(shown/2),0,count-shown)*(width+5)/shown);
+  // Use the laid-out tiles. Multiplying a rounded width drifts on long strips.
+  const first=clamp(index-Math.floor(shown/2),0,count-shown);
+  rail.scrollLeft=first===count-shown?rail.scrollWidth:rail.children[first].offsetLeft;
   rail.onscroll();
 }
 function playTrial(i) {

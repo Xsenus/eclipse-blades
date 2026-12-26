@@ -576,7 +576,7 @@ const trialRoutes=[
   {id:'nile',title:'Тайны Нила',short:'Нил',stages:nileLevels},
   {id:'street',title:'Ритм улиц',short:'Улицы',stages:streetLevels},
   {id:'nocturne',title:'Полуночный замок',short:'Замок',stages:nocturneLevels},
-  {id:'toybox',title:'Мастерская чудес',short:'Игрушки',stages:toyboxLevels}
+  {id:'toybox',title:'Мастерская чудес',short:'Цех',stages:toyboxLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},
