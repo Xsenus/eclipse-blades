@@ -108,6 +108,7 @@ test('Замедление на 1,25 с влияет на ходьбу, оста
     assert.equal(m.stats[0].paintHits,0);
     step(m,90,light,defend?guard:{});
     assert.equal(m.stats[0].paintHits,Number(!defend));
+    assert.equal(m.f[1].hp,defend?81:74); // 19 from the strip, 7 from a quick cut.
     assert.equal(m.stats[0].paints,1);
   }
   const expired=start(zoe,185);
@@ -207,7 +208,9 @@ test('Девятый урок, атаки ИИ и реакция на видим
     assert.equal(practice.lesson,lessons.length);
     assert.equal(practice.stats[0].hits,1);
     const m=bout(hero,d),[p,o]=m.f;
-    assert.ok(m.ai(p,o,1/120,()=>.45).special);
+    assert.ok(m.ai(p,o,1/120,()=>.2).special);
+    p.think=0;
+    assert.equal(!!m.ai(p,o,1/120,()=>.45).special,hero===roc);
     step(m,1,special);
     step(m,15);
     assert.ok(m.ai(o,p,1/120,()=>.2).block);

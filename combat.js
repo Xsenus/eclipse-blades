@@ -614,7 +614,7 @@ class Match {
     const specialChance=p.hero.ability==='thunder' && o.action==='block' ? .85 :
       p.hero.ability==='aegis' ? (d<=aegisSpec.range && !attackFor(o) && !o.beacon &&
         !o.crescent && !o.ridge && !o.aftershock && !o.gear && !o.ball && !o.falcon && !o.pearl && !o.wyrm && !o.scarab && !o.chimes.length && !o.phantom && !o.thorn && !o.harpoon && !o.mine && !this.bolts.length ? .16:0) :
-      p.hero.ability==='graffiti' ? (o.action==='block' || d<170 ? 0:d>moves.light.range ? .64:.27) :
+      p.hero.ability==='graffiti' ? (o.action==='block' || d<170 ? 0:d>moves.light.range ? .25:.1) :
       p.hero.ability==='uppercut' ? (o.action==='block' ? 0:rising(o) ? .88:d<=moves.light.range ? .16:.52) :
       p.hero.ability==='scarab' ? (d<=moves.light.range || o.action==='block' ? 0:
         d>=scarabSpec.rise+scarabSpec.radius && d<=scarabSpec.peak+scarabSpec.radius ? .73:.37) :
@@ -708,7 +708,7 @@ class Match {
       intent.special=true;
     } else if (catchSwing && random()<[.31,.6,.86][level]) {
       intent.special=true;
-    } else if (spray && !p.y && random()<[.19,.51,.8][level]) {
+    } else if (spray && !p.y && random()<[.23,.65,.92][level]) {
       if (level===2 && d<=moves.light.range && graffitiSpec.wind-o.time>moves.light.wind+p.stun)
         intent.light=true;
       else intent.block=true;

@@ -88,7 +88,7 @@ const scarabSpec={wind:.25, end:.7, offset:60, reach:780, speed:900, radius:48,
 const jawsSpec={start:.15, wind:.55, land:.65, end:1, advance:320, range:200,
   peak:130, height:210, damage:20, boostDamage:29, push:435, launch:230};
 const graffitiSpec={wind:.325, end:.8, reach:580, height:55, life:2.5, fade:.25,
-  damage:19, push:80, slow:1.25, speedScale:.45};
+  damage:21, push:80, slow:1.25, speedScale:.45};
 const uppercutSpec={start:.15, wind:.4, end:.85, advance:150, range:190, height:325,
   damage:21, boostDamage:30, push:340, launch:570};
 const heroes = [
@@ -228,7 +228,7 @@ const heroes = [
     name:'Себек', title:'Страж Нила', color:'#55f59b', speed:322, power:1,
     special:'Мёртвая хватка', skill:'Бросается вперёд и кусает. По падающей цели урон растёт с 20 до 29. Встреть наскок блоком или парируй укус.' },
   { id:'zoe', portrait:'p45', sheet:'f45', ability:'graffiti', aiRange:graffitiSpec.reach,
-    name:'Зои', title:'Уличная художница', color:'#ff509a', speed:357, power:1,
+    name:'Зои', title:'Уличная художница', color:'#ff509a', speed:350, power:.91,
     special:'Граффити', skill:'Полоса краски один раз наносит 19 урона и замедляет ходьбу на 1,25 с. Поставь блок или проскочи рывком.' },
   { id:'roc', portrait:'p46', sheet:'f46', ability:'uppercut', aiRange:uppercutSpec.advance+uppercutSpec.range,
     name:'Рок', title:'Боксёр', color:'#42f4ee', speed:344, power:1,
