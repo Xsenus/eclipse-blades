@@ -1,6 +1,8 @@
 'use strict';
 
 const beaconSpec={reach:260, radius:70, height:45, delay:.6, damage:18, push:290};
+const thunderSpec={wind:.5, end:.94, advance:96, range:225, height:55, damage:20, guardDamage:28, breaker:true, push:510};
+const crescentSpec={offset:72, reach:780, speed:900, radius:44, delay:.2, damage:13, push:75};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -22,7 +24,13 @@ const heroes = [
     special:'Затмение', skill:'Притягивает врага издалека и оглушает, открывая его для серии ударов.' },
   { id:'saira', portrait:'p6', sheet:'f6', ability:'beacon', aiRange:beaconSpec.reach+beaconSpec.radius,
     name:'Сайра', title:'Смотрительница огней', color:'#4fffc9', speed:324, power:1,
-    special:'Швартов', skill:'Ставит маяк перед собой. Уйди из треугольника до третьего гудка или сбей маяк ударом по Сайре.' }
+    special:'Швартов', skill:'Ставит маяк перед собой. Уйди из треугольника до третьего гудка или сбей маяк ударом по Сайре.' },
+  { id:'raik', portrait:'p7', sheet:'f7', ability:'thunder', aiRange:thunderSpec.advance+thunderSpec.range,
+    name:'Райк', title:'Страж грозы', color:'#ffbf47', speed:298, power:1.08,
+    special:'Громовой раскол', skill:'Шагает вперёд и раскалывает землю тесаком. Пробивает блок с добавочным уроном. Прыгни или парируй на вспышке.' },
+  { id:'lumi', portrait:'p8', sheet:'f8', ability:'crescent', aiRange:crescentSpec.reach+crescentSpec.radius,
+    name:'Люми', title:'Танцовщица ветра', color:'#d495ff', speed:370, power:.94,
+    special:'Воздушный серп', skill:'Бросает серп, который возвращается низко над землёй. Держи блок до второго прохода или погаси серп парированием.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0'},
