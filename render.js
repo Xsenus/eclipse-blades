@@ -36,14 +36,19 @@ function adjustResolution(elapsed) {
   }
   // A few missed refreshes every second can feel uneven without ever hitting
   // five consecutive 50 ms frames. On wide touch screens, reduce pixel work
-  // once per match. Single hitches decay, and neither input nor simulation slows.
-  if (balanced || canvas.width<=1120 || !phoneBattle.matches || portraitFight.matches || save.eco) {
+  // in two stages. Single hitches decay, and neither input nor simulation slows.
+  if (canvas.width<=960 || !phoneBattle.matches || portraitFight.matches || save.eco) {
     lateBudget=0;
     return false;
   }
-  lateBudget=Math.max(0,lateBudget+(elapsed>=.025 ? 6:-1));
-  if (lateBudget>=18) {
-    balanced=true;
+  // At 1120 or below, require sustained misses before going to 960.
+  // Reset each tier's debt so that a resize cannot trigger both at once.
+  const lastTier=canvas.width<=1120;
+  lateBudget=Math.max(0,lateBudget+(elapsed>=.025 ? (lastTier ? 4:6):-1));
+  if (lateBudget>=(lastTier ? 36:18)) {
+    lateBudget=0;
+    if (lastTier) game.classList.add('reduced');
+    else balanced=true;
     fitBattleCanvas();
     return true;
   }

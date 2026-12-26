@@ -1,6 +1,6 @@
 {
-  "version": "eb1b15a16f240b2822ec6a3b0fdf3264682e2c7255a1299db93fc2b9ae18105a",
-  "bytes": 45894363,
+  "version": "0a24c2f5c4a2a52656063148094d5a4714bb595aec9b523d905138c1d61ef4dd",
+  "bytes": 45894632,
   "files": [
     {
       "url": "app.js",
@@ -1194,8 +1194,8 @@
     },
     {
       "url": "render.js",
-      "bytes": 179280,
-      "hash": "5201130ab88883a2d479b6124d2f9570384ab78c802b05f4cb6cda47e33845c3"
+      "bytes": 179549,
+      "hash": "91646db8eefba7fc79c0652ce21ffd0e09329462c7db774f2ae0f02a3480a718"
     },
     {
       "url": "style.css",
