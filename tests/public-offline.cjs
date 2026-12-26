@@ -33,7 +33,10 @@ const log=(...items)=>console.log(new Date().toISOString(),...items);
       proxy:offline ? {server:'http://127.0.0.1:'+disconnected.address().port,bypass:'<-loopback>'}:undefined
     });
     if (offline) await browser.setOffline(true);
-    page=browser.pages()[0];
+    // Chromium can restore several tabs from the persistent profile. The
+    // first one can be throttled to 1 Hz, skipping the entire opening cue.
+    page=await browser.newPage();
+    await page.bringToFront();
     page.setDefaultTimeout(20000);
     page.on('pageerror',e=>errors.push(e.message));
     page.on('response',r=>{
