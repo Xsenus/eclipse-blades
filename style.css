@@ -748,3 +748,22 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .panel.settings{font-size:13px;padding:.6em 1em}
   .settings label{min-height:34px}
 }
+
+.home [data-do=offline]{color:#9cecff;border-color:#80d8f48c}
+.panel.offline{
+  width:min(92%,390px);font-size:clamp(14px,2.1dvh,16px);padding:1.35em;
+  max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px);
+  overflow:auto;touch-action:pan-y;
+}
+.offline h2{font-size:1.35em;margin:.15em 0 .4em}
+.offline .round{width:44px;height:44px;right:.45em;top:.45em}
+.packBody{width:100%;display:grid;gap:.75em;text-align:center}
+.packBody p{color:#dce9fa}
+.packBody strong{color:#8cefff}
+.packBody progress{width:100%;height:.65em;accent-color:var(--blue)}
+.packBody .bar{min-height:44px;padding:.5em .9em}
+.packBody .plain{min-height:44px}
+@media(max-height:370px){
+  .panel.offline{padding:1em;gap:.35em}
+  .packBody{gap:.4em}
+}

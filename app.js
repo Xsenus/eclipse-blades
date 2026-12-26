@@ -22,6 +22,7 @@ function persist() {
   try { localStorage.setItem(slot,JSON.stringify(save)); } catch {}
 }
 const icons={
+  offline:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
   sound:'<path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/>',
   mute:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/>',
   expand:'<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>',
@@ -53,7 +54,7 @@ const icons={
 const icon=id=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${icons[id]}</svg>`;
 const roundBtn=(id,label,img=id)=>`<button class="round" data-do="${id}" aria-label="${label}" title="${label}">${icon(img)}</button>`;
 const btn=(id,label,primary=false,img='')=>`<button class="bar ${primary?'gold':''}" data-do="${id}">${img?icon(img):''}<span>${label}</span>${icon('arrow')}</button>`;
-const toolset=()=>`<div class="tools">${roundBtn('sound',save.muted?'Включить звук':'Выключить звук',save.muted?'mute':'sound')}${roundBtn('settings','Настройки')}${document.fullscreenEnabled ? roundBtn('expand','Полный экран'):''}</div>`;
+const toolset=(start=false)=>`<div class="tools">${start && window.offlineGame?.available ? roundBtn('offline','Игра без сети'):''}${roundBtn('sound',save.muted?'Включить звук':'Выключить звук',save.muted?'mute':'sound')}${roundBtn('settings','Настройки')}${document.fullscreenEnabled ? roundBtn('expand','Полный экран'):''}</div>`;
 const helpBtn=`<button class="plain help" data-do="controls">${icon('controls')} Управление</button>`;
 const emblem=`<svg viewBox="0 0 300 64" class="emblem" fill="currentColor" aria-hidden="true">
   <path d="M0 32l117-1 10 2H25zm300 0-117-1-10 2h102zM106 26l20 1 3 2zM194 26l-20 1-3 2z"/>
@@ -95,6 +96,7 @@ function change(next,html,bg=smallDisplay.matches?'cover-phone':'cover') {
   closeDialog();
 }
 function closeDialog() {
+  if (dialog==='offline') offlineGame.close();
   dialog='';
   last=null;
   nextPaint=null;
@@ -107,7 +109,7 @@ function closeDialog() {
 }
 function home() {
   match=null;
-  change('home',`<div class="top">${toolset()}</div>
+  change('home',`<div class="top">${toolset(true)}</div>
     <div class="menu">
       <h1>${emblem}<span>Клинки</span><b>Затмения</b></h1>
       <nav aria-label="Режимы игры">
@@ -701,6 +703,7 @@ function activate(command) {
       if (document.fullscreenElement) document.exitFullscreen();
       else document.documentElement.requestFullscreen().catch(()=>{});
       break;
+    case 'offline': offlineGame.handle(index); break;
     case 'sound': save.muted=!save.muted; refreshSound(); break;
     case 'controls': controls(); break;
     case 'settings': settings(); break;
