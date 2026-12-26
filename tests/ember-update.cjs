@@ -1,6 +1,6 @@
 'use strict';
 // Upgrade an installed build using the actual manifests of both releases.
-// Use FROM_STREET=1, FROM_NILE=1, FROM_OLYMPUS=1, FROM_WEST=1, FROM_DRAGON=1, FROM_ORBIT=1, FROM_DEPTHS=1, FROM_HUNT=1, FROM_FLEET=1, FROM_FOX=1, FROM_STEAM=1, FROM_CIRCUS=1, FROM_NEON=1, FROM_NORTH=1, FROM_SANDS=1 or FROM_EMBER=1 to exercise the next release in the same harness.
+// Use FROM_NOCTURNE=1, FROM_STREET=1, FROM_NILE=1, FROM_OLYMPUS=1, FROM_WEST=1, FROM_DRAGON=1, FROM_ORBIT=1, FROM_DEPTHS=1, FROM_HUNT=1, FROM_FLEET=1, FROM_FOX=1, FROM_STEAM=1, FROM_CIRCUS=1, FROM_NEON=1, FROM_NORTH=1, FROM_SANDS=1 or FROM_EMBER=1 to exercise the next release in the same harness.
 // Requires Git history. The server only serves resources listed by the game.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -10,6 +10,7 @@ const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),prefix='/eclipse-blades/';
 const upgrades=[
+  ['nocturne','b9dea102ddc6de7d41d493b2c177afcb47393a4c',49,{spark:2,bigtop:2,aftershock:2,mural:2,boxing:2,followup:1,bats:2,ruins:2,drain:1},'toybox','nina','workshop'],
   ['street','4461c5cfdcaa6cd7b00adecbeef9285631f3387d',47,{spark:2,bigtop:2,trail:2,skip:2,aftershock:2,beetle:2,bite:2,sunrise:1,mural:2,boxing:2,followup:1},'nocturne','eliza','castle'],
   ['nile','cb1f4b9a28805c2947b9cf85602b5b2401a91d03',45,{spark:2,bigtop:2,trail:2,skip:2,aftershock:2,beetle:2,bite:2,sunrise:1},'street','zoe','yard'],
   ['olympus','f74c27998aea070fbec378738fd903dae811d691',43,{spark:2,bigtop:2,trail:2,skip:2,swoop:2,glimmer:2,breaker:2,bubble:2,bullseye:2,takedown:2,horizon:2,jade:2,lion:2,spire:2,quick:2,charge:2,stampede:2,bolt:2,aftershock:1},'olympus','rhea','summit'],

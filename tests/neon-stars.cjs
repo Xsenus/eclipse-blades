@@ -1,7 +1,7 @@
 'use strict';
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
-const series=['nocturne','street','nile','olympus','west','dragon','orbit','depths','hunt','fleet','fox','steam','circus'].find(id=>process.env[id.toUpperCase()]==='1') || 'neon';
+const series=['toybox','nocturne','street','nile','olympus','west','dragon','orbit','depths','hunt','fleet','fox','steam','circus'].find(id=>process.env[id.toUpperCase()]==='1') || 'neon';
 
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'});
@@ -71,12 +71,12 @@ const series=['nocturne','street','nile','olympus','west','dragon','orbit','dept
         return {id:trial.id,starWins:wins.length,first:wins[0]};
       });
     },series);
-    const ids={nocturne:['bats','ruins','drain'],street:['mural','boxing','followup'],nile:['beetle','bite','sunrise'],olympus:['bolt','tremor','aftershock'],west:['quick','charge','stampede'],dragon:['jade','lion','spire'],orbit:['bullseye','takedown','horizon'],depths:['glimmer','breaker','bubble'],hunt:['swoop','talon','ambush'],fleet:['skip','breakwater','returnfire'],
+    const ids={toybox:['windup','punch','leap'],nocturne:['bats','ruins','drain'],street:['mural','boxing','followup'],nile:['beetle','bite','sunrise'],olympus:['bolt','tremor','aftershock'],west:['quick','charge','stampede'],dragon:['jade','lion','spire'],orbit:['bullseye','takedown','horizon'],depths:['glimmer','breaker','bubble'],hunt:['swoop','talon','ambush'],fleet:['skip','breakwater','returnfire'],
       fox:['trail','bell','resonance'],steam:['spin','buffer','fullsteam'],
       circus:['bigtop','ace','vault'],neon:['skid','circuit','under']};
     assert.deepEqual(results.map(r=>r.id),ids[series]);
     for (const {id,starWins,first} of results) {
-      const minimum=['steam','fox','fleet','hunt','depths','orbit','dragon','west','olympus','nile','street','nocturne'].includes(series)?3:1;
+      const minimum=['steam','fox','fleet','hunt','depths','orbit','dragon','west','olympus','nile','street','nocturne','toybox'].includes(series)?3:1;
       assert.ok(starWins>=minimum,id+' needs at least '+minimum+' wins with a star on seeds 1–20');
       assert.ok(first.hp>0 && first.hp<=100,id+' winner must still have health');
       console.log(id,starWins+'/20 wins with a star',first);

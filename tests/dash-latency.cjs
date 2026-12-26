@@ -5,6 +5,9 @@
 'use strict';
 const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict');
+// TAP_INTERVAL=180, 240 or 320 checks the chosen window against actual event timestamps.
+const interval=Number(process.env.TAP_INTERVAL||240);
+assert.ok([180,240,320].includes(interval));
 const count=Number(process.env.SAMPLES||30);
 assert.ok(Number.isInteger(count) && count>=5 && count<=200);
 async function check(browser,width,height,eco) {
@@ -13,8 +16,8 @@ async function check(browser,width,height,eco) {
   page.on('pageerror',error=>errors.push(error.message));
   try {
     await page.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
-    await page.evaluate(async eco=>{
-      Object.assign(save,{padStick:false,doubleTap:true,dashBuffer:false,eco,muted:true});
+    await page.evaluate(async ({eco,interval})=>{
+      Object.assign(save,{padStick:false,doubleTap:true,tapInterval:interval,dashBuffer:false,eco,muted:true});
       applyPadOptions();
       mode='training';
       ids=['lin','shen'].map(heroIndex);
@@ -34,7 +37,7 @@ async function check(browser,width,height,eco) {
           const [[,a],[,b],[,c],[,d]]=contacts;
           probe.release=d;
           probe.tapMs=[b-a,c-b,d-c];
-          probe.outside=b-a>170 || c-b>240 || d-c>170;
+          probe.outside=b-a>170 || c-b>interval || d-c>170;
         },true);
       }
       // Observe the real transition, including one that begins and ends
@@ -64,7 +67,7 @@ async function check(browser,width,height,eco) {
         match.intro=0;
         window.probe=probe={contacts:[]};
       };
-    },eco);
+    },{eco,interval});
     await page.waitForFunction(()=>match.clock>.5);
     const times=[];
     let skipped=0,outside=0,longFrames=0,slowResponses=0;
@@ -89,7 +92,7 @@ async function check(browser,width,height,eco) {
       assert.deepEqual(contacts.map(e=>e[0]),['pointerdown','pointerup','pointerdown','pointerup']);
       assert.ok(contacts.every((e,j)=>!j || e[1]>=contacts[j-1][1]),'Non-monotonic contacts');
       const flags=[];
-      if (sample.outside) flags.push('tap outside 170/240/170 ms');
+      if (sample.outside) flags.push('tap outside 170/'+interval+'/170 ms');
       if (sample.skipped) flags.push('dash animation skipped');
       if (sample.frameMs>200) flags.push('paint gap >200 ms');
       if (elapsed>200) flags.push('response >200 ms');
