@@ -40,7 +40,15 @@ const assert=require('node:assert/strict');
           }
           step(1/120,keys);
           for(let i=0;i<ticks;i++) step(1/120,[{},{}]);
-          drawFight();
+          const paint=fleetWeather;
+          let calls=0;
+          fleetWeather=(stage,time,dx)=>{
+            if (stage!==arenas[match.arena].id || time!==match.clock) throw Error('Unexpected weather');
+            calls++;
+            paint(stage,time,dx);
+          };
+          try {drawFight();} finally {fleetWeather=paint;}
+          if (calls!==1) throw Error('Missing or duplicate fleetWeather');
           const {left,zoom}=fightLens(match,portraitFight.matches);
           function visible(x,margin) {
             if (Math.max(0,x-margin)<left-.1 || Math.min(1280,x+margin)>left+1280/zoom+.1)

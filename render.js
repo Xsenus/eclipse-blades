@@ -2915,8 +2915,6 @@ function railwayWeather(stage,t,dx) {
   if (reduceWharfMotion.matches) return;
   ctx.save();
   ctx.translate(-dx,0);
-  if (stage==='flagship' || stage==='haven') return fleetWeather(stage,t,dx);
-  if (stage==='shrine' || stage==='falls') return forestWeather(stage,t,dx);
   if (stage==='depot') {
     // Reflections on the running boards follow the three locomotive lights.
     ctx.globalAlpha=.7+.18*Math.sin(4*t)+.07*Math.sin(9*t);
@@ -3035,6 +3033,8 @@ function neonWeather(stage,t,dx) {
   ctx.restore();
 }
 function weather(stage,t,dx) {
+  if (stage==='flagship' || stage==='haven') return fleetWeather(stage,t,dx);
+  if (stage==='shrine' || stage==='falls') return forestWeather(stage,t,dx);
   if (stage==='depot' || stage==='express') return railwayWeather(stage,t,dx);
   if (stage==='ring' || stage==='carnival') return circusWeather(stage,t,dx);
   if (stage==='neon' || stage==='reactor') return neonWeather(stage,t,dx);
