@@ -109,12 +109,12 @@ function panel(name,title,content,closable=true) {
     ${closable?roundBtn('close','Закрыть','close'):''}<h2>${title}</h2>${content}</div>`;
   syncMusic();
 }
+const controlNames=['Влево','Вправо','Прыжок','Блок','Удар','Тяжёлый удар','Рывок','Спецприём'];
 function controls() {
   previousDialog=dialog;
-  const names=['Влево','Вправо','Прыжок','Блок','Удар','Тяжёлый удар','Рывок','Спецприём'];
   panel('controls','Управление',`<div class="guide">
     <div class="keys"><div>Приём<b>Игр. 1</b><b>Игр. 2</b></div>
-    ${names.map((name,i)=>`<div>${icon(actions[i])}${name}<kbd>${labels[0][i]}</kbd><kbd>${labels[1][i]}</kbd></div>`).join('')}</div>
+    ${controlNames.map((name,i)=>`<div>${icon(actions[i])}${name}<kbd>${labels[0][i]}</kbd><kbd>${labels[1][i]}</kbd></div>`).join('')}</div>
     <div class="tips"><h3>Тактика боя</h3>
     <p>Три быстрых удара подбросят врага. Замени третий удар тяжёлым для «Раскола». Одновременные удары клинков отбросят обоих.</p>
     <p>Держи блок для защиты. Тяжёлый удар пробивает её. Нажми блок при золотой вспышке, чтобы парировать.</p>
@@ -122,13 +122,24 @@ function controls() {
     <p>Спецприём стоит 60 энергии. Полоса под здоровьем станет золотой, когда он готов.</p>
     <p>Пауза — Esc. Вдвоём можно играть на одной клавиатуре или сенсорном экране.</p></div></div>`);
 }
+function applyPadOptions() {
+  save.padSize=clamp(Number(save.padSize)||100,85,115);
+  game.style.setProperty('--pad-scale',save.padSize/100);
+  game.toggleAttribute('data-mirror',save.padMirror===true);
+}
+applyPadOptions();
 function settings() {
   previousDialog=dialog;
-  panel('settings','Настройки',`<div class="preferences">
+  panel('settings','Настройки',`<div class="settingsGrid"><div class="preferences">
     ${[['music','Музыка'],['fx','Эффекты']].map(([key,text])=>`<label>${text}<input type="range" data-option="${key}" value="${save[key]}" min="0" max="100"><output>${save[key]}</output></label>`).join('')}
     <label>Звук<input type="checkbox" data-option="muted" ${!save.muted?'checked':''}></label>
     <label>Тряска камеры<input type="checkbox" data-option="shake" ${save.shake?'checked':''}></label>
-    </div>${btn('close','Готово',true)}`);
+    </div><div class="preferences padOptions">
+    <h3>Сенсорные кнопки · 1 игрок</h3>
+    <label>Размер<input type="range" data-option="padSize" value="${save.padSize}" min="85" max="115" step="5"><output>${save.padSize}%</output></label>
+    <label>Движение справа<input type="checkbox" data-option="padMirror" ${save.padMirror===true?'checked':''}></label>
+    <p>Веди палец от стрелки к прыжку или рывку, чтобы сохранить направление.</p>
+    </div></div>${btn('close','Готово',true)}`);
 }
 function pause() {
   if (view!=='fight' || match.done) return;
@@ -257,7 +268,7 @@ function stages() {
     <footer><h3>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</h3>${btn('battle','Начать бой',true,'duel')}</footer>`, arenas[arena].art);
 }
 function pad(i) {
-  return `<div class="pad pad${i}">${actions.map((action,k)=>`<button data-control="${action}" data-side="${i}" class="padkey ${action}" aria-label="${action}">${icon(action)}<small>${labels[i][k]}</small></button>`).join('')}</div>`;
+  return `<div class="pad pad${i}${mode==='versus'?'':' solo'}">${actions.map((action,k)=>`<button data-control="${action}" data-side="${i}" class="padkey ${action}" aria-label="${controlNames[k]}">${icon(action)}<small>${labels[i][k]}</small></button>`).join('')}</div>`;
 }
 const portraitFight=matchMedia('(max-aspect-ratio: 9/10)');
 function duelBanner() {
@@ -537,12 +548,15 @@ game.addEventListener('input',event=>{
   const el=event.target,key=el.dataset.option;
   if (!key) return;
   save[key]=el.type==='range'?Number(el.value):key==='muted'?!el.checked:el.checked;
-  if (el.type==='range') el.nextElementSibling.value=el.value;
-  refreshSound();
+  if (el.type==='range') el.nextElementSibling.value=el.value+(key==='padSize'?'%':'');
+  if (key==='padSize' || key==='padMirror') {
+    applyPadOptions();
+    persist();
+  } else refreshSound();
 });
 function keyState(side,action,down) {
   if (!down && (heldKeys.has(mappings[side][actions.indexOf(action)]) ||
-      Array.from(fingers.values()).some(pair=>pair[0]===side && pair[1]===action))) return;
+      Array.from(fingers.values()).some(pair=>pair[0]===side && pair.includes(action)))) return;
   inputs[side][action]=down;
   if (down && match.intro<=0 && match.outro<=0) taps[side][action]=true;
   const button=$('[data-side="'+side+'"][data-control="'+action+'"]');
@@ -636,15 +650,27 @@ game.addEventListener('pointermove',event=>{
   const el=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-control]');
   if (!el || Number(el.dataset.side)!==pair[0]) return;
   const action=el.dataset.control;
-  if (action===pair[1] || !['left','right'].includes(action)) return;
+  // A thumb sliding off an arrow can jump or dash without losing direction.
+  if (event.pointerType==='touch' && mode!=='versus' && (action==='jump' || action==='dash')) {
+    if (!pair[2]) {
+      pair.push(action);
+      keyState(pair[0],action,true);
+    }
+    return;
+  }
+  if (action!=='left' && action!=='right') return;
+  if (pair[2]) releaseControl([pair[0],pair.pop()],true);
+  if (action===pair[1]) return;
   fingers.set(event.pointerId,[pair[0],action]);
   releaseControl(pair,true);
   keyState(pair[0],action,true);
 });
-function releaseControl([side,action],discardTap) {
-  // keyState keeps the action held if another finger or a keyboard key owns it.
-  keyState(side,action,false);
-  if (discardTap && !inputs[side][action]) delete taps[side][action];
+function releaseControl([side,...keys],discardTap) {
+  // keyState keeps an action held if another finger or a keyboard key owns it.
+  for (const action of keys) {
+    keyState(side,action,false);
+    if (discardTap && !inputs[side][action]) delete taps[side][action];
+  }
 }
 function release(event) {
   const pair=fingers.get(event.pointerId);

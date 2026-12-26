@@ -8,6 +8,7 @@ const { chromium } = require('playwright');
     const phone = {width:390,height:844};
     const small = {width:320,height:568};
     const landscape = {width:844,height:390};
+    const sizes = [small,{width:568,height:320},landscape,{width:1280,height:720},phone];
     const page = await browser.newPage({viewport:phone,isMobile:true,hasTouch:true});
     page.setDefaultTimeout(7000);
     const errors = [];
@@ -40,6 +41,18 @@ const { chromium } = require('playwright');
         const arena = rect(canvas);
         const lesson = document.querySelector('.lesson');
         const pad = document.querySelector('.pad');
+        if (solo) {
+          const movement = ['left','right','jump','dash'];
+          const half = innerWidth/2;
+          for (const key of pad.querySelectorAll('.padkey')) {
+            const r = rect(key);
+            const onLeft = movement.includes(key.dataset.control)!==!!save.padMirror;
+            if (onLeft ? r.right>half : r.left<half) problems.push('wrong group '+key.className);
+          }
+          if (rect($('.left')).left>=rect($('.right')).left) problems.push('arrows reversed');
+        } else if (document.querySelectorAll('.double .padkey').length!==16 || $('.solo')) {
+          problems.push('missing versus controls');
+        }
         if (portrait) {
           if (rect($('.duelBanner')).bottom>arena.top+1) problems.push('banner covers arena');
           if (rect(pad).top<arena.bottom-1) problems.push('controls cover arena');
@@ -68,10 +81,66 @@ const { chromium } = require('playwright');
 
     await page.goto(process.env.GAME_URL || 'http://127.0.0.1:4173/');
     await launch('training');
-    for (const size of [small,landscape,phone]) await checkLayout(size,true);
+    for (const size of sizes) await checkLayout(size,true);
     await page.locator('.pad0 .dash').tap();
     await page.waitForFunction(()=>match.f[0].cooldown>0 && !$('.speed').querySelector('.lit'));
     await page.waitForFunction(()=>$('.speed').querySelectorAll('.lit').length===3);
+    const defaultSize = (await page.locator('.solo .left').boundingBox()).width;
+    await tap('pause');
+    await tap('settings');
+    await page.locator('[data-option=padSize]').fill('85');
+    assert.ok((await page.locator('.solo .left').boundingBox()).width<defaultSize);
+    await page.locator('[data-option=padSize]').fill('115');
+    await page.locator('[data-option=padMirror]').tap();
+    for (const size of sizes) {
+      await page.setViewportSize(size);
+      const panel = await page.locator('.panel.settings').boundingBox();
+      assert.ok(panel.y>=0 && panel.y+panel.height<=size.height,'settings clipped at '+size.width);
+    }
+    await page.locator('.settings .bar.gold').tap();
+    await page.locator('.pause .bar.gold').tap();
+    assert.ok((await page.locator('.solo .left').boundingBox()).width>defaultSize);
+    await page.reload();
+    await launch('training');
+    assert.ok(await page.evaluate(()=>save.padMirror && save.padSize===115),'settings lost after reload');
+    for (const size of sizes) await checkLayout(size,true);
+
+    // Emulate a notch and the home indicator in both orientations.
+    for (const [size,insets] of [[small,{top:44,bottom:34}],[landscape,{left:47,right:47,bottom:21}]]) {
+      await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets});
+      await checkLayout(size,true);
+      assert.ok(await page.evaluate(({left=0,right=0,top=0,bottom=0})=>
+        [...document.querySelectorAll('.solo .padkey,[data-do=pause]')].every(button=>{
+          const r = button.getBoundingClientRect();
+          return r.left>=left && r.right<=innerWidth-right && r.top>=top && r.bottom<=innerHeight-bottom;
+        }),insets),'button in unsafe area');
+    }
+    await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{}});
+    await checkLayout(phone,true);
+
+    // One thumb retains its direction while jumping or dashing. The other can hold guard.
+    await page.evaluate(()=>{match.freeze=10;});
+    const arrow = await point('.solo .right',1);
+    const guard = await point('.solo .block',2);
+    for (const action of ['jump','dash']) {
+      const target = await point('.solo .'+action,1);
+      await touch('touchStart',arrow,guard);
+      await touch('touchMove',target,guard);
+      await page.waitForFunction(key=>inputs[0].right && inputs[0][key] && inputs[0].block,action);
+      if (action==='dash') {
+        await touch('touchMove',arrow,guard);
+        await page.waitForFunction(()=>inputs[0].right && !inputs[0].dash && inputs[0].block);
+      }
+      await touch('touchCancel');
+      await released();
+      assert.deepEqual(await page.evaluate(()=>taps[0]),{});
+    }
+    await page.evaluate(()=>{match.freeze=0;});
+    await touch('touchStart',arrow);
+    await touch('touchMove',await point('.solo .jump',1));
+    await page.waitForFunction(()=>match.f[0].y>1 && inputs[0].right);
+    await touch('touchEnd');
+    await released();
     await page.keyboard.press('Escape');
     await tap('home');
 
@@ -101,7 +170,7 @@ const { chromium } = require('playwright');
     await page.evaluate(()=>{match.f[1].hp=21; match.f[0].energy=60;});
     await page.waitForSelector('.vitals.critical');
     assert.equal(await page.locator('.vitals.charged').count(),1);
-    for (const size of [small,landscape,phone]) {
+    for (const size of sizes) {
       await checkLayout(size,false);
       const right = await point('.pad0 .right',1);
       const left = await point('.pad0 .left',1);

@@ -183,12 +183,12 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
 .padkey.held{color:#001020;background:var(--sun)}
 .double{gap:4em;padding:0 2em}
 .double .pad{font-size:.88em}
-@media(pointer:coarse),(max-width:950px){
+@media(any-pointer:coarse),(max-width:950px),(max-aspect-ratio:9/10){
   .padkey small{display:none}
   .battleTools .round,#pads:not(.double) .padkey{min-width:44px;min-height:44px}
   .battleTools svg{width:19px;height:19px}
   .battleTools{top:13%}
-  .lesson{top:calc(13% + 48px)}
+  .lesson{top:calc(13% + 48px);font-size:max(12px,1em)}
   #pads{padding:0 1.75em;gap:1em}
   .pad{gap:.5em;align-items:flex-end}
   .padkey{width:3.65em;height:3.65em;border-radius:50%;background:#0814259c;backdrop-filter:blur(3px);border-color:#dae7ff96}
@@ -212,10 +212,6 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
   .double .pad{font-size:.86em}
   .battleTools{top:10%}
   .lesson{top:max(16%,calc(10% + 48px))}
-}
-@media(min-aspect-ratio:9/10) and (max-width:430px) {
-  #pads:not(.double) .pad{display:grid;grid-template-columns:repeat(4,1fr);justify-items:center}
-  .padkey.jump{margin-right:0}
 }
 @media(max-aspect-ratio: 9/10) {
   :root{--u:min(1.72vw,1dvh)}
@@ -270,15 +266,14 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
   .tips p{margin-top:.55em}
   .fight{
     --arena-h:min(56.25vw,100dvh - 290px);
-    --arena-y:max(110px,40dvh - var(--arena-h)/2);
+    --arena-y:max(110px + env(safe-area-inset-top),40dvh - var(--arena-h)/2);
     --key:clamp(44px,min(15vw,8.2dvh),80px);
     --pad-gap:min(2vw,1dvh);
-    --pad-foot:max(3dvh,env(safe-area-inset-bottom));
   }
   #battle{top:var(--arena-y);height:var(--arena-h);box-shadow:0 0 2em #000a}
-  .battleTools{top:calc(var(--arena-y)/2 - 47px)}
+  .battleTools{top:calc((var(--arena-y) + env(safe-area-inset-top))/2 - 47px)}
   .duelBanner{
-    position:absolute;top:0;width:100%;height:var(--arena-y);
+    position:absolute;top:env(safe-area-inset-top);width:100%;height:calc(var(--arena-y) - env(safe-area-inset-top));
     display:grid;grid-template-columns:1fr clamp(56px,16vw,90px) 1fr;
     align-items:center;padding:0 3vw;font:clamp(14px,4vw,22px) Russo,Arial,sans-serif;
   }
@@ -319,7 +314,7 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
   .double .pad1{--pad-color:#ff906b}
   .double .padkey{border-color:var(--pad-color);width:var(--key);height:var(--key)}
   .lesson{
-    top:calc((var(--arena-y) + var(--arena-h) + 100dvh - var(--key)*2 - var(--pad-gap) - var(--pad-foot))/2);
+    top:calc((var(--arena-y) + var(--arena-h) + 100dvh - var(--solo-key,var(--key))*2 - var(--pad-gap) - var(--pad-foot))/2);
     transform:translate(-50%,-50%);font-size:max(12px,.95em);
     justify-content:center;width:90%;flex-wrap:wrap;white-space:normal;
   }
@@ -328,6 +323,78 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
 @media(min-aspect-ratio:3/5) and (max-aspect-ratio:9/10) {
   .double .pad{display:flex}
   .double .padkey{width:min(10vw,var(--key));height:min(10vw,var(--key))}
+}
+/* Keep the two thumb zones out of the centre of the fight. */
+.settingsGrid{width:100%}
+.padOptions{display:none}
+@media(any-pointer:coarse),(max-width:950px),(max-aspect-ratio:9/10) {
+  .fight{
+    --pad-foot:max(3dvh,env(safe-area-inset-bottom) + 5px);
+    --pad-side:clamp(10px,2.8vw,42px);
+    --solo-key:clamp(44px,min(15dvh,10.5vw,78px)*var(--pad-scale),90px);
+    --solo-gap:clamp(5px,1.6dvh,11px);
+  }
+  #pads{
+    bottom:var(--pad-foot);
+    padding-left:max(var(--pad-side),env(safe-area-inset-left) + 6px);
+    padding-right:max(var(--pad-side),env(safe-area-inset-right) + 6px);
+  }
+  .pad.solo{
+    display:grid;gap:var(--solo-gap);
+    grid-template-columns:repeat(3,var(--solo-key)) 1fr repeat(3,var(--solo-key));
+    grid-template-areas:"jump . . . . . special" "left right dash . block light heavy";
+  }
+  [data-mirror] .pad.solo{
+    grid-template-areas:"special . . . . . jump" "heavy light block . dash left right";
+  }
+  .solo .padkey{
+    width:var(--solo-key);height:var(--solo-key);margin:0;padding:0;
+    background:linear-gradient(160deg,#234265da,#081529db);border:1px solid #8ec5eb;
+    box-shadow:inset 0 1px 3px #c3e6ff42,0 2px 5px #0005;
+    transition:none;
+  }
+  .solo .padkey svg{width:50%;height:50%}
+  .solo .left{grid-area:left;border-radius:50% 24% 24% 50%}
+  .solo .right{grid-area:right;border-radius:24% 50% 50% 24%}
+  .solo .jump{grid-area:jump}
+  .solo .dash{grid-area:dash;color:var(--blue)}
+  .solo .block{grid-area:block;color:#99ffea;border-color:#60dcc3}
+  .solo .light{grid-area:light;background:linear-gradient(150deg,#246295ed,#102d50dc)}
+  .solo .heavy{grid-area:heavy;background:linear-gradient(150deg,#a14e28ec,#4b2118e0);border-color:#ff9d6c}
+  .solo .special{grid-area:special;color:#ffdb88;border-color:#ffbd63;background:linear-gradient(150deg,#705125e3,#2a1d0cd9)}
+  .solo .hint{box-shadow:0 0 12px #ffaf4977,inset 0 0 10px #ffbf6344;border:2px solid var(--sun);color:#ffda8f}
+  .solo .held{color:#001020;background:var(--sun);border-color:#ffe6a6}
+  .panel.settings{font-size:clamp(14px,min(3.8vw,3dvh),18px);padding:1em;width:min(94%,410px);gap:.5em}
+  .settings h2{margin:.15em 0;font-size:1.42em}
+  .settings .round,.settings .bar{min-width:44px;min-height:44px}
+  .settings .round{top:.4em;right:.4em}
+  .settings .preferences{margin:0;gap:0}
+  .settings label{min-height:42px}
+  .settings input[type=range]{width:53%;min-width:0;height:32px}
+  .settings output{min-width:3em;text-align:right}
+  .settings .padOptions{display:grid;padding-top:.7em;border-top:1px solid var(--edge)}
+  .padOptions h3{font-size:1em;color:var(--sun)}
+  .padOptions p{font-size:.87em;color:#bacfe5}
+  .settings .bar{width:100%}
+}
+@media(max-aspect-ratio:9/10),(max-width:470px) {
+  .fight{
+    --solo-gap:var(--pad-gap,5px);
+    --solo-key:clamp(44px,min(16.4vw,9.2dvh,76px)*var(--pad-scale),87px);
+  }
+  .pad.solo{
+    grid-template-columns:repeat(2,var(--solo-key)) 1fr repeat(2,var(--solo-key));
+    grid-template-areas:"jump dash . block special" "left right . light heavy";
+  }
+  [data-mirror] .pad.solo{
+    grid-template-areas:"special block . dash jump" "heavy light . left right";
+  }
+}
+@media(max-height:500px) and (min-width:480px) {
+  .panel.settings{width:min(94%,100vw - max(env(safe-area-inset-left),env(safe-area-inset-right))*2 - 8px,660px);font-size:14px;padding:.6em 1.1em}
+  .settingsGrid{display:grid;grid-template-columns:1fr 1fr;gap:1em}
+  .settings .padOptions{padding:0 0 0 1em;border-top:0;border-left:1px solid var(--edge)}
+  .settings label{min-height:clamp(32px,12dvh,42px)}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
