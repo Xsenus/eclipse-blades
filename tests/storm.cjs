@@ -39,6 +39,7 @@ const assert=require('node:assert/strict');
       await tap('hero:'+raik);
       await tap('player:1');
       await tap('hero:'+lumi);
+      await p.waitForFunction(()=>document.querySelector('.profile img')?.src.endsWith('/assets/p8.webp'));
       await p.evaluate(()=>Promise.all(Array.from(document.images,i=>i.decode())));
       await shot('profile');
       await tap('arena');

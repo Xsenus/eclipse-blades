@@ -18,6 +18,7 @@ const assert=require('node:assert/strict');
       await p.setViewportSize({width,height});
       await tap('versus');
       await tap('hero:'+rin);await tap('player:1');await tap('hero:'+golem);
+      await p.waitForFunction(()=>document.querySelector('.profile img')?.src.endsWith('/assets/p12.webp'));
       await p.evaluate(()=>Promise.all(Array.from(document.images,i=>i.decode())));
       await shot('team');
       await tap('arena');
