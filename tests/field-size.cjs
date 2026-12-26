@@ -49,6 +49,14 @@ const wk=process.env.WEBKIT==='1';
           path:process.env.SHOTS+'/'+(wk?'wk-':'')+'settings-'+width+'.png'});
       }
     }
+    // Keep the manual override active across a rotation without re-tapping.
+    await light.tap();
+    await p.setViewportSize({width:390,height:844});
+    await p.waitForFunction(()=>fieldLayout==='portrait' && canvas.width===560 &&
+      $('#fieldSize').innerText==='Вкл · '+canvas.width+'×'+canvas.height);
+    assert.ok(await light.isChecked());
+    assert.equal(await p.evaluate(()=>match.clock),clock);
+    await light.tap();
     await tap('close');await tap('close');
     await p.waitForFunction(t=>match.clock>t,clock);
     assert.deepEqual(errors,[]);
