@@ -28,6 +28,7 @@ const {chromium}=require('playwright');
       };
       window.go=()=>{
         delete match.step;
+        match.freeze=0;
         while (match.intro>0) fightStep();
         fightStep();
         match.step=()=>{};
@@ -61,6 +62,28 @@ const {chromium}=require('playwright');
       }
       await p.waitForSelector('.special.queued',{state:'detached',timeout:2500});
       assert.equal(await p.evaluate(()=>go()),'idle',cancel);
+    }
+    for (const shieldFirst of [true,false]) {
+      await p.evaluate(()=>prepare([.45,190,60]));
+      const points=[];
+      for (const key of shieldFirst?['block','special']:['special','block']) {
+        const r=await p.locator('.pad0 .'+key).boundingBox();
+        points.push({id:points.length+1,x:r.x+r.width/2,y:r.y+r.height/2});
+        await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points});
+      }
+      await p.waitForFunction(()=>inputs[0].block && inputs[0].special);
+      assert.equal(await p.evaluate(()=>!!taps[0].special),false);
+      assert.equal(await p.evaluate(()=>go()),'block');
+      // Removing the shield alone must not restore the cancelled special.
+      await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[points[shieldFirst?0:1]]});
+      await p.waitForFunction(()=>!inputs[0].block && inputs[0].special);
+      assert.equal(await p.evaluate(()=>go()),'idle');
+      assert.ok(await p.evaluate(()=>match.f[0].energy>=60));
+      await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      await p.waitForFunction(()=>!inputs[0].special);
+      await p.evaluate(()=>{match.freeze=60;});
+      await button.tap();
+      assert.equal(await p.evaluate(()=>go()),'special');
     }
     await p.evaluate(()=>{mode='versus';prepare([.4,190,60]);});
     await button.tap();

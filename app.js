@@ -71,7 +71,9 @@ const inputs=[{},{}], fingers=new Map();
 const heldKeys=new Set();
 let stick=null;
 const taps=[{},{}];
+let cancelledOpening=false;
 function clearInput() {
+  cancelledOpening=false;
   inputs[0]={};
   inputs[1]={};
   taps[0]={};
@@ -792,7 +794,7 @@ function queueCue(pad,queued) {
 }
 function updatePadCues(pad,i) {
   const p=match.f[i];
-  const opening=i===0 && canPrimeSpecial();
+  const opening=i===0 && canPrimeSpecial() && !inputs[0].block && !cancelledOpening;
   if (pad.opening!==opening) {
     pad.special.classList.toggle('opening',opening);
     pad.opening=opening;
@@ -1130,18 +1132,29 @@ function canPrimeSpecial() {
   return mode==='storm' && save.attackBuffer>0 && match.intro>0 &&
     match.intro<=fightCueTime && match.f[0].energy>=60;
 }
+function cancelPrime() {
+  delete taps[0].special;
+  // A held finger is independent of the tap queue. Ignore that press until
+  // its last owner releases it, even when the shield is released first.
+  cancelledOpening=!!inputs[0].special;
+}
 function keyState(side,action,down) {
   if (!down && (heldKeys.has(mappings[side][actions.indexOf(action)]) ||
       Array.from(fingers.values()).some(pair=>pair[0]===side && pair.includes(action)))) return;
   // A release and the next press can fall between two simulation ticks.
   // Only release the latch after the last finger or key has let go.
-  if (!down && action==='special') match.f[side].tempoDown=false;
+  if (!down && action==='special') {
+    match.f[side].tempoDown=false;
+    if (!side) cancelledOpening=false;
+  }
   if (down && inputs[side][action] && strikeKeys.includes(action)) return;
   inputs[side][action]=down;
   if (down && match.intro<=0 && match.outro<=0) taps[side][action]=true;
-  else if (down && !side && canPrimeSpecial()) {
-    if (action==='special') taps[0].special=true;
-    else if (action!=='left' && action!=='right') delete taps[0].special;
+  else if (down && !side && mode==='storm' && match.intro>0 && save.attackBuffer>0) {
+    if (action==='special') {
+      if (inputs[0].block || inputs[0].jump || inputs[0].dash) cancelPrime();
+      else if (canPrimeSpecial()) taps[0].special=true;
+    } else if (action!=='left' && action!=='right') cancelPrime();
   }
   const button=$('[data-side="'+side+'"][data-control="'+action+'"]');
   if (button) button.classList.toggle('held',down);
@@ -1250,7 +1263,7 @@ function moveStick(event) {
       // A diagonal can cross the full threshold in one touch sample.
       // Submit the direction first, then queue one tap for the next step.
       steerStick(keys,x);
-      if (canPrimeSpecial()) delete taps[0].special;
+      if (canPrimeSpecial()) cancelPrime();
       swipe.action=jump?'jump':'dash';
       if (match.intro<=0 && match.outro<=0) {
         taps[0][swipe.action]=true;
@@ -1521,7 +1534,8 @@ function bufferOpen(attack,elapsed) {
   return save.attackBuffer>0 && elapsed>=attack.wind && attack.end-elapsed<=save.attackBuffer/1000+1e-9;
 }
 function playerControls(side,attack,withTaps) {
-  const held=inputs[side],fresh=withTaps && taps[side];
+  const held=!side && cancelledOpening ? {...inputs[0],special:false}:inputs[side];
+  const fresh=withTaps && taps[side];
   const input=fresh ? {...held,...fresh}:held;
   if (!attack) return input;
   const p=match.f[side];
