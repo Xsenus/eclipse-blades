@@ -40,6 +40,7 @@ const icons={
   back:'<path d="M21 12H3m7-7-7 7 7 7"/>',
   controls:'<path d="M6 6h12q3 0 4 11 .2 5-6-1H8q-6 6-6 1Q3 6 6 6zM6 11h4m-2-2v4m7-1h.2M18 10h.2"/>',
   close:'<path d="m5 5 14 14M5 19 19 5"/>',
+  find:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
   shuffle:'<path d="M3 6h3c5 0 6 12 11 12h4m-3-3 3 3-3 3M3 18h3c2 0 3-2 4-4m4-5c1-2 2-3 4-3h3m-3-3 3 3-3 3"/>',
   star:'<path d="m12 2 3.1 6.5 7 1-5.1 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5.1-5 7-1Z"/>',
   lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/>',
@@ -824,8 +825,56 @@ function playTrial(i) {
 }
 // Stable list indices are shared with saved matches, direct starts and the AI.
 // Keep every button in order but fetch previews only when its page comes into view.
-function randomTool(kind) {
-  return roundBtn('shuffle:'+kind,kind==='hero'?'Случайный боец':'Случайная арена','shuffle');
+function catalogTools(kind) {
+  const hero=kind==='hero';
+  return roundBtn('find:'+kind,hero?'Найти бойца':'Найти арену','find')+
+    roundBtn('shuffle:'+kind,hero?'Случайный боец':'Случайная арена','shuffle');
+}
+// The on-screen keyboard can shrink and pan the visual viewport without
+// resizing the game. Keep the search field and the results in that viewport.
+function fitFinder() {
+  if (dialog!=='finder') return;
+  const box=$('.finder'),viewport=window.visualViewport;
+  const height=viewport?.height??innerHeight;
+  box.style.setProperty('--visible',height+'px');
+  box.style.setProperty('--offset',(viewport?.pageTop||0)+'px');
+  // The keyboard itself covers the home indicator. Keep a complete
+  // touch target under the field even in a very short landscape viewport.
+  box.classList.toggle('keyboard',height<innerHeight-80);
+  box.classList.toggle('compact',height<280);
+}
+window.visualViewport?.addEventListener('resize',fitFinder);
+window.visualViewport?.addEventListener('scroll',fitFinder);
+function openFinder(kind) {
+  const hero=kind==='hero';
+  const title=hero?'Поиск бойца':'Поиск арены';
+  const hint=hero?'Имя, звание, приём или ID':'Название или ID арены';
+  const selected=hero?ids[selecting]:arena;
+  const normalize=text=>text.toLowerCase().replaceAll('ё','е');
+  const items=(hero?heroes:arenas).map((item,index)=>({
+    item,index,terms:normalize([item.name,item.id,item.title,item.special].join(' '))
+  })).sort((a,b)=>a.item.name.localeCompare(b.item.name,'ru'));
+  panel('finder',title,`
+    <span role="status" aria-live="polite"></span>
+    <input type="search" aria-label="${hint}" placeholder="${hint}" enterkeyhint="go"
+      autocomplete="off" autocapitalize="off" spellcheck="false" aria-controls="matches">
+    <div id="matches" class="finderResults" role="group" aria-label="Результаты поиска"></div>`);
+  const input=$('.finder input'),status=$('.finder [role=status]'),list=$('.finderResults');
+  function filter() {
+    const terms=normalize(input.value.trim()).split(/\s+/);
+    const found=items.filter(entry=>terms.every(term=>entry.terms.includes(term)));
+    status.textContent=found.length+' / '+items.length;
+    list.innerHTML=found.map(({item,index})=>`
+      <button data-do="pick:${index}" aria-pressed="${index===selected}" style="--tint:${item.color||'var(--blue)'}">
+        <span>${item.name}${hero?`<small>${item.title} · ${item.special}</small>`:''}</span>
+        ${index===selected?'<b aria-label="Выбрано">✓</b>':icon('arrow')}
+      </button>`).join('') || '<p>Ничего не найдено. Попробуй другой запрос.</p>';
+    list.scrollTop=0;
+  }
+  input.addEventListener('input',filter);
+  filter();
+  fitFinder();
+  input.focus({preventScroll:true});
 }
 function randomOther(items,current) {
   return (current+1+Math.floor(Math.random()*(items.length-1)))%items.length;
@@ -934,7 +983,7 @@ function select() {
   const hero=heroes[ids[selecting]];
   const survival=mode==='survival';
   const player=mode==='versus'?'Игрок '+(selecting+1):selecting ? 'Соперник':'Ваш боец';
-  change('select',`<header>${roundBtn('home','Назад','back')}<h2>${modes[mode]}</h2>${randomTool('hero')}${toolset()}</header>
+  change('select',`<header>${roundBtn('home','Назад','back')}<h2>${modes[mode]}</h2>${catalogTools('hero')}${toolset()}</header>
     <div class="choices"><div class="roster">
       ${survival ? `<div class="rules">Один раунд на соперника. После победы +18 здоровья. <strong>Рекорд · ${save.records[save.level]}</strong></div>`:
       `<div class="tabs">${ids.map((id,i)=>`<button class="${i===selecting?'active':''}" aria-pressed="${i===selecting}" data-do="player:${i}">${mode==='versus'?'Игрок '+(i+1):i?'Соперник':'Ваш боец'} <b>${heroes[id].name}</b></button>`).join('')}</div>`}
@@ -1002,7 +1051,7 @@ function stages() {
       });
     }
   },200);
-  change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${randomTool('stage')}${toolset()}</header>
+  change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${catalogTools('stage')}${toolset()}</header>
     ${catalog(arenas,'stage',arena)}
     <footer><div class="chosenArena"><small>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</small>
       <b>${arenas[arena].name}</b></div>${catalogNav()}${btn('battle','Начать бой',true,'duel')}</footer>`, arenaPreview(arenas[arena]));
@@ -1318,6 +1367,11 @@ function results() {
     ${story ? btn('campaign','К главам'):btn('select','Выбрать бойцов')}${btn('home','Главное меню')}`,false);
 }
 function dismiss() {
+  if (dialog==='finder') {
+    closeDialog();
+    $('header [data-do^="find:"]')?.focus({preventScroll:true});
+    return;
+  }
   if (dialog==='attackBuffer' || dialog==='stickOptions') return settings();
   if (dialog==='sparring') {
     if (sparDraft.from==='exercises') return exercises();
@@ -1463,6 +1517,13 @@ function activate(command) {
       if (page) strip.scrollLeft=page.offsetLeft;
       break;
     }
+    case 'find': openFinder(index); break;
+    case 'pick':
+      if (dialog==='finder' && (view==='select'?heroes:arenas)[n]) {
+        activate((view==='select'?'hero:':'stage:')+n);
+        $('#catalog .picked').focus({preventScroll:true});
+      }
+      break;
     case 'shuffle':
       if (index==='hero') {
         ids[selecting]=randomOther(heroes,ids[selecting]);
@@ -1601,8 +1662,21 @@ function keyboard(event) {
   const down=event.type==='keydown';
   if (down && event.repeat) return;
   if (down) enableSound();
+  if (dialog==='finder' && event.isComposing) return;
   if (event.code==='Escape' && down) {
+    if (dialog==='finder') event.preventDefault();
     back();
+    return;
+  }
+  if (dialog==='finder' && event.target.type==='search') {
+    if (!down) return;
+    if (event.key==='Enter') {
+      event.preventDefault();
+      $('.finderResults button')?.click();
+    } else if (event.key==='ArrowDown' || event.key==='ArrowUp') {
+      event.preventDefault();
+      $(event.key==='ArrowDown'?'.finderResults button':'.finderResults button:last-child')?.focus();
+    }
     return;
   }
   if (view==='scene' && !dialog && down && ending!==-2 && !event.target.closest?.('button')) {
