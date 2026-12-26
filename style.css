@@ -461,6 +461,12 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 .lesson b{color:var(--sun);margin-right:.3em}
 .lesson kbd{display:flex;width:auto;padding:.26em .42em;gap:.28em}
 .lesson kbd svg{width:1.2em;height:1.2em}
+.lesson kbd small,.lesson em{font:inherit}
+.lesson .walkTap,.lesson .walkStick{display:none}
+@media(any-pointer:coarse){
+  .lesson kbd small,.lesson .walkKeys{display:none}
+  #game:not([data-stick]) .lesson .walkTap,#game[data-stick] .lesson .walkStick{display:inline}
+}
 .lesson span{margin-left:.36em}
 #pads{position:absolute;bottom:.95em;width:100%;display:flex;justify-content:center;pointer-events:none}
 .pad{display:flex;justify-content:center;gap:.48em;width:100%}

@@ -2474,6 +2474,10 @@ function embers(t) {
     fx.fillRect(x,y,size*1.6,size);
   }
 }
+function lessonKey(action) {
+  const i=actions.indexOf(action);
+  return `<kbd aria-label="${controlNames[i]}">${icon(action)}<small>${labels[0][i]}</small></kbd>`;
+}
 function showLesson() {
   const lesson=$('.lesson');
   const index=match.lesson;
@@ -2484,7 +2488,7 @@ function showLesson() {
   lesson.classList.toggle('sparBar',match.drill==='sparring');
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
-    const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
+    const keys=step.keys.map(lessonKey).join('');
     const powers={pepper:'Усиль бросок на ×2',wok:'Подбрось соперника воком',
       bunny:'Запусти зайца издали',spring:'Достань цель перчаткой',
       flock:'Попади роем летучих мышей',vaultFall:'Брось глыбу с расстояния',
@@ -2497,7 +2501,9 @@ function showLesson() {
       pearl:'Вблизи нажми молнию дважды',surge:'Начни Прибой с близкой дистанции',
       tempo:'Нажми ещё раз на ×2',harpoon:'Подтяни соперника гарпуном',icebreaker:'Попади Ледоколом',
       slide:'Попади подкатом',mine:'Подорви мину под соперником'};
-    const text=step.goal==='power' ? powers[match.f[0].hero.ability]||step.text:step.text;
+    const text=step.goal==='walk' ?
+      `<em class="walkKeys">${step.text}</em><em class="walkTap">Зажми стрелку к сопернику</em><em class="walkStick">Веди джойстик к сопернику</em>` :
+      step.goal==='power' ? powers[match.f[0].hero.ability]||step.text:step.text;
     lesson.innerHTML=`<b>${index+1}/${lessons.length}</b>${keys}<span>${text}</span>`;
     if (lesson.dataset.goal==='parry' && step.goal==='power') {
       panel('challenge','Парирование',`<p>Точно в цель! Сможешь отразить три удара из пяти?</p>
@@ -2507,7 +2513,7 @@ function showLesson() {
     const cue=match.seriesStage==='stun' ? 'Оглушение · зажми блок' :
       match.seriesStage==='ready' ? 'Блок доступен!' : 'Пропусти первый, парируй второй';
     const score=match.tries ? `Успехи · ${match.successes}/${match.tries}` : 'Два быстрых удара';
-    lesson.innerHTML=`<b>${score}</b><kbd>${icon('block')}${labels[0][actions.indexOf('block')]}</kbd><span>${match.feedback || cue}</span>`;
+    lesson.innerHTML=`<b>${score}</b>${lessonKey('block')}<span>${match.feedback || cue}</span>`;
   } else if (match.drill==='parry') {
     lesson.innerHTML=`<b>${match.tries}/5 · Успехи ${match.successes}</b><span>${match.feedback || 'Блок на золотой вспышке'}</span>`;
     if (match.tries===5) {
