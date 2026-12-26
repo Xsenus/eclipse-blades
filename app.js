@@ -147,6 +147,7 @@ function closeDialog() {
   if (dialog==='offline') offlineGame.close();
   dialog='';
   last=null;
+  openingPainted=false;
   nextPaint=null;
   acc=0;
   overlay.hidden=true;
@@ -1581,7 +1582,10 @@ function keepArt(keys) {
 }
 function prepareArt(key) {
   const image=loadArt(key);
-  image.decode().catch(()=>{
+  image.decode().then(()=>{
+    if (view==='stages' && !dialog && !document.hidden && art[key]===image &&
+        key===arenas[arena].art && ready(image)) image.margins?.();
+  }).catch(()=>{
     // Drop only this failed speculative load so a later launch can retry.
     if (view==='stages' && art[key]===image && !ready(image)) delete art[key];
   });
@@ -1981,6 +1985,9 @@ async function launch(replay=null) {
     drawFight();
     if (match.practice && !replay) rememberTraining();
   }
+  // launch and startSparring already painted the initial state. The first
+  // animation callback establishes the clock without advancing the fight.
+  openingPainted=true;
   if (document.hidden) pause();
 }
 function results() {
@@ -2845,6 +2852,7 @@ function resize() {
   if (effects.height!==h) effects.height=h;
   if (view==='fight') {
     fitBattleCanvas();
+    openingPainted=false;
     nextPaint=null;
     if (dialog) drawFight();
   }
@@ -2925,7 +2933,7 @@ function showLesson() {
           (match.drill==='parry' || ['stun','ready'].includes(match.seriesStage)))));
   });
 }
-let last=null,acc=0,pendingDraw=null,nextPaint=null;
+let last=null,acc=0,pendingDraw=null,nextPaint=null,openingPainted=false;
 // Limit painting only. Keep input, simulation and sound on every animation
 // tick. Anchor to the previous deadline for 60/90/120 Hz and uneven frames.
 function paintDue(now,firstStep=false) {
@@ -3160,8 +3168,9 @@ function animate(now) {
       (mode==='versus' && !secondDashing && match.f[1].action==='dash');
     if (paintDue(now,firstStep || dashStarted) || resized || match.done) {
       if (firstStep) stick.firstStep=false;
-      drawFight();
+      if (!openingPainted || elapsed || resized || match.done) drawFight();
     }
+    openingPainted=false;
     if (mode==='training') showLesson();
     if (match.done) results();
   } else if (!dialog && animateEmbers() && paintDue(now)) embers(now/1000);

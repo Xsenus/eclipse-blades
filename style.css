@@ -456,9 +456,10 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 .stats b:last-child{color:#ff976b}
 .score strong{font:2em Russo;color:var(--sun)}
 .fight{background:#02060e}
-.fight #backdrop:after{backdrop-filter:blur(20px);background:#020713a8}
+.fight #backdrop:after{backdrop-filter:none;background:#020713a8}
+.fight #backdrop:empty:after{backdrop-filter:blur(20px)}
 .fight.reduced #backdrop:after{backdrop-filter:none;background:#020713de}
-.fight.reduced .round,.fight.reduced .padkey{backdrop-filter:none}
+.fight .battleTools .round,.fight .padkey{backdrop-filter:none}
 .duelBanner{display:none;pointer-events:none}
 #battle{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .battleTools{position:absolute;top:16%;left:50%;transform:translateX(-50%);font-size:.81em}
@@ -550,7 +551,7 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .lesson{top:calc(13% + 48px);font-size:max(12px,1em)}
   #pads{padding:0 1.75em;gap:1em}
   .pad{gap:.5em;align-items:flex-end}
-  .padkey{width:3.65em;height:3.65em;border-radius:50%;background:#0814259c;backdrop-filter:blur(3px);border-color:#dae7ff96}
+  .padkey{width:3.65em;height:3.65em;border-radius:50%;background:#081425bd;backdrop-filter:blur(3px);border-color:#dae7ff96}
   .padkey svg{width:1.85em;height:1.85em}
   .padkey.jump{margin-right:auto}
   .padkey.light,.padkey.heavy{width:4.65em;height:4.65em;background:#153856c9}
