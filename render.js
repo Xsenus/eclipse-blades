@@ -618,7 +618,62 @@ function mountainWeather(stage,time) {
   }
   ctx.restore();
 }
-function weather(stage,t) {
+// Two distant layers. Motion follows the match clock, including pauses.
+function tideWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  ctx.save();
+  if (stage==='lagoon') {
+    // A shoal passes behind the plaza. Tails move independently.
+    ctx.fillStyle='#011d34b5';
+    ctx.beginPath();
+    for (let i=0;i<18;i++) {
+      const x=(t*65+103*i%273)%1720-360-dx*.5;
+      const y=260+Math.sin(t*.82+i)*31+Math.cos(i*5.1)*40;
+      const tail=Math.sin(9*t+i)*3;
+      ctx.moveTo(x,y);
+      ctx.quadraticCurveTo(x-6,y-6,x-16,y);
+      ctx.lineTo(x-21,y-3+tail);ctx.lineTo(x-21,y+3+tail);ctx.lineTo(x-16,y);
+      ctx.quadraticCurveTo(x-6,y+6,x,y);
+    }
+    ctx.fill();
+    ctx.beginPath();
+    for (let i=0;i<28;i++) {
+      const x=(i*417)%1280+9*Math.sin(t*1.4+i),y=550-(i*307+t*(32+i%20))%570;
+      const r=1.5+i%4;
+      ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,TAU);
+    }
+    ctx.strokeStyle='#abfff88c';ctx.lineWidth=1.3;ctx.stroke();
+    for(let i=0;i<23;i++){
+      const x=(i*271)%1140+80+Math.sin(t+i*2)*36;
+      const y=535+i*79%39;
+      line(x,y,x+10+8*Math.sin(t*3+i),y,1.5,'#a7fffa87');
+    }
+  } else {
+    const cx=1060-dx,cy=148;
+    ctx.globalAlpha=.4+.21*Math.sin(t*1.8);
+    glow(cx,cy,173,'#ffb83a90');
+    ctx.translate(cx,cy);
+    ctx.rotate(t*.13);
+    ctx.beginPath();
+    for (let i=0;i<36;i++) {
+      const cos=Math.cos(i*TAU/36),sin=Math.sin(i*TAU/36);
+      const radius=i%3?108:128;
+      ctx.moveTo(91*cos,91*sin);ctx.lineTo(radius*cos,radius*sin);
+    }
+    ctx.lineWidth=2;ctx.strokeStyle='#fff2a4';ctx.stroke();
+    ctx.rotate(-t*.13);ctx.translate(-cx,-cy);
+    ctx.globalAlpha=.78;
+    for (let i=0;i<54;i++) {
+      const x=(i*179+t*(45+i%17))%1350-25;
+      const y=556-(i*113+t*(16+i%25))%551+12*Math.sin(t+i);
+      ctx.fillStyle=i%3?'#ffd995':'#f48c4e';
+      ctx.fillRect(x,y,2+i%4,1.5);
+    }
+  }
+  ctx.restore();
+}
+function weather(stage,t,dx) {
+  if (stage==='sun' || stage==='lagoon') return tideWeather(stage,t,dx);
   if (stage==='forge' || stage==='heights') return mountainWeather(stage,t);
   const rain=stage==='roofs';
   if (stage==='dock') {
@@ -815,12 +870,18 @@ function drawMatch(match,shake,portrait=false) {
   const bg=art[stage.art];
   const dx=(match.focus-640)*.21;
   if (stage.id==='wharf') wharfBackdrop(bg,match,dx);
-  else if (stage.id==='forge' || stage.id==='heights') ctx.drawImage(bg,-299-dx,-8,1878,736);
+  else if (stage.id==='sun') {
+    // Keep both the observatory and the edge of the playable floor in frame.
+    const edge=Math.round(bg.height*.835);
+    ctx.drawImage(bg,0,0,bg.width,edge,-399-dx,-8,1878,589);
+    ctx.drawImage(bg,0,edge,bg.width,bg.height-edge,-399-dx,581,1878,147);
+  }
+  else if (stage.id==='lagoon' || stage.id==='forge' || stage.id==='heights') ctx.drawImage(bg,-299-dx,-8,1878,736);
   else ctx.drawImage(bg,-457-dx,-8,2194,736);
   const charging=match.f.some(p=>p.action==='special' && p.time<attackFor(p).wind);
   ctx.fillStyle=charging?'#04071294':'#04071238';
   ctx.fillRect(-10,-10,1300,740);
-  if (stage.id!=='wharf') weather(stage.id,match.clock);
+  if (stage.id!=='wharf') weather(stage.id,match.clock,dx);
   for (const p of match.f) {
     if (p.hero.ability==='thunder' && p.action==='special' && !p.struck)
       thunderTell(p,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
