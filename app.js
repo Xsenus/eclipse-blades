@@ -425,7 +425,10 @@ function settings() {
     ${[['music','Музыка'],['fx','Эффекты']].map(([key,text])=>`<label>${text}<input type="range" data-option="${key}" value="${save[key]}" min="0" max="100"><output>${save[key]}</output></label>`).join('')}
     <label>Звук<input type="checkbox" data-option="muted" ${!save.muted?'checked':''}></label>
     <label>Тряска камеры<input type="checkbox" data-option="shake" ${save.shake?'checked':''}></label>
-    <label>Энергосбережение · 30 FPS<input type="checkbox" data-option="eco" ${save.eco===true?'checked':''}></label>
+    <div class="graphicsOptions">
+      <label>Лёгкая графика<input type="checkbox" data-option="lightGraphics" ${save.lightGraphics===true?'checked':''}></label>
+      <label title="Энергосбережение">30 FPS<input type="checkbox" data-option="eco" aria-label="Энергосбережение · 30 FPS" ${save.eco===true?'checked':''}></label>
+    </div>
     ${typeof navigator.vibrate==='function' ? `<label>Вибрация в бою<input type="checkbox" data-option="vibration" ${save.vibration===true?'checked':''}></label>`:''}
     </div><div class="preferences padOptions">
     <h3>Кнопки · 1 игрок</h3>
@@ -1479,6 +1482,13 @@ game.addEventListener('input',event=>{
     applyPadOptions();
     if (key==='padStick') $('.padTools').innerHTML=padTools();
     persist();
+  } else if (key==='lightGraphics') {
+    persist();
+    // Repaint the paused arena at the new resolution without stepping the match.
+    if (view==='fight') {
+      adjustResolution(0);
+      drawFight();
+    }
   } else if (key==='padRepeat') {
     $('.stickDemo .joystick').onresize();
     persist();

@@ -164,6 +164,10 @@ kbd{display:block;background:#90afe91f;border:1px solid var(--edge);padding:.23e
 .tips p{margin-top:.85em}
 .preferences{width:100%;display:grid;gap:1.35em;margin:.6em 0 1.4em}
 .preferences label{justify-content:space-between;gap:.6em}
+.graphicsOptions{display:grid;grid-template-columns:1fr auto;gap:.75em}
+.graphicsOptions label{gap:.35em}
+.graphicsOptions label+label{border-left:1px solid var(--edge);padding-left:.75em}
+.graphicsOptions input{flex:none}
 input{accent-color:var(--sun)}
 .preferences input[type=range]{width:60%;margin-left:auto}
 .preferences output{min-width:2em}
