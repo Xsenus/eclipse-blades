@@ -1,8 +1,8 @@
 'use strict';
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
-const series=['fleet','fox','steam','circus'].find(id=>process.env[id.toUpperCase()]==='1') || 'neon';
-const previous={fleet:'fox',fox:'steam',steam:'circus',circus:'neon',neon:'north'}[series];
+const series=['hunt','fleet','fox','steam','circus'].find(id=>process.env[id.toUpperCase()]==='1') || 'neon';
+const previous={hunt:'fleet',fleet:'fox',fox:'steam',steam:'circus',circus:'neon',neon:'north'}[series];
 const prime=series!=='neon';
 
 (async()=>{
@@ -19,10 +19,15 @@ const prime=series!=='neon';
     };
     const old={spark:2,surf:2,mirror:1,silk:2,flight:2,kiln:2,rhythm:2,grains:2,escape:2,tow:2,cleave:2,haul:2};
     if (prime) Object.assign(old,{skid:2,circuit:2,under:2});
-    if (['steam','fox','fleet'].includes(series)) Object.assign(old,{bigtop:2,ace:2,vault:2});
-    if (series==='fox' || series==='fleet') Object.assign(old,{spin:2,buffer:2,fullsteam:2});
-    if (series==='fleet') Object.assign(old,{trail:2,bell:2,resonance:2});
-    const trials=series==='fleet'?[
+    if (['steam','fox','fleet','hunt'].includes(series)) Object.assign(old,{bigtop:2,ace:2,vault:2});
+    if (['fox','fleet','hunt'].includes(series)) Object.assign(old,{spin:2,buffer:2,fullsteam:2});
+    if (['fleet','hunt'].includes(series)) Object.assign(old,{trail:2,bell:2,resonance:2});
+    if (series==='hunt') Object.assign(old,{skip:2,breakwater:2,returnfire:2});
+    const trials=series==='hunt'?[
+      ['swoop','yara','brig','canopy',320,'falcons',23],
+      ['talon','tar','kess','cenote',220,'claws',21],
+      ['ambush','tar','yara','canopy',525,'pounces',29]
+    ]:series==='fleet'?[
       ['skip','kess','aya','flagship',710,'bounces',25],
       ['breakwater','brig','goro','haven',220,'anchors',24],
       ['returnfire','brig','kess','flagship',500,'returns',28]
@@ -108,6 +113,8 @@ const prime=series!=='neon';
           match.stats[0].absorbs,match.stats[0].chimes,match.stats[1].specials,match.stats[1].gears]),[1,1,1,0]);
         if (trial[0]==='returnfire') assert.deepEqual(await p.evaluate(()=>[
           match.stats[0].reflects,match.stats[0].anchors,match.stats[1].specials,match.stats[1].cannons]),[1,0,1,0]);
+        if (trial[0]==='ambush') assert.deepEqual(await p.evaluate(()=>[
+          match.stats[0].swats,match.stats[0].claws,match.stats[1].specials,match.stats[1].falcons]),[1,1,1,0]);
         await shot(series+'-path-win'+i);
         await p.evaluate(()=>{delete match.step;match.outro=1/120;});
         await p.waitForSelector('.panel.result .bonus.earned');
