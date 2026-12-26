@@ -932,14 +932,15 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 }
 .attackBuffer h2{font-size:1.35em;line-height:44px;margin:0}
 .attackBuffer strong{color:#a6f7ff}
-.slideOption{
+.padToggles{display:grid;gap:.5em;width:100%}
+.inputOption{
   display:flex;flex:none;align-items:center;justify-content:space-between;gap:.75em;
   width:100%;padding:.8em;text-align:left;border:1px solid var(--edge);border-radius:.55em;
   background:#092037;cursor:pointer;touch-action:manipulation;
 }
-.slideOption:has(:checked){border-color:#62ddec;background:#10334c}
-.slideOption small{display:block;margin-top:.3em;line-height:1.35;font-size:max(12px,.85em);color:#bad5ed}
-.slideOption input{flex:none;width:1.45em;height:1.45em;margin:.25em}
+.inputOption:has(:checked){border-color:#62ddec;background:#10334c}
+.inputOption small{display:block;margin-top:.3em;line-height:1.35;font-size:max(12px,.85em);color:#bad5ed}
+.inputOption input{flex:none;width:1.45em;height:1.45em;margin:.25em}
 
 .attackBuffer .round{width:44px;height:44px;top:1em;right:1em;font-size:1em}
 .bufferChoices{display:grid;width:100%;gap:.4em;grid-template-columns:repeat(3,1fr)}
@@ -953,6 +954,7 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 .bufferHint svg,#pads .padkey.queued{
   border-color:#afffff;box-shadow:inset 0 0 0 3px #52ffed,0 0 .8em #4dffebaa;
 }
+#pads .dashLeft .dash.queued svg{transform:scaleX(-1)}
 #pads .padkey.queued:not(.held){color:#d1fffe;background:#10516b}
 @media(max-width:355px){
   .settingsFooter .bar{padding:.4em .6em}
@@ -960,14 +962,21 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .attackBuffer h2{font-size:1.23em}
   .panel.attackBuffer{padding-inline:.9em}
 }
-@media(max-height:365px){
+@media(max-height:455px) and (min-width:480px){
+  .padToggles{grid-template-columns:1fr 1.2fr}
   .panel.attackBuffer{
     width:min(92%,100vw - max(env(safe-area-inset-left),env(safe-area-inset-right))*2 - 10px,500px);
     padding:.45em 1em .7em;gap:.45em
   }
-  .slideOption{padding:.42em .7em}
-  .slideOption small{margin-top:.12em}
+  .inputOption{padding:.42em .55em;gap:.3em}
+  .inputOption small{margin-top:.12em}
   .attackBuffer .round{top:.45em}
+}
+@media(max-height:365px) and (min-width:480px),(max-height:595px) and (max-width:479px){
+  .panel.attackBuffer{font-size:13px;padding:.45em .85em .8em;gap:.4em}
+  .attackBuffer .round{top:.45em;right:.65em}
+  .inputOption small{line-height:1.2}
+  .bufferChoices button{min-height:48px}
 }
 
 /* Training menus stay clear of the notch and the home indicator. */
