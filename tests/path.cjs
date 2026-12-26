@@ -32,6 +32,7 @@ const assert=require('node:assert/strict');
       await p.setViewportSize({width,height});
       await ready();await shot('menu');
       await tap('storm');
+      await tap('route:storm');
       await ready();await shot('route');
       assert.equal(await p.locator('.trial:disabled').count(),2);
       await p.evaluate(()=>activate('trial:2'));

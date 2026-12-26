@@ -68,6 +68,21 @@ const stormLevels=[
     goal:'Победи за 30 секунд',report:m=>'Время боя · '+Math.ceil(stormRules.time-m.time-1e-8)+' с',
     earned:m=>stormRules.time-m.time<=30+1e-8}
 ];
+const tideLevels=[
+  {id:'surf',title:'Гребень волны',player:'neri',enemy:'orren',stage:'lagoon',
+    hint:'Вызови гейзер, пока Оррен занят замахом.',
+    goal:'Попади гейзером',report:m=>'Попадания · '+m.stats[0].geysers,earned:m=>m.stats[0].geysers>0},
+  {id:'mirror',title:'Солнечный щит',player:'bast',enemy:'reina',stage:'sun',
+    hint:'Нажми молнию перед ударом Рэйны.',
+    goal:'Поймай удар щитом',report:m=>'Перехваты · '+m.stats[0].catches,earned:m=>m.stats[0].catches>0},
+  {id:'zenith',title:'Час зенита',player:'neri',enemy:'bast',stage:'sun',energyRate:2,
+    hint:'Энергия растёт вдвое быстрее. Обмани щит.',
+    goal:'Гейзер · 2 попадания',report:m=>'Попадания · '+m.stats[0].geysers,earned:m=>m.stats[0].geysers>=2}
+];
+const trialRoutes=[
+  {id:'storm',title:'Путь бури',stages:stormLevels},
+  {id:'tide',title:'Солнечный прилив',stages:tideLevels}
+];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},
   {goal:'light', keys:['light'], text:'Попади быстрым ударом'},

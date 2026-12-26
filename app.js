@@ -109,7 +109,7 @@ function home() {
       <h1>${emblem}<span>Клинки</span><b>Затмения</b></h1>
       <nav aria-label="Режимы игры">
         ${btn('story','Кампания',true,'story')}
-        ${btn('storm','Путь бури',false,'storm')}
+        ${btn('storm','Испытания',false,'storm')}
         ${btn('duel','Дуэль с ИИ',false,'duel')}
         ${btn('versus','Два игрока',false,'versus')}
         ${btn('survival','Выживание',false,'survival')}
@@ -262,12 +262,15 @@ function difficulty() {
 }
 let trialIndex=0;
 const grade=trial=>save.storm[trial.id]||0;
-const canPlay=i=>!!stormLevels[i] && (i===0 || grade(stormLevels[i-1])>0);
+// Existing players resume their unfinished path. Either route is open from the start.
+const initialRoute=stormLevels.some(grade) && !stormLevels.every(grade)?'storm':'tide';
+let route=trialRoutes.find(r=>r.id===save.trialRoute) || trialRoutes.find(r=>r.id===initialRoute);
+const canPlay=i=>!!route.stages[i] && (i===0 || grade(route.stages[i-1])>0);
 const arenaPreview=stage=>stage.thumb || stage.art;
 function stormMenu() {
   mode='storm';
-  const current=stormLevels.findIndex(t=>!grade(t));
-  const cards=stormLevels.map((t,i)=>{
+  const current=route.stages.findIndex(t=>!grade(t));
+  const cards=route.stages.map((t,i)=>{
     const player=heroes[heroIndex(t.player)],enemy=heroes[heroIndex(t.enemy)];
     const stage=arenas[arenaIndex(t.stage)],unlocked=canPlay(i),won=grade(t)>0;
     const label=won?'Пройдено':unlocked?'В бой':'Закрыто';
@@ -281,17 +284,19 @@ function stormMenu() {
       <span class="bonus ${grade(t)===2?'earned':''}">${icon('star')}${t.goal}</span>
     </button>`;
   }).join('');
-  change('storm',`<header>${roundBtn('home','Главное меню','back')}<h2>Путь бури</h2>
-    <div class="starCount">${icon('star')}${stormLevels.filter(t=>grade(t)===2).length} / ${stormLevels.length}</div></header>
+  const tabs=trialRoutes.map(r=>`<button data-do="route:${r.id}" aria-pressed="${route===r}">${r.title}</button>`).join('');
+  change('storm',`<header>${roundBtn('home','Главное меню','back')}
+    <div role="group" aria-label="Испытания" class="routeTabs">${tabs}</div>
+    <div class="starCount">${icon('star')}${route.stages.filter(t=>grade(t)===2).length} / ${route.stages.length}</div></header>
     <div class="trialRules">Один раунд · ${stormRules.time} с · ${stormRules.energy} энергии на старте</div>
     <div class="trials">${cards}</div>
-    <footer>${difficulty()}${helpBtn}</footer>`,arenaPreview(arenas[arenaIndex('forge')]));
+    <footer>${difficulty()}${helpBtn}</footer>`,arenaPreview(arenas[arenaIndex(route.stages[0].stage)]));
 }
 function playTrial(i) {
   if (!canPlay(i)) return;
   mode='storm';
   trialIndex=i;
-  const t=stormLevels[i];
+  const t=route.stages[i];
   ids=[heroIndex(t.player),heroIndex(t.enemy)];
   arena=arenaIndex(t.stage);
   launch();
@@ -391,7 +396,7 @@ function updateBanner() {
     clock.classList.toggle('urgent',match.time<=10);
   }
   const text=mode==='survival'?'Бой '+match.round:
-    mode==='storm'?(trialIndex+1)+' / '+stormLevels.length:match.practice?'':match.wins.join(' : ');
+    mode==='storm'?(trialIndex+1)+' / '+route.stages.length:match.practice?'':match.wins.join(' : ');
   if (score.textContent!==text) score.textContent=text;
   match.f.forEach((p,i)=>{
     const ui=sides[i],last=ui.last;
@@ -464,7 +469,7 @@ async function launch() {
   if (loadToken!==token) return;
   saveChapter(true);
   match=new Match(mode,ids,arena,save.level,sound,mode==='survival'?run:null);
-  if (mode==='storm') match.trial=stormLevels[trialIndex];
+  if (mode==='storm') match.trial=route.stages[trialIndex];
   change('fight',`<div class="battleTools">${roundBtn('pause','Пауза','pause')}</div>${duelBanner()}
     ${mode==='training'?'<div class="lesson"></div>':''}
     ${mode==='storm'?`<div class="trialGoal"><span>${icon('star')}${match.trial.goal}</span><p>${match.trial.hint}</p></div>`:''}
@@ -492,7 +497,7 @@ function results() {
     <div class="stats">${rows.map(([key,name])=>`<div><b>${match.stats[0][key]}</b>${name}<b>${match.stats[1][key]}</b></div>`).join('')}</div>`;
   if (mode==='storm') {
     const t=match.trial,star=win && t.earned(match);
-    const last=win && trialIndex===stormLevels.length-1;
+    const last=win && trialIndex===route.stages.length-1;
     const next=win&&!last ? btn('trial:'+(trialIndex+1),'Следующий уровень',true) : '';
     const message=star?'Звезда получена':win?'Задача на звезду':'Подсказка';
     panel('result',last?'Путь пройден':title,`${summary}
@@ -603,6 +608,12 @@ function activate(command) {
       closeDialog();
       break;
     case 'storm': stormMenu(); break;
+    case 'route':
+      route=trialRoutes.find(r=>r.id===index)||route;
+      save.trialRoute=route.id;
+      persist();
+      stormMenu();
+      break;
     case 'trial': playTrial(n); break;
     case 'run': startRun(); break;
     case 'advance': nextOpponent(); break;

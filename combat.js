@@ -522,7 +522,7 @@ class Match {
     }
     if (!p.chainTime) p.chain=0;
     if (!p.bufferTime) p.buffer='';
-    p.energy=Math.min(100,p.energy+dt*(this.practice ? 24:2.4));
+    p.energy=Math.min(100,p.energy+dt*(this.practice ? 24:2.4*(this.trial?.energyRate||1)));
     p.time+=dt;
     p.x+=p.vx*dt;
     p.vx*=Math.exp(-6*dt);
