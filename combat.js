@@ -154,7 +154,7 @@ function fighter(id,side) {
     gear:null, piston:null, recall:null, chimes:[], ball:null, reflected:false,
     falcon:null, clawBoost:false, clawAt:0,
     pearl:null, pearlQueued:false, pearlDown:false, surgePhase:0, surgeBoost:false,
-    grapple:null, grabbed:null
+    grapple:null, grabbed:null, grappleLanded:false
   };
 }
 class Match {
@@ -265,6 +265,7 @@ class Match {
       p.surgeBoost=false;
       if (!p.pearl) p.pearlQueued=false;
     }
+    p.grappleLanded=false;
     p.action=action;
     p.dodgeReady=action==='dash';
     p.time=0;
@@ -1398,6 +1399,7 @@ class Match {
     o.vx=o.vy=0;
     if (u<1) return;
     p.grapple=o.grabbed=null;
+    p.grappleLanded=true;
     this.hit(p,o,grappleSlam);
   }
   advancePiston(o,dt) {

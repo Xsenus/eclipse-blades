@@ -124,6 +124,8 @@ const sheetImage=hero=>battleImage(hero.sheet);
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  vega:[[108,82],[108,84],[116,85],[114,57],[77,61],[131,67],[130,128],[113,28],[78,20],[89,142],[125,89],[107,88],[56,101],[97,141],[51,107],[21,72],[109,60],[121,62],[132,49],[111,17]],
+  atlas:[[107,83],[108,82],[117,85],[108,57],[71,52],[127,64],[128,132],[101,24],[70,24],[81,143],[126,86],[97,85],[48,98],[80,142],[34,102],[18,65],[130,67],[132,68],[73,12],[131,135]],
   mari:[[109,84],[106,87],[118,86],[111,61],[80,61],[128,70],[128,128],[109,28],[74,24],[89,143],[126,90],[104,88],[58,97],[98,142],[49,105],[20,72],[111,60],[128,61],[134,54],[108,15]],
   kai:[[102,83],[107,83],[116,82],[105,56],[80,55],[130,65],[129,129],[103,25],[69,21],[81,143],[126,86],[93,89],[54,103],[92,141],[39,105],[19,65],[46,86],[140,78],[72,13],[132,142]],
   yara:[[107,85],[105,86],[119,85],[108,56],[78,61],[128,66],[129,125],[109,31],[78,25],[94,143],[125,87],[103,89],[63,106],[97,142],[47,104],[24,67],[102,50],[114,25],[97,17],[99,94]],
@@ -178,6 +180,19 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if (p.hero.ability==='rail') {
+        if (n+1e-9<railSpec.aim) return [16,-.57+n*2.28];
+        if (n+1e-9<railSpec.wind) return [17,.16];
+        if (n<.71) return [18,.06-.42*(n-.5)];
+        return [19,-.9];
+      }
+      if (p.hero.ability==='grapple') {
+        if (n<.39) return [16,0];
+        if (n+1e-9<grappleSpec.wind || p.grapple && n<.63) return [17,0];
+        if (p.grapple || n+1e-9>=grappleSpec.wind+grappleSpec.duration && p.grappleLanded)
+          return [n<.84?18:19,0];
+        return [n<.75?17:16,0];
+      }
       if (p.hero.ability==='pearl') {
         if (n+1e-9<pearlSpec.wind) return [16,0];
         return n<.39?[17,0]:n<.56?[18,0]:[19,0];
@@ -1599,6 +1614,150 @@ function falconMark(r,color) {
   }
   ctx.restore();
 }
+// Vega folds the bayonet under the rail while sighting. Local origin is the trigger.
+const railBody=new Path2D('M-32 -7L-37 -14H-11L-7 -19H23L27 -13H53L60 -8H74V-2H55L50 4H22L16 0H-12L-20 -5L-31 1Z');
+const railBlade=new Path2D('M35 4L64 3L93 -3L77 7L47 12Z');
+function orbitWeapon(p,frame,color) {
+  if (p.hero.ability==='grapple') {
+    // The fist is already part of the frame. Charge its three knuckles.
+    if (frame<16 && !attackFor(p)) return;
+    glow(0,0,frame<16?18:32,color+'a0');
+    for (let i=-1;i<2;i++) line(4,i*6,10,i*6-2,3,'#fff2ac');
+    return;
+  }
+  const fire=frame===17 || frame===18;
+  ctx.lineJoin='round';
+  if (!fire) {
+    ctx.scale(.83,.83);
+    ctx.strokeStyle='#14142e';ctx.lineWidth=3;ctx.stroke(railBlade);
+    ctx.fillStyle='#f6f9fe';ctx.fill(railBlade);
+    line(54,10,86,0,2.4,color);
+  }
+  ctx.fillStyle='#19304a';ctx.fill(railBody);
+  ctx.strokeStyle='#111329';ctx.lineWidth=3;ctx.stroke(railBody);
+  line(-30,-10,20,-10,9,'#f6f7ee');
+  line(24,-8,52,-8,8,'#d2e3e2');
+  line(3,-13,17,-13,6,'#25344d');
+  line(10,-15,18,-15,2,color);
+  line(24,-5,68,-5,3.7,color);
+  for (let i=0;i<3;i++) line(29+6*i,-11,32+6*i,-11,2,'#18314d');
+  if (frame===16 || fire) {
+    const charge=frame===16?p.time/railSpec.wind:1;
+    glow(73,-6,13+charge*14,color+'c2');
+    line(64,-5,75,-5,4,'white');
+  }
+}
+function targeting(p) {
+  return p.action==='special' && !p.struck && p.hero.ability==='rail';
+}
+// Show the full power band throughout the wind-up, even on a miss.
+function railSight(p,o,color) {
+  const {near,far,range,wind,height}=railSpec;
+  const distance=(o.x-p.x)*p.dir;
+  const centered=distance>=near && distance<=far && o.y<=height;
+  const u=clamp(p.time/wind,0,1),x=(near+far)/2;
+  ctx.save();
+  ctx.translate(p.x,floorY);
+  ctx.scale(p.dir,1);
+  ctx.lineJoin='round';
+  const c=centered?'#ffe471':color;
+  ctx.fillStyle=centered?'#ffd3494d':color+'36';
+  ctx.fillRect(near,-height,far-near,height);
+  line(near,-2,far,-2,9,c);
+  line(near,-2,near+u*(far-near),-2,4,'#fff');
+  for (const edge of [near,far]) {
+    const step=edge===near?1:-1;
+    line(edge,0,edge,-height,4,c);
+    line(edge,-height,edge+26*step,-height,4,c);
+    line(edge,-21,edge+14*step,-6,5,c);
+  }
+  // Keep the weapon and firing line at the same height.
+  ctx.globalAlpha=.5+.4*u;
+  line(110,-railSpec.y,range,-railSpec.y,5,'#09122c');
+  line(110,-railSpec.y,range,-railSpec.y,2.6,c);
+  ctx.translate(x,-railSpec.y);
+  const r=45-21*u;
+  ctx.lineWidth=4;
+  ctx.strokeStyle=c;
+  ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.stroke();
+  for (let k=0;k<4;k++) {
+    ctx.rotate(Math.PI/2);
+    line(0,r-6,0,r+13,3,'#fff');
+  }
+  ctx.restore();
+}
+function grappleZone(p,color) {
+  const reach=grappleSpec.range;
+  const u=clamp(p.time/grappleSpec.wind,0,1);
+  ctx.save();ctx.translate(p.x,floorY);ctx.scale(p.dir,1);
+  ctx.fillStyle=color+'50';ctx.fillRect(0,-grappleSpec.height,reach,grappleSpec.height);
+  for (let i=0;i<6;i++) {
+    const x=reach-i*37;
+    line(x-14,-4,x,-32,7,color);
+  }
+  line(reach,2,reach,-grappleSpec.height,5,'#ffefb9');
+  line(0,0,reach*u,0,5,'#fff6da');
+  ctx.restore();
+}
+// Magnetic field stretches from the illustrated fist to the moving target.
+function grappleField(p,o,color) {
+  const [f]=pose(p,0);
+  const [gx,gy]=hands[p.hero.id][f];
+  const x=p.x+(gx-75)*1.56*p.dir,y=floorY+(gy-148)*1.56;
+  const tx=o.x,ty=floorY-o.y-89;
+  ctx.save();
+  line(x,y,tx,ty,13,color+'a6');
+  line(x,y,tx,ty,4,'#fff7d1');
+  ctx.translate(tx,ty);
+  ctx.rotate(p.grapple.progress*Math.PI);
+  for (let i=0;i<2;i++) {
+    ctx.beginPath();ctx.arc(0,0,60,-1.1,1.1);
+    ctx.strokeStyle=color;ctx.lineWidth=9;ctx.stroke();
+    ctx.strokeStyle='#fff8c7';ctx.lineWidth=3;ctx.stroke();
+    ctx.rotate(Math.PI);
+  }
+  ctx.restore();
+}
+function orbitImpact({type,dir,seed},u,color) {
+  ctx.scale(dir,1);
+  if (type==='railShot') {
+    const v=Math.min(1,u*2.4);
+    ctx.globalAlpha*=1-v;
+    const x=railSpec.range;
+    line(96,0,x,0,40*(1-v)+2,color+'65');
+    line(100,0,x,0,16*(1-v)+1,color);
+    line(110,0,x,0,7*(1-v)+1,'white');
+    for(let i=0;i<10;i++) {
+      const left=139+80*i+95*v;
+      line(left,19*Math.sin(i),left+60,15*Math.sin(i),2,'#e6ffff');
+    }
+    return;
+  }
+  if (type.endsWith('Wind') || type==='railAim' || type==='grappleReach') {
+    ctx.translate(type==='railAim'?167:68,0);
+    const r=66*(1-u);
+    for(let i=0;i<7;i++) {
+      const a=i*TAU/7+u;
+      line(Math.cos(a)*r,Math.sin(a)*r,Math.cos(a)*(r+14),Math.sin(a)*(r+14),4,color);
+    }
+    return;
+  }
+  const slam=type==='grappleSlam',crit=type==='railCrit';
+  glow(0,0,crit || slam?136:84,color+'cb');
+  if (slam) {
+    ctx.beginPath();ctx.ellipse(0,0,211*u,38*u,0,0,TAU);
+    ctx.strokeStyle='#ffecbd';ctx.lineWidth=9-7*u;ctx.stroke();
+  }
+  const count=slam?17:crit?14:8;
+  for(let i=0;i<count;i++) {
+    const a=seed+i*2.4,dx=Math.cos(a),dy=slam?-Math.abs(Math.sin(a)):Math.sin(a);
+    const r=14+u*(76+i%5*24);
+    const drop=slam?90*u*u:0;
+    if (dy*r+drop>4 && slam) continue;
+    const d=i%2?24:41;
+    line(dx*r,dy*r+drop,dx*(r+d),dy*(r+d)+drop,i%2?5:3,i%2?color:'#fff4b3');
+  }
+}
 const shellEdge=new Path2D('M4 5 Q23 9 37 3 L32 -1 L49 -1 L44 -5 L57 -9 L46 -18 L43 -12 Q14 -11 4 -5 Z');
 const tridentHead=new Path2D('M52 -4 Q59 -15 78 -14 L76 -19 L95 -11 L75 -6 L79 -10 Q66 -10 61 -3 L92 -3 L88 -7 L108 0 L88 7 L92 3 L61 3 Q66 10 79 10 L75 6 L95 11 L76 19 L78 14 Q59 15 52 4 Z');
 function pearlOrb(r,color) {
@@ -2226,6 +2385,11 @@ function blade(p,frame,angle,color) {
     ctx.restore();
   }
   ctx.lineCap='round';
+  if (p.hero.ability==='rail' || p.hero.ability==='grapple') {
+    orbitWeapon(p,frame,color);
+    ctx.restore();
+    return;
+  }
   if (p.hero.ability==='pearl' || p.hero.ability==='surge') {
     depthsWeapon(p,frame,color);
     ctx.restore();
@@ -2351,7 +2515,7 @@ function clipHitFlash() {
   ctx.clip(box);
   ctx.setTransform(m);
 }
-const mirrorTint=p=>p.hero.ability==='recall'?'#77d9ff':'#ff6845';
+const mirrorTint=p=>['recall','grapple'].includes(p.hero.ability)?'#77d9ff':'#ff6845';
 const matchTint=(p,match)=>p.side && match.ids[0]===match.ids[1]?mirrorTint(p):p.hero.color;
 function fighterArt(p,t,mirror) {
   const color=mirror ? mirrorTint(p):p.hero.color;
@@ -2378,10 +2542,14 @@ function fighterArt(p,t,mirror) {
     const reach=Math.sin(phase*Math.PI*2-Math.PI*.5);
     ctx.transform(1,0,-.08*reach,1,0,0);
   }
-  if (p.action==='hurt') ctx.rotate(-.12*Math.sin(Math.min(1,p.time/.24)*Math.PI));
+  if (p.grabbed && !reduceWharfMotion.matches) {
+    ctx.translate(0,-73);
+    ctx.rotate(-1.32*Math.sin(Math.PI*p.grabbed.progress));
+    ctx.translate(0,73);
+  } else if (p.action==='hurt') ctx.rotate(-.12*Math.sin(Math.min(1,p.time/.24)*Math.PI));
   if (p.wheel && frame>=17) wheelFlight(p,color);
   else if (p.piston || p.action==='dash' ||
-      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge'].includes(p.hero.ability))) {
+      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple'].includes(p.hero.ability))) {
     glow(0,-78,123,color+'77');
     for (let i=1;i<=3;i++) {
       ctx.globalAlpha=.21/i;
@@ -2516,6 +2684,8 @@ function particles(effect) {
   ctx.globalAlpha=1-u;
   if (type.startsWith('tempo') || type.startsWith('sand')) {
     sandsEffect(effect,u,color);
+  } else if (type.startsWith('rail') || type.startsWith('grapple')) {
+    orbitImpact(effect,u,color);
   } else if (type.startsWith('pearl') || type.startsWith('surge')) {
     depthsImpact(effect,u,color);
   } else if (type.startsWith('falcon') || type.startsWith('claw')) {
@@ -3131,6 +3301,52 @@ const mapleLeaf=new Path2D('M0 7L-1 2L-8 2L-5 0L-9 -4L-3 -3L-2 -7L0 -4L3 -11L4 -
 // One shoal crosses the reef. The gate's current follows the carved ring.
 // The arena clock also pauses during hit stop.
 const reefFish=new Path2D('M-15 1 Q-3 -12 17 -1 Q6 9 -8 4 L-19 8 L-16 1 L-20 -7 L-9 -3Z');
+// The ships and ice fragments live on the same plane as the launch towers.
+const orbitShip=new Path2D('M-42 -4 L-51 -16 L-40 -16 L-17 -5 L1 -8 L30 -4 L49 2 L-12 6 L-37 17 L-46 14 L-32 5 L-44 4Z');
+const moonRock=new Path2D('M-9 -14 L4 -15 L14 -5 L11 8 L-4 13 L-12 6 L-14 -4Z');
+function orbitWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  ctx.save();ctx.translate(-dx,0);
+  if (stage==='launch') {
+    ctx.globalAlpha=.52+.21*Math.cos(1.7*t);
+    stageLight(198,274,137,'#ffd070a2');
+    stageLight(1081,121,68,'#fcf5b8b3');
+    ctx.globalAlpha=1;
+    for(let i=0;i<3;i++) {
+      const x=(t*194+i*112+770)%2180-440;
+      ctx.save();
+      ctx.translate(x,282-116*i%161-x*.094+8*Math.sin(t+2*i));
+      ctx.scale(.9-i*.19,.9-i*.19);ctx.rotate(-.13);
+      line(-140+4*Math.sin(30*t),0,-40,0,5,'#b5f2ff98');
+      line(-93,0,-41,0,3,'#e7ffff');
+      ctx.fillStyle='#3d2f54';ctx.fill(orbitShip);
+      line(-30,-3,10,-5,4,'#ffe9c9');
+      line(-31,4,18,2,3,'#cf524c');
+      glow(-43,0,23,'#7ceaffdd');ctx.restore();
+    }
+  } else {
+    ctx.globalAlpha=.49+.28*Math.sin(2*t);
+    stageLight(623,210,92,'#87edffa8');
+    stageLight(1241,379,51,'#ce83ffcd');
+    ctx.globalAlpha=1;
+    for (let i=0;i<7;i++) {
+      const x=1450-(t*(16+i%3*6)+i*217)%1590;
+      ctx.save();
+      ctx.translate(x,43+i*53+13*Math.sin(i+.65*t));
+      ctx.rotate(.3*t+i*5);
+      const s=.32+.13*(i%4);
+      ctx.scale(s,s);
+      ctx.fillStyle='#26263d';ctx.fill(moonRock);
+      ctx.strokeStyle='#95cbff';ctx.lineWidth=2;ctx.stroke(moonRock);
+      line(-9,-9,-2,-10,4,'#7893be');
+      ctx.restore();
+    }
+    const x=1430-(t*310)%1800,y=18+(1430-x)*.206;
+    line(x,y,x+150,y-31,2,'#a5fdffbd');
+    glow(x,y,20,'#eefbff');
+  }
+  ctx.restore();
+}
 function depthsWeather(stage,t,dx) {
   if (reduceWharfMotion.matches) return;
   ctx.save();
@@ -3411,6 +3627,7 @@ function neonWeather(stage,t,dx) {
   ctx.restore();
 }
 function weather(stage,t,dx) {
+  if (stage==='launch' || stage==='lunar') return orbitWeather(stage,t,dx);
   if (stage==='reef' || stage==='abyss') return depthsWeather(stage,t,dx);
   if (stage==='canopy' || stage==='cenote') return huntWeather(stage,t,dx);
   if (stage==='flagship' || stage==='haven') return fleetWeather(stage,t,dx);
@@ -3632,6 +3849,11 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
     const [a,b]=match.f;
     let low=Math.max(0,Math.min(a.x,b.x,a.recall?.x??1280,b.recall?.x??1280)-117);
     let high=Math.min(1280,Math.max(a.x,b.x,a.recall?.x??0,b.recall?.x??0)+117);
+    for (const p of match.f) if (targeting(p)) {
+      const x=clamp(p.x+p.dir*railSpec.far,0,1280);
+      low=Math.min(low,x);
+      high=Math.max(high,x);
+    }
     for (const p of match.f) if (pearlPending(p)) {
       const x=pearlTarget(p,match.f[1-p.side]);
       low=Math.max(0,Math.min(low,Math.min(x,p.pearl?.x??x)-pearlSpec.radius));
@@ -3674,6 +3896,11 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
     include(p.gear?.x,gearSpec.radius);
     include(p.recall?.x,121);
     if (p.ball) include(p.ball.x,cannonSpec.radius);
+    if (targeting(p)) include(clamp(p.x+p.dir*railSpec.far,0,1280),8);
+    if (p.grapple) {
+      include(p.grapple.endX,121);
+      peak=Math.max(peak,grappleSpec.peak);
+    }
     if (pearlPending(p)) {
       include(pearlTarget(p,match.f[1-p.side]),pearlSpec.radius);
       include(p.pearl?.x,pearlSpec.radius);
@@ -3717,7 +3944,7 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
   return {left,zoom:1280/width};
 }
 // Source Y where the far edge of the playable floor begins in each panorama.
-const boardEdges={reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
+const boardEdges={launch:476,lunar:476,reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
 function paintPanorama(g,stage,bg,dx) {
   if (boardEdges[stage.id]) {
     const edge=boardEdges[stage.id];
@@ -3857,6 +4084,8 @@ function drawMatch(match,shake,portrait=false) {
   ctx.restore();
   for (const p of match.f) {
     const tint=matchTint(p,match);
+    if (targeting(p)) railSight(p,match.f[1-p.side],tint);
+    if (p.action==='special' && p.hero.ability==='grapple' && !p.struck) grappleZone(p,tint);
     if (pearlPending(p))
       pearlMark(p,match.f[1-p.side],tint);
     if (p.falcon) falconMark(p.falcon,tint);
@@ -3898,6 +4127,7 @@ function drawMatch(match,shake,portrait=false) {
       sunShield(p,matchTint(p,match));
     if (p.trumpX!=null) fallingTrump(p,matchTint(p,match));
     for (const r of p.chimes) chimeWave(r,matchTint(p,match));
+    if (p.grapple) grappleField(p,match.f[1-p.side],matchTint(p,match));
     if (p.pearl) pearlFlight(p.pearl,matchTint(p,match));
     if (p.falcon) huntingBird(p.falcon,matchTint(p,match));
     if (p.ball) roundShot(p.ball,matchTint(p,match));

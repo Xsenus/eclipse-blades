@@ -1,9 +1,9 @@
 'use strict';
 // node tests/phone-perf.cjs [pairs=3] [report.json]
-// PHONE_BASELINE=3dac7d6 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
+// PHONE_BASELINE=9120df2 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
 // PHONE_CONTROL=844 or 390 repeats the paired arena at just that screen width.
 // Set PHONE_COMPARE=canopy to compare Yara's dive in two revisions with the Hunt release.
-// Add PHONE_STAGE=reef,abyss to include only those specials alongside the control pairs.
+// Add PHONE_STAGE=launch,lunar to include only those specials alongside the control pairs.
 // PHONE_SLOW=1 limits the network for the fight launch only, after browsing the menus.
 // Without PHONE_BASELINE, compare 98a8a4f to the working tree as before.
 // Same-origin in-memory snapshots. No running game server or checkout switch required.
@@ -76,7 +76,9 @@ const scenes={
   canopy:{pair:'yara/brig',gap:320,damage:23},
   cenote:{pair:'tar/yara',gap:525,damage:29},
   reef:{pair:'mari/golem',gap:620,damage:24},
-  abyss:{pair:'kai/yara',gap:275,damage:27}
+  abyss:{pair:'kai/yara',gap:275,damage:27},
+  launch:{pair:'vega/golem',gap:610,damage:26},
+  lunar:{pair:'atlas/tar',gap:210,damage:25}
 };
 const comparison=process.env.PHONE_COMPARE||'roofs';
 assert.ok(Object.hasOwn(scenes,comparison),'Unknown comparison arena');
@@ -179,6 +181,8 @@ async function measure(browser,key,viewport,stage='roofs') {
       if (stage==='cenote' && (match.stats[0].pounces!==1 || match.stats[0].swats!==1 || match.f[0].hp!==100)) throw Error('Missed intercept');
       if (stage==='reef' && match.stats[0].autoPearls!==1) throw Error('Missed distant pearl');
       if (stage==='abyss' && match.stats[0].surges!==1) throw Error('Missed advancing thrust or wave');
+      if (stage==='launch' && match.stats[0].bullseyes!==1) throw Error('Missed charged shot');
+      if (stage==='lunar' && match.stats[0].grapples!==1) throw Error('Missed throw');
       drawFight=draw;
       writes+=observer.takeRecords().length;
       observer.disconnect();
