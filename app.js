@@ -22,6 +22,7 @@ const icons={
   back:'<path d="M21 12H3m7-7-7 7 7 7"/>',
   controls:'<path d="M6 6h12q3 0 4 11 .2 5-6-1H8q-6 6-6 1Q3 6 6 6zM6 11h4m-2-2v4m7-1h.2M18 10h.2"/>',
   close:'<path d="m5 5 14 14M5 19 19 5"/>',
+  health:'<path fill="currentColor" stroke="none" d="M12 22 3 13Q-3 4 6 2q3 0 6 3 3-3 6-3 9 2 3 11Z"/>',
   pause:'<path stroke-width="4" d="M8 5v14m8-14v14"/>',
   left:'<path d="m15 5-7 7 7 7"/>',
   right:'<path d="m9 5 7 7-7 7"/>',
@@ -219,9 +220,61 @@ function stages() {
 function pad(i) {
   return `<div class="pad pad${i}">${actions.map((action,k)=>`<button data-control="${action}" data-side="${i}" class="padkey ${action}" aria-label="${action}">${icon(action)}<small>${labels[i][k]}</small></button>`).join('')}</div>`;
 }
+const portraitFight=matchMedia('(max-aspect-ratio: 9/10)');
 function duelBanner() {
-  return `<div class="duelBanner">${ids.map(id=>`<div><img src="assets/p${id}.webp"><b>${heroes[id].name}</b><small>${heroes[id].special}</small></div>`).join('<em>VS</em>')}</div>`;
+  const sides=ids.map(id=>`<div class="vitals">
+    <div class="identity"><img alt="" src="assets/p${id}.webp">
+      <div><b>${heroes[id].name}</b><small>${heroes[id].special}</small></div>
+    </div>
+    <div class="meters">
+      <span class="hp" role="meter" aria-label="Здоровье">${icon('health')}<b></b></span>
+      <span class="energy" role="meter" aria-label="Энергия">${icon('special')}<b></b></span>
+      <span class="speed" role="meter" aria-valuemax="3" aria-label="Рывок">${icon('arrow').repeat(3)}</span>
+    </div>
+    <div class="lifeTrack"><i></i></div><div class="powerTrack"><i></i></div>
+  </div>`);
+  return `<div class="duelBanner">${sides[0]}
+    <div class="fightTime"><b></b><small></small></div>${sides[1]}</div>`;
 }
+function updateBanner() {
+  const clock=$('.fightTime b');
+  const time=match.practice?'∞':String(Math.ceil(match.time));
+  if (clock.textContent!==time) {
+    clock.textContent=time;
+    clock.classList.toggle('urgent',match.time<=10);
+  }
+  const score=mode==='survival'?'Бой '+match.round:match.practice?'':match.wins.join(' : ');
+  if (clock.nextElementSibling.textContent!==score) clock.nextElementSibling.textContent=score;
+  const sides=document.querySelectorAll('.vitals');
+  match.f.forEach((p,i)=>{
+    const side=sides[i], energy=Math.floor(p.energy), trail=Math.ceil(p.trailHp);
+    const dash=dashSegments(p);
+    const values=[p.hp,trail,energy,dash].join(',');
+    if (side.dataset.values===values) return;
+    side.dataset.values=values;
+    const hp=side.querySelector('.hp'),power=side.querySelector('.energy'),speed=side.querySelector('.speed');
+    hp.querySelector('b').textContent=p.hp;
+    power.querySelector('b').textContent=energy;
+    hp.setAttribute('aria-valuenow',p.hp);
+    power.setAttribute('aria-valuenow',energy);
+    speed.setAttribute('aria-valuenow',dash);
+    side.classList.toggle('critical',p.hp<=25);
+    side.classList.toggle('charged',energy>=60);
+    side.style.setProperty('--hp',p.hp+'%');
+    side.style.setProperty('--trail',trail+'%');
+    side.style.setProperty('--energy',energy+'%');
+    speed.querySelectorAll('svg').forEach((el,n)=>el.classList.toggle('lit',n<dash));
+  });
+}
+function drawFight() {
+  if (portraitFight.matches) updateBanner();
+  drawMatch(match,save.shake,portraitFight.matches);
+}
+portraitFight.addEventListener('change',()=>{
+  if (view!=='fight') return;
+  clearInput();
+  drawFight();
+});
 function startRun() {
   run={wins:0,hp:100,energy:40,order:[],best:save.records[save.level]};
   nextOpponent();
@@ -258,7 +311,7 @@ async function launch() {
   change('fight',`<div class="battleTools">${roundBtn('pause','Пауза','pause')}</div>${duelBanner()}
     ${mode==='training'?'<div class="lesson"></div>':''}
     <div id="pads" class="${mode==='versus'?'double':''}">${pad(0)}${mode==='versus'?pad(1):''}</div>`,'a'+arena);
-  drawMatch(match,save.shake);
+  drawFight();
   if (document.hidden) pause();
 }
 function results() {
@@ -483,6 +536,12 @@ function keyboard(event) {
 window.addEventListener('keydown',keyboard);
 window.addEventListener('keyup',keyboard);
 game.addEventListener('pointerdown',event=>{
+  // Browsers do not emit a click for the second finger while the first holds a pad.
+  if (event.pointerType==='touch' && !event.isPrimary && !dialog && event.target.closest('[data-do="pause"]')) {
+    event.preventDefault();
+    pause();
+    return;
+  }
   const button=event.target.closest('[data-control]');
   if (!button || dialog) return;
   event.preventDefault();
@@ -506,7 +565,10 @@ game.addEventListener('pointermove',event=>{
 function release(event) {
   const pair=fingers.get(event.pointerId);
   fingers.delete(event.pointerId);
-  if (pair) keyState(...pair,false);
+  if (!pair) return;
+  const [side,action]=pair;
+  keyState(side,action,false);
+  if (event.type==='pointercancel' && !inputs[side][action]) delete taps[side][action];
 }
 game.addEventListener('lostpointercapture',release);
 game.addEventListener('pointerup',release);
@@ -577,7 +639,7 @@ function animate(now) {
       }
       acc-=1/120;
     }
-    drawMatch(match,save.shake);
+    drawFight();
     if (mode==='training') showLesson();
     if (match.done) results();
   } else if (view==='home' || view==='scene') embers(now/1000);

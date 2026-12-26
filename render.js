@@ -294,73 +294,83 @@ function powerBanner(p) {
   caption(p.hero.special.toUpperCase(),0,51,24,color);
   ctx.restore();
 }
-function hud(match) {
-  const shade=ctx.createLinearGradient(0,0,0,160);
-  shade.addColorStop(0,'#040914fb');
-  shade.addColorStop(1,'#04091400');
-  ctx.fillStyle=shade;
-  ctx.fillRect(0,0,1280,160);
-  match.f.forEach((p,i)=>{
-    const color=i ? '#ff754c':'#40eaff';
-    const align=i ? 'right':'left';
-    const portrait=art['p'+p.id];
-    ctx.save();
-    if (i) {
-      ctx.translate(1280,0);
-      ctx.scale(-1,1);
-    }
-    ctx.fillStyle=color;
-    ctx.fillRect(32,27,84,84);
-    ctx.drawImage(portrait,34,29,80,80);
-    ctx.fillStyle='#080e1cd9';
-    ctx.fillRect(116,55,431,31);
-    ctx.fillRect(116,88,337,13);
-    ctx.fillStyle='#ffc37b';
-    ctx.fillRect(117,58,427*p.trailHp/100,25);
-    ctx.fillStyle=p.hp<=25 ? '#ff4449':color;
-    ctx.fillRect(117,58,427*p.hp/100,25);
-    ctx.fillStyle='#ffffff7a';
-    ctx.fillRect(117,58,427*p.hp/100,4);
-    ctx.fillStyle=p.energy>=60 ? '#ffc55c':'#a0b2ca';
-    ctx.fillRect(117,90,333*p.energy/100,9);
-    ctx.fillStyle='#101522';
-    ctx.fillRect(315,90,3,9);
-    ctx.fillStyle=p.cooldown>0 ? '#f6f9ff6b':color;
-    for (let segment=0;segment<3;segment++) {
-      const x=502+segment*15;
-      const ready=1-p.cooldown/.86;
-      if (ready<(segment+1)/3) break;
-      line(x,91,x+6,96,3,ctx.fillStyle);
-      line(x+6,96,x,101,3,ctx.fillStyle);
-    }
-    if (match.mode==='survival') {
-      if (!i) caption('БОЙ '+match.round,540,45,18,'#ffd184','right');
-    } else if (!match.practice) {
-      for (let q=0;q<2;q++) {
-        ctx.save();
-        ctx.translate(535-q*24,39);
-        ctx.rotate(Math.PI/4);
-        ctx.strokeStyle='#fff';
-        ctx.lineWidth=1.5;
-        ctx.strokeRect(-6,-6,12,12);
-        if (q<match.wins[i]) {
-          ctx.fillStyle='#ffae44';
-          ctx.fillRect(-6,-6,12,12);
-        }
-        ctx.restore();
+function dashSegments(p) {
+  return Math.floor(3*(1-p.cooldown/.86));
+}
+function drawMeters(match,p,i,digits) {
+  const color=i ? '#ff754c':'#40eaff';
+  const align=i ? 'right':'left';
+  const portrait=art['p'+p.id];
+  ctx.save();
+  if (i) {
+    ctx.translate(1280,0);
+    ctx.scale(-1,1);
+  }
+  ctx.fillStyle=color;
+  ctx.fillRect(32,27,84,84);
+  ctx.drawImage(portrait,34,29,80,80);
+  ctx.fillStyle='#080e1cd9';
+  ctx.fillRect(116,55,431,31);
+  const length=333-Math.max(0,digits-20)*2;
+  ctx.fillRect(116,88,length+4,13);
+  ctx.fillStyle='#ffc37b';
+  ctx.fillRect(117,58,427*p.trailHp/100,25);
+  ctx.fillStyle=p.hp<=25 ? '#ff4449':color;
+  ctx.fillRect(117,58,427*p.hp/100,25);
+  ctx.fillStyle='#ffffff7a';
+  ctx.fillRect(117,58,427*p.hp/100,4);
+  ctx.fillStyle=p.energy>=60 ? '#ffc55c':'#a0b2ca';
+  ctx.fillRect(117,90,length*p.energy/100,9);
+  ctx.fillStyle='#101522';
+  ctx.fillRect(117+length*.6-2,90,3,9);
+  ctx.fillStyle=p.cooldown>0 ? '#f6f9ff6b':color;
+  for (let segment=0;segment<dashSegments(p);segment++) {
+    const x=502+segment*15;
+    line(x,91,x+6,96,3,ctx.fillStyle);
+    line(x+6,96,x,101,3,ctx.fillStyle);
+  }
+  if (match.mode==='survival') {
+    if (!i) caption('БОЙ '+match.round,540,45,18,'#ffd184','right');
+  } else if (!match.practice) {
+    for (let q=0;q<2;q++) {
+      ctx.save();
+      ctx.translate(535-q*24,39);
+      ctx.rotate(Math.PI/4);
+      ctx.strokeStyle='#fff';
+      ctx.lineWidth=1.5;
+      ctx.strokeRect(-6,-6,12,12);
+      if (q<match.wins[i]) {
+        ctx.fillStyle='#ffae44';
+        ctx.fillRect(-6,-6,12,12);
       }
+      ctx.restore();
     }
-    ctx.restore();
-    caption(p.hero.name.toUpperCase(),i ? 1154:126,48,24,'white',align);
-    caption(p.hp,i ? 1148:132,78,18,'#fff',align);
-    caption(Math.floor(p.energy),i ? 820:460,102,16,p.energy>=60 ? '#ffd478':'#e4eeff',align);
+  }
+  ctx.restore();
+  caption(p.hero.name.toUpperCase(),i ? 1154:126,48,24,'white',align);
+  caption(p.hp,i ? 1148:132,78+Math.max(0,digits-18)*.35,Math.max(18,digits),'#fff',align);
+  caption(Math.floor(p.energy),i ? 1153-length:127+length,102+(digits-16)*.65,digits,p.energy>=60 ? '#ffd478':'#e4eeff',align);
+}
+function hud(match,portrait) {
+  // On phones in portrait, the DOM above the arena has room for full-size meters.
+  if (!portrait) {
+    const shade=ctx.createLinearGradient(0,0,0,160);
+    shade.addColorStop(0,'#040914fb');
+    shade.addColorStop(1,'#04091400');
+    ctx.fillStyle=shade;
+    ctx.fillRect(0,0,1280,160);
+  }
+  const scale=Math.min(innerWidth/1280,innerHeight/720);
+  const digits=clamp(Math.ceil(14/scale),16,32);
+  match.f.forEach((p,i)=>{
+    if (!portrait) drawMeters(match,p,i,digits);
     if (p.action==='special' && p.time<.61) powerBanner(p);
     else if (p.labelTime>0 && !match.outro) {
       const x=(p.x-match.focus)*match.zoom+match.focus;
       caption(p.label,clamp(x,135,1145),Math.max(155,286-p.y-i*30),21,'#fff2c9');
     }
   });
-  caption(match.practice ? '∞':Math.ceil(match.time),640,83,54,match.time<=10?'#ff8155':'#fff');
+  if (!portrait) caption(match.practice ? '∞':Math.ceil(match.time),640,83,54,match.time<=10?'#ff8155':'#fff');
   if (match.intro>0 || match.outro>0) {
     const msg=match.intro>0 ? (match.intro>.6 ? (match.mode==='survival'?'ВЫЖИВАНИЕ · ':'РАУНД ')+match.round:'БОЙ!'):
       (match.winner===-1 ? 'НИЧЬЯ':match.f[match.winner].hero.name.toUpperCase()+' ПОБЕЖДАЕТ');
@@ -369,7 +379,7 @@ function hud(match) {
     caption(msg,640,317,56,'#fff1d7');
   }
 }
-function drawMatch(match,shake) {
+function drawMatch(match,shake,portrait=false) {
   ctx.setTransform(canvas.width/1280,0,0,canvas.height/720,0,0);
   ctx.save();
   const j=shake ? match.shake:0;
@@ -396,5 +406,5 @@ function drawMatch(match,shake) {
     line(b.x,floorY-b.y,b.x-b.dir*45,floorY-b.y,7,'#fff8c2');
   }
   ctx.restore();
-  hud(match);
+  hud(match,portrait);
 }

@@ -180,6 +180,10 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
 .double .pad{font-size:.88em}
 @media(pointer:coarse),(max-width:950px){
   .padkey small{display:none}
+  .battleTools .round,#pads:not(.double) .padkey{min-width:44px;min-height:44px}
+  .battleTools svg{width:19px;height:19px}
+  .battleTools{top:13%}
+  .lesson{top:calc(13% + 48px)}
   #pads{padding:0 1.75em;gap:1em}
   .pad{gap:.5em;align-items:flex-end}
   .padkey{width:3.65em;height:3.65em;border-radius:50%;background:#0814259c;backdrop-filter:blur(3px);border-color:#dae7ff96}
@@ -189,7 +193,7 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
   .padkey.heavy{background:#713819bf}
   .padkey.held{background:var(--sun)}
   .double .pad{font-size:.95em;gap:.37em}
-  .double .padkey{width:3.8em;height:3.8em}
+  .double .padkey{width:max(3.8em,min(5.3vw,44px));height:max(3.8em,min(5.3vw,44px))}
 }
 @media(max-aspect-ratio:13/10) {
   :root{--u:1.17vw}
@@ -202,7 +206,11 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
   .chapter{height:23em}
   .double .pad{font-size:.86em}
   .battleTools{top:10%}
-  .lesson{top:16%}
+  .lesson{top:max(16%,calc(10% + 48px))}
+}
+@media(min-aspect-ratio:9/10) and (max-width:430px) {
+  #pads:not(.double) .pad{display:grid;grid-template-columns:repeat(4,1fr);justify-items:center}
+  .padkey.jump{margin-right:0}
 }
 @media(max-aspect-ratio: 9/10) {
   :root{--u:min(1.72vw,1dvh)}
@@ -252,27 +260,65 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
   .panel.controls{width:93%;font-size:.9em}
   .guide{grid-template-columns:1fr;gap:1.2em}
   .tips p{margin-top:.55em}
-  .battleTools{top:2%;font-size:1.2em}
-  .lesson{top:auto;bottom:24%;font-size:.9em;justify-content:center;width:90%;flex-wrap:wrap;white-space:normal}
-  .lesson span{flex-basis:100%;text-align:center}
-  #battle{top:40%;bottom:auto;height:auto;transform:translateY(-50%);box-shadow:0 0 2em #000a}
-  .duelBanner{position:absolute;top:2%;display:flex;justify-content:space-between;width:90%;align-items:center;text-align:center}
-  .duelBanner img{display:block;width:3.4em;aspect-ratio:1;margin:0 auto .3em;border:1px solid var(--blue)}
-  .duelBanner div:last-child img{border-color:#ff7755}
-  .duelBanner div{width:36%;display:grid;font:1em Russo,sans-serif;gap:.13em}
-  .duelBanner small{font-family:Inter;color:#cee0ff}
-  .duelBanner em{display:none}
-  #pads{bottom:4%;padding:0 .9em;flex-direction:column}
-  .pad{display:grid;grid-template-columns:repeat(4,1fr);gap:.55em;justify-items:center}
-  .padkey,.padkey.heavy,.padkey.light{width:4em;height:4em;margin:0}
+  .fight{
+    --arena-h:min(56.25vw,100dvh - 290px);
+    --arena-y:max(110px,40dvh - var(--arena-h)/2);
+    --key:clamp(44px,min(15vw,8.2dvh),80px);
+    --pad-gap:min(2vw,1dvh);
+    --pad-foot:max(3dvh,env(safe-area-inset-bottom));
+  }
+  #battle{top:var(--arena-y);height:var(--arena-h);box-shadow:0 0 2em #000a}
+  .battleTools{top:calc(var(--arena-y)/2 - 47px)}
+  .duelBanner{
+    position:absolute;top:0;width:100%;height:var(--arena-y);
+    display:grid;grid-template-columns:1fr clamp(56px,16vw,90px) 1fr;
+    align-items:center;padding:0 3vw;font:clamp(14px,4vw,22px) Russo,Arial,sans-serif;
+  }
+  .duelBanner b{font-weight:400}
+  .vitals{--side:#53eaff;--charge:#bdcfe6;min-width:0}
+  .vitals:last-child{--side:#ff8460;text-align:right}
+  .vitals.charged{--charge:#ffcd6f}
+  .identity,.meters,.meters span{display:flex;align-items:center}
+  .identity{gap:1.6vw}
+  .identity img{width:min(12vw,7.2dvh);aspect-ratio:1;border:1px solid var(--side)}
+  .identity small{display:block;margin-top:.12em;font:clamp(10px,2.85vw,16px) Inter,Arial,sans-serif;color:#d5e4fa}
+  .meters{justify-content:space-between;margin:.5em 0 .27em}
+  .meters span{gap:1px}
+  .meters svg{width:1em;height:1em;color:var(--side)}
+  .vitals.critical .hp svg{color:#ff575e}
+  .energy b,.energy svg{color:var(--charge)}
+  .charged .energy svg{fill:currentColor}
+  .speed svg{width:.95em;margin:0 -.21em;opacity:.22;stroke-width:3.1}
+  .speed .lit{opacity:1}
+  .lifeTrack,.powerTrack{position:relative;height:.6em;overflow:hidden;background:#263448;box-shadow:0 0 0 1px #031120}
+  .lifeTrack:before{content:'';position:absolute;inset:0;width:var(--trail);background:#ffc37b}
+  .lifeTrack i,.powerTrack i{display:block;position:relative;width:var(--hp);height:100%;background:var(--side);box-shadow:inset 0 2px #ffffff73}
+  .critical .lifeTrack i{background:#ff4449}
+  .powerTrack{height:.34em;margin-top:3px}
+  .powerTrack i{width:var(--energy);background:var(--charge);box-shadow:none}
+  .powerTrack:after{content:'';position:absolute;left:60%;inset-block:0;width:2px;background:#071325}
+  .vitals:last-child :is(.identity,.meters,.meters span){flex-direction:row-reverse}
+  .vitals:last-child :is(.lifeTrack,.powerTrack,.speed){transform:scaleX(-1)}
+  .fightTime{text-align:center;padding-top:49px}
+  .fightTime b{font-size:clamp(22px,6.3vw,30px)}
+  .fightTime b.urgent{color:#ff8155}
+  .fightTime small{display:block;font-size:max(14px,.82em);color:#ffd084}
+  #pads{bottom:var(--pad-foot);padding:0 .9em;flex-direction:column}
+  .pad{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--pad-gap);justify-items:center}
+  .padkey,.padkey.heavy,.padkey.light{width:var(--key);height:var(--key);margin:0}
   .padkey.jump{margin:0}
-  .double .pad{font-size:.72em;display:flex}
-  .double .padkey{width:3.65em;height:3.65em}
+  .double .pad{font-size:.84em;--pad-color:#73dfff}
+  .double .pad1{--pad-color:#ff906b}
+  .double .padkey{border-color:var(--pad-color);width:var(--key);height:var(--key)}
+  .lesson{
+    top:calc((var(--arena-y) + var(--arena-h) + 100dvh - var(--key)*2 - var(--pad-gap) - var(--pad-foot))/2);
+    transform:translate(-50%,-50%);font-size:max(12px,.95em);
+    justify-content:center;width:90%;flex-wrap:wrap;white-space:normal;
+  }
+  .lesson span{flex-basis:100%;text-align:center}
 }
-@media(min-aspect-ratio: 3/5) and (max-aspect-ratio:9/10) {
-  .duelBanner{top:1%}
-  .duelBanner img{display:none}
-  .lesson{bottom:25%}
-  .padkey,.padkey.heavy,.padkey.light{height:3.4em;width:3.4em}
+@media(min-aspect-ratio:3/5) and (max-aspect-ratio:9/10) {
+  .double .pad{display:flex}
+  .double .padkey{width:min(10vw,var(--key));height:min(10vw,var(--key))}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
