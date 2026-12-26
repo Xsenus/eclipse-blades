@@ -120,6 +120,26 @@ function sound(name) {
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
       break;
+    case 'thunderWind':
+      tone('noise',180,1750,.44,.31,0,0,.22);
+      tone('triangle',67,151,.39,.23,0,0,.16);
+      break;
+    case 'thunderStrike':
+      tone('noise',4100,165,.34,.51);
+      tone('sine',112,33,.53,.48);
+      tone('noise',1200,98,.4,.31,.09);
+      break;
+    case 'windCast':
+      tone('noise',530,3500,.33,.29,0,0,.18);
+      break;
+    case 'windThrow':
+      tone('noise',3900,1200,.33,.38);
+      tone('sine',1470,672,.22,.11);
+      break;
+    case 'windReturn':
+      tone('noise',1350,4560,.23,.36);
+      tone('sine',606,1370,.18,.16);
+      break;
     case 'moor':
       tone('noise',2400,160,.3,.32);
       tone('triangle',430,120,.17,.18);

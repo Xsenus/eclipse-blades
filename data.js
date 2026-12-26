@@ -1,6 +1,8 @@
 'use strict';
 
 const beaconSpec={reach:260, radius:70, height:45, delay:.6, damage:18, push:290};
+const thunderSpec={wind:.5, end:.94, advance:96, range:225, height:55, damage:20, guardDamage:28, breaker:true, push:510};
+const crescentSpec={offset:72, reach:780, speed:900, radius:44, delay:.2, damage:13, push:75};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -22,7 +24,13 @@ const heroes = [
     special:'Затмение', skill:'Притягивает врага издалека и оглушает, открывая его для серии ударов.' },
   { id:'saira', portrait:'p6', sheet:'f6', ability:'beacon', aiRange:beaconSpec.reach+beaconSpec.radius,
     name:'Сайра', title:'Смотрительница огней', color:'#4fffc9', speed:324, power:1,
-    special:'Швартов', skill:'Ставит маяк перед собой. Уйди из треугольника до третьего гудка или сбей маяк ударом по Сайре.' }
+    special:'Швартов', skill:'Ставит маяк перед собой. Уйди из треугольника до третьего гудка или сбей маяк ударом по Сайре.' },
+  { id:'raik', portrait:'p7', sheet:'f7', ability:'thunder', aiRange:thunderSpec.advance+thunderSpec.range,
+    name:'Райк', title:'Страж грозы', color:'#ffbf47', speed:298, power:1.08,
+    special:'Громовой раскол', skill:'Шагает вперёд и раскалывает землю тесаком. Пробивает блок с добавочным уроном. Прыгни или парируй на вспышке.' },
+  { id:'lumi', portrait:'p8', sheet:'f8', ability:'crescent', aiRange:crescentSpec.reach+crescentSpec.radius,
+    name:'Люми', title:'Танцовщица ветра', color:'#d495ff', speed:370, power:.94,
+    special:'Воздушный серп', skill:'Бросает серп, который возвращается низко над землёй. Держи блок до второго прохода или погаси серп парированием.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0'},
@@ -31,10 +39,25 @@ const arenas = [
   {id:'core', name:'Сердце кольца', art:'a3', thumb:'thumbs/a3'},
   {id:'dock', name:'Орбитальный док', art:'a4', thumb:'thumbs/a4'},
   {id:'garden', name:'Лунный сад', art:'a5', thumb:'thumbs/a5'},
-  {id:'wharf', name:'Верфь фонарей', art:'a6', thumb:'thumbs/a6'}
+  {id:'wharf', name:'Верфь фонарей', art:'a6', thumb:'thumbs/a6'},
+  {id:'forge', name:'Грозовая кузня', art:'a7', thumb:'thumbs/a7'},
+  {id:'heights', name:'Сады ветра', art:'a8', thumb:'thumbs/a8'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
+const stormRules={time:45,energy:60};
+const stormLevels=[
+  {id:'spark',title:'Первая искра',player:'raik',enemy:'orren',stage:'forge',
+    hint:'Сблизься и нажми молнию, чтобы пробить блок.',
+    goal:'Примени спецприём',report:m=>'Спецприёмы · '+m.stats[0].specials,earned:m=>m.stats[0].specials>0},
+  {id:'breeze',title:'Попутный ветер',player:'lumi',enemy:'tai',stage:'heights',
+    hint:'Брось серп издали и атакуй на его возврате.',
+    goal:'Сохрани 50 здоровья',report:m=>'Осталось здоровья · '+m.f[0].hp,earned:m=>m.f[0].hp>=50},
+  {id:'eye',title:'Глаз бури',player:'raik',enemy:'lumi',stage:'wharf',
+    hint:'Перепрыгни серп и сократи дистанцию рывком.',
+    goal:'Победи за 30 секунд',report:m=>'Время боя · '+Math.ceil(stormRules.time-m.time-1e-8)+' с',
+    earned:m=>stormRules.time-m.time<=30+1e-8}
+];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},
   {goal:'light', keys:['light'], text:'Попади быстрым ударом'},
