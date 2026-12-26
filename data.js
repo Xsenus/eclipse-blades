@@ -499,14 +499,14 @@ const nileLevels=[
 ];
 const streetLevels=[
   {id:'mural',title:'Первый штрих',player:'zoe',enemy:'golem',stage:'yard',startGap:450,
-    hint:'Нажми молнию на сигнале «БОЙ!», чтобы накрыть Грана краской.',
+    hint:'Нажми молнию на сигнале «БОЙ!».',
     goal:'Попади краской',report:m=>'Попадания краской · '+m.stats[0].paints,earned:m=>m.stats[0].paints>0},
   {id:'boxing',title:'Удар снизу',player:'roc',enemy:'lyra',stage:'rooftop',startGap:250,openingCast:true,
     hint:'Нажми молнию с места и поймай Лиру на взлёте.',
     goal:'Попади Апперкотом',report:m=>'Апперкоты · '+m.stats[0].uppercuts,earned:m=>m.stats[0].uppercuts>0},
   {id:'followup',title:'Пока не высохло',player:'zoe',enemy:'roc',stage:'yard',startGap:185,openingCast:true,
-    hint:'Нажми молнию и сразу зажми быстрый удар, пока Рок в краске.',
-    goal:'Ударь замедленного Рока',report:m=>'Удары по краске · '+m.stats[0].paintHits,earned:m=>m.stats[0].paintHits>0}
+    hint:'Жми молнию. После брызг зажми быстрый удар.',
+    goal:'Ударь Рока в краске',report:m=>'Удары по краске · '+m.stats[0].paintHits,earned:m=>m.stats[0].paintHits>0}
 ];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
