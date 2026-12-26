@@ -1670,6 +1670,9 @@ function stickIntent(state,event) {
     if (jump || dashFlick(swipe,x,event.clientY,event.timeStamp)) {
       swipe.action=jump?'jump':'dash';
       if (swipe.centerY!=null) {
+        // A jump starting low can finish in the center in one motion.
+        // Deliver that jump while starting the next gesture's dwell.
+        if (jump && repeatGesture(state,x,event)) return {x:0,action:swipe.action};
         state.track.dataset.repeat='spent';
         if (state.status) state.status.textContent=jump?'Прыжок · верни палец':'Рывок · верни палец';
       }

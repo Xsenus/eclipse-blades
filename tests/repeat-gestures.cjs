@@ -62,6 +62,19 @@ const {chromium}=require('playwright');
     await touch('touchMove',sample);await ready();
     assert.equal(await p.locator('.stickDemo output').textContent(),'Жест готов');
     await touch('touchEnd');
+    // One upward move from the bottom of the fixed stick can both jump
+    // and end inside the neutral zone. There may be no further move.
+    const demoHeight=(await track.boundingBox()).height;
+    await touch('touchStart',{...sample,y:sample.y+demoHeight*.4});
+    await touch('touchMove',{...sample,y:sample.y-demoHeight*.16});
+    await p.waitForFunction(()=>['waiting','spent'].includes(document.querySelector('.joystick').dataset.repeat)
+      || document.querySelector('.stickDemo output').textContent()==='Жест готов');
+    assert.notEqual(await track.getAttribute('data-repeat'),'spent');
+    await ready();
+    assert.equal(await p.locator('.stickDemo output').textContent(),'Жест готов');
+    await touch('touchMove',{...sample,y:sample.y-demoHeight});
+    await p.waitForSelector('.joystick[data-repeat=spent]');
+    await touch('touchEnd');
     await p.reload();
     assert.equal(await p.evaluate(()=>save.padRepeat),true);
     await tap('training');await tap('arena');await tap('battle');
