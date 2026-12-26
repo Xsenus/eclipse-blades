@@ -2012,7 +2012,7 @@ function gardenWeather(stage,t,dx) {
   const lake=stage==='lotus';
   ctx.save();ctx.translate(-dx,0);
   ctx.globalAlpha=.46+.12*Math.sin(t*1.9);
-  if(lake)stageLight(790,76,152,'#93eeffb3');
+  if(lake)stageLight(790,68,152,'#93eeffb3');
   else stageLight(640,270,242,'#ffb3409e');
   for (let i=0;i<25;i+=sceneryStep(i)) {
     const phase=t*.095+i*.618;
@@ -5874,7 +5874,12 @@ const boardEdges={lotus:348,hive:354,geode:360,terrace:381,bistro:387,market:385
 function paintPanorama(g,stage,bg,dx) {
   if (boardEdges[stage.id]) {
     const edge=boardEdges[stage.id];
-    g.drawImage(bg,0,0,bg.width,edge,-299-dx,-8,1878,584);
+    if (stage.id==='lotus') {
+      // Preserve the round moon. Stretch the reflection on the lake instead.
+      g.drawImage(bg,0,0,bg.width,124,-299-dx,-8,1878,152);
+      g.drawImage(bg,0,124,bg.width,130,-299-dx,144,1878,204);
+      g.drawImage(bg,0,254,bg.width,edge-254,-299-dx,348,1878,228);
+    } else g.drawImage(bg,0,0,bg.width,edge,-299-dx,-8,1878,584);
     g.drawImage(bg,0,edge,bg.width,bg.height-edge,-299-dx,576,1878,152);
   }
   else if (stage.id==='caldera' || stage.id==='grove') {

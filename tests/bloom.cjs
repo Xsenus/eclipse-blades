@@ -116,9 +116,10 @@ const useWebKit=process.env.WEBKIT==='1';
           if (r) {
             const delta=Math.abs(target.x-r.x);
             if (pad.matches('.pollenWait')!==(delta>pollenSpec.radius) ||
+                pad.matches('.pollenNear')!==(delta>pollenSpec.core && delta<=pollenSpec.radius) ||
                 pad.matches('.pollenCore')!==(delta<=pollenSpec.core) || !pad.matches('.repeat'))
               throw Error('Wrong pollen hint '+delta);
-          } else if (pad.matches('.repeat,.pollenWait,.pollenCore')) throw Error('Stale pollen cue');
+          } else if (pad.matches('.repeat,.pollenWait,.pollenNear,.pollenCore')) throw Error('Stale pollen cue');
           return {hp:target.hp,label:target.label,frame:pose(caster,match.clock)[0],effects,sounds:[...sounds],
             flipped:caster.side===0?caster.x>target.x:caster.x<target.x,altitude:target.y,
             center:pad.matches('.pollenCore'),manual:match.stats[side].manualPollens-manualBefore};

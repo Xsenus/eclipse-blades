@@ -1816,6 +1816,7 @@ function updatePadCues(pad,i) {
       if (ability==='bunny' || ability==='spring')
         pad.special.classList.toggle('direct',cue===' · второй прыжок' || cue===' · на кончике');
       if (ability==='pollen') {
+        pad.special.classList.toggle('pollenNear',cue===' · можно взорвать');
         pad.special.classList.toggle('pollenWait',cue===' · дождись сближения');
         pad.special.classList.toggle('pollenCore',cue===' · в центре, взорви сейчас');
       }
