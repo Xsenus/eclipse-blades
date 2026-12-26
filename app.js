@@ -96,6 +96,7 @@ function change(next,html,bg='cover') {
 function closeDialog() {
   dialog='';
   last=null;
+  nextPaint=null;
   acc=0;
   overlay.hidden=true;
   overlay.innerHTML='';
@@ -153,6 +154,7 @@ function settings() {
     ${[['music','Музыка'],['fx','Эффекты']].map(([key,text])=>`<label>${text}<input type="range" data-option="${key}" value="${save[key]}" min="0" max="100"><output>${save[key]}</output></label>`).join('')}
     <label>Звук<input type="checkbox" data-option="muted" ${!save.muted?'checked':''}></label>
     <label>Тряска камеры<input type="checkbox" data-option="shake" ${save.shake?'checked':''}></label>
+    <label>Энергосбережение · 30 FPS<input type="checkbox" data-option="eco" ${save.eco===true?'checked':''}></label>
     </div><div class="preferences padOptions">
     <h3>Кнопки · 1 игрок</h3>
     <label>Размер<input type="range" data-option="padSize" value="${save.padSize}" min="85" max="115" step="5"><output>${save.padSize}%</output></label>
@@ -696,7 +698,8 @@ game.addEventListener('input',event=>{
   if (key==='padSize' || key==='padMirror' || key==='padStick') {
     applyPadOptions();
     persist();
-  } else refreshSound();
+  } else if (key==='eco' || key==='shake') persist();
+  else refreshSound();
 });
 function keyState(side,action,down) {
   if (!down && (heldKeys.has(mappings[side][actions.indexOf(action)]) ||
@@ -894,6 +897,7 @@ function resize() {
   if (effects.height!==h) effects.height=h;
   if (view==='fight') {
     fitBattleCanvas();
+    nextPaint=null;
     if (dialog) drawFight();
   }
 }
@@ -945,7 +949,17 @@ function showLesson() {
           (match.drill==='parry' || ['stun','ready'].includes(match.seriesStage)))));
   });
 }
-let last=null,acc=0,pendingDraw=null;
+let last=null,acc=0,pendingDraw=null,nextPaint=null;
+// Limit painting only. Keep input, simulation and sound on every animation
+// tick. Anchor to the previous deadline for 60/90/120 Hz and uneven frames.
+function paintDue(now) {
+  if (save.eco!==true) return true;
+  const interval=1000/30;
+  if (nextPaint!==null && now+.5<nextPaint) return false;
+  if (nextPaint===null || now-nextPaint>=interval) nextPaint=now;
+  nextPaint+=interval;
+  return true;
+}
 function requestDraw() {
   if (document.hidden || pendingDraw!==null) return;
   if (!dialog && (view==='fight' || view==='home' || view==='scene')) {
@@ -983,10 +997,10 @@ function animate(now) {
     }
     if (arenas[match.arena].id==='wharf' && !match.done && match.outro<=0 && match.intro<=0 &&
         !match.f.some(p=>moves[p.action])) wharfAmbience(previousClock,match.clock);
-    drawFight();
+    if (paintDue(now) || match.done) drawFight();
     if (mode==='training') showLesson();
     if (match.done) results();
-  } else if (!dialog && (view==='home' || view==='scene')) embers(now/1000);
+  } else if (!dialog && (view==='home' || view==='scene') && paintDue(now)) embers(now/1000);
   requestDraw();
 }
 resize();

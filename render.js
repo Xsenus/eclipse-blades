@@ -127,10 +127,22 @@ function line(x,y,x2,y2,width,color) {
   ctx.lineTo(x2,y2);
   ctx.stroke();
 }
+// Reuse local, unscaled gradients under the current camera transform. Keep
+// animated radii / positions out of the cache and bound it across new heroes.
+const glowFills=new Map();
 function glow(x,y,r,color) {
-  const g=ctx.createRadialGradient(x,y,0,x,y,r);
-  g.addColorStop(0,color);
-  g.addColorStop(1,color.slice(0,7)+'00');
+  const key=Number.isInteger(x) && Number.isInteger(y) && Number.isInteger(r)
+    ? x+','+y+','+r+color:null;
+  let g=glowFills.get(key);
+  if (!g) {
+    g=ctx.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0,color);
+    g.addColorStop(1,color.slice(0,7)+'00');
+    if (key) {
+      if (glowFills.size>=64) glowFills.clear();
+      glowFills.set(key,g);
+    }
+  }
   ctx.fillStyle=g;
   ctx.fillRect(x-r,y-r,2*r,2*r);
 }
@@ -423,6 +435,12 @@ function rockSpray(u,color,impact) {
     stoneShard(x,y,w,w*1.7,color);
   }
 }
+// Separate strokes preserve the brighter overlapping edges of each swing.
+const swingArcs=Array.from({length:15},(_,i)=>{
+  const path=new Path2D();
+  path.arc(-36,0,133-i*1.8,0,1.45-i*.063);
+  return path;
+});
 function blade(p,frame,angle,color) {
   const [x,y]=hands[p.hero.id][frame];
   ctx.save();
@@ -432,13 +450,11 @@ function blade(p,frame,angle,color) {
     const sign=['second','third'].includes(p.action) ? 1:-1;
     ctx.save();
     ctx.scale(1,sign);
-    for (let i=0;i<15;i++) {
-      ctx.beginPath();
-      ctx.arc(-36,0,133-i*1.8,0,1.45-i*.063);
-      ctx.strokeStyle=color+(i===0 ? 'be':'38');
-      ctx.lineWidth=2.5;
-      ctx.stroke();
-    }
+    ctx.lineWidth=2.5;
+    ctx.strokeStyle=color+'be';
+    ctx.stroke(swingArcs[0]);
+    ctx.strokeStyle=color+'38';
+    for (let i=1;i<swingArcs.length;i++) ctx.stroke(swingArcs[i]);
     ctx.restore();
   }
   ctx.lineCap='round';
@@ -537,9 +553,10 @@ function fighterArt(p,t,mirror) {
     ctx.fill();
     ctx.stroke();
   }
-  if (p.flash>0 && p.action==='hurt') ctx.filter='brightness(2.8)';
+  const flashing=p.flash>0 && p.action==='hurt';
+  if (flashing) ctx.filter='brightness(2.8)';
   ctx.drawImage(sheet,frame%4*384,Math.floor(frame/4)*384,384,384,-75,-148,150,150);
-  ctx.filter='none';
+  if (flashing) ctx.filter='none';
   if (p.hero.ability==='beacon' && p.retreating && p.action==='walk') {
     const [x,y]=hands[p.hero.id][frame];
     ctx.beginPath();
@@ -1055,6 +1072,13 @@ function powerBanner(p,compact) {
 function dashSegments(p) {
   return Math.floor(3*(1-p.cooldown/.86));
 }
+// Keep both halves of each arrow separate to preserve antialiasing.
+const dashMarks=Array.from({length:3},(_,n)=>{
+  const upper=new Path2D(),lower=new Path2D(),x=502+n*15;
+  upper.moveTo(x,91);upper.lineTo(x+6,96);
+  lower.moveTo(x+6,96);lower.lineTo(x,101);
+  return [upper,lower];
+});
 function drawMeters(match,p,i,digits) {
   const color=i ? '#ff754c':'#40eaff';
   const align=i ? 'right':'left';
@@ -1081,11 +1105,12 @@ function drawMeters(match,p,i,digits) {
   ctx.fillRect(117,90,length*p.energy/100,9);
   ctx.fillStyle='#101522';
   ctx.fillRect(117+length*.6-2,90,3,9);
-  ctx.fillStyle=p.cooldown>0 ? '#f6f9ff6b':color;
-  for (let segment=0;segment<dashSegments(p);segment++) {
-    const x=502+segment*15;
-    line(x,91,x+6,96,3,ctx.fillStyle);
-    line(x+6,96,x,101,3,ctx.fillStyle);
+  ctx.strokeStyle=p.cooldown>0 ? '#f6f9ff6b':color;
+  ctx.lineWidth=3;
+  const count=dashSegments(p);
+  for (let n=0;n<count;n++) {
+    ctx.stroke(dashMarks[n][0]);
+    ctx.stroke(dashMarks[n][1]);
   }
   if (match.mode==='survival') {
     if (!i) caption('БОЙ '+match.round,540,45,18,'#ffd184','right');
@@ -1109,13 +1134,13 @@ function drawMeters(match,p,i,digits) {
   caption(p.hp,i ? 1148:132,78+Math.max(0,digits-18)*.35,Math.max(18,digits),'#fff',align);
   caption(Math.floor(p.energy),i ? 1153-length:127+length,102+(digits-16)*.65,digits,p.energy>=60 ? '#ffd478':'#e4eeff',align);
 }
+const meterShade=ctx.createLinearGradient(0,0,0,160);
+meterShade.addColorStop(0,'#040914fb');
+meterShade.addColorStop(1,'#04091400');
 function hud(match,portrait,lens) {
   // On phones in portrait, the DOM above the arena has room for full-size meters.
   if (!portrait) {
-    const shade=ctx.createLinearGradient(0,0,0,160);
-    shade.addColorStop(0,'#040914fb');
-    shade.addColorStop(1,'#04091400');
-    ctx.fillStyle=shade;
+    ctx.fillStyle=meterShade;
     ctx.fillRect(0,0,1280,160);
   }
   const digits=portrait ? 0:clamp(Math.ceil(14/Math.min(innerWidth/1280,innerHeight/720)),16,32);
