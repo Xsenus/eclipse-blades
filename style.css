@@ -460,6 +460,11 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 #pads .special.opening:not(.queued){
   background:#ffd57b;color:#251602;border-color:#fff0b9;box-shadow:0 0 1em #ffc650ba
 }
+#pads .special.detonate{color:#420b28;background:#ffb1c6;border-color:#fff4ec;box-shadow:0 0 1em #ff557588}
+#pads .special.primed{color:#042626;background:#8affe1;border-color:white}
+#pads .special:is(.detonate,.primed) svg{display:none}
+#pads .special.detonate::before{content:'ЕЩЁ';font:.78em Russo,Arial,sans-serif}
+#pads .special.primed::before{content:'✓';font:bold 1.2em Arial,sans-serif}
 #pads .special.repeat{background:#ffe08b;color:#321a08;box-shadow:0 0 1.2em #ffae2a;border-color:white}
 #pads .special.confirmed{background:#8affe1;color:#072838;border-color:white}
 #pads .special:is(.repeat,.confirmed) svg{display:none}

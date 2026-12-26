@@ -84,7 +84,10 @@ function clearInput() {
   for (const p of match?.f||[]) {
     p.buffer='';
     if (p.nextDash) p.nextDash=0;
-    if (!p.side || match.mode==='versus') p.tempoDown=false;
+    if (!p.side || match.mode==='versus') {
+      p.tempoDown=false;
+      p.pearlDown=false;
+    }
   }
   combatPads.forEach(pad=>queueCue(pad,''));
   document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'));
@@ -1083,6 +1086,17 @@ function updatePadCues(pad,i) {
     pad.el.classList.toggle('reeled',follow);
     pad.follow=follow;
   }
+  if (p.hero.ability==='pearl') {
+    // The second tap is optional. Before arming it queues the close burst.
+    const pending=p.pearl || (p.action==='special' && !p.struck);
+    const cue=!pending ? 0:p.pearlQueued ? 2:1;
+    if (pad.pearl!==cue) {
+      pad.special.classList.toggle('detonate',cue===1);
+      pad.special.classList.toggle('primed',cue===2);
+      pad.special.setAttribute('aria-label',cue===1?'Взорвать жемчужину':cue===2?'Подрыв принят':'Жемчужина');
+      pad.pearl=cue;
+    }
+  }
   const beat=p.tempoReady?1:p.tempoQueued && !p.struck?2:0;
   if (beat!==pad.beat) {
     pad.special.classList.toggle('repeat',beat===1);
@@ -1426,6 +1440,7 @@ function keyState(side,action,down,pointerId) {
   // Only release the latch after the last finger or key has let go.
   if (!down && action==='special') {
     match.f[side].tempoDown=false;
+    match.f[side].pearlDown=false;
     if (!side) cancelledOpening=false;
   }
   if (down && inputs[side][action] && strikeKeys.includes(action)) return;
@@ -1787,7 +1802,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    const powers={tempo:'Нажми ещё раз на ×2',harpoon:'Подтяни соперника гарпуном',icebreaker:'Попади Ледоколом',
+    const powers={pearl:'Вблизи нажми молнию дважды',surge:'Начни Прибой с близкой дистанции',
+      tempo:'Нажми ещё раз на ×2',harpoon:'Подтяни соперника гарпуном',icebreaker:'Попади Ледоколом',
       slide:'Попади подкатом',mine:'Подорви мину под соперником'};
     const text=step.goal==='power' ? powers[match.f[0].hero.ability]||step.text:step.text;
     lesson.innerHTML=`<b>${index+1}/${lessons.length}</b>${keys}<span>${text}</span>`;
@@ -1897,9 +1913,9 @@ function playerControls(side,attack,withTaps) {
       const ready=p.cooldown<=1/120 && (!attack || p.time+1/120>=attack.end);
       const heading=p.nextDash;
       if (ready) p.nextDash=0;
-      // Magn and Zar wait for a real release after a cast. Sending a fake
+      // Magn, Mari and Zar wait for a real release after a cast. Sending a fake
       // release here could let a held special fire again after the dash.
-      const special=input.special && (p.hammerLatched || p.tempoDown);
+      const special=input.special && (p.hammerLatched || p.tempoDown || p.pearlDown || !!p.pearl);
       return {...input,light:false,heavy:false,special,jump:false,dash:ready,dashDirection:heading};
     }
     // Holding the button cannot renew a rejected, cancelled or spent tap.
@@ -1915,12 +1931,13 @@ function playerControls(side,attack,withTaps) {
   // Sustained attacks still repeat on the first free tick. Releasing early
   // must not leave a fresh 190 ms buffer on every tick the key was held.
   const repeat=!defend && !p.buffer && elapsed+1/120>=attack.end;
-  const cast=p.action==='special' && (p.hero.ability==='tempo' || p.hammerLatched);
+  const cast=!!p.pearl || (p.action==='special' &&
+    (p.hero.ability==='tempo' || p.hero.ability==='pearl' || p.hammerLatched));
   // On normal timing Siv can also call the quick cut during a successful reel.
   const reel=save.attackBuffer===190 && p.harpoon?.hooked && !defend && fresh.light;
   const out=fresh ? input:{...held};
   for (const key of strikeKeys) {
-    // Zar reads the second edge himself. Magn needs the entire hold.
+    // Zar and Mari read the second edge themselves. Magn needs the entire hold.
     if ((key==='special' && cast) || (key==='light' && reel)) continue;
     if (input[key] && !(opening && fresh[key]) && !(repeat && held[key])) out[key]=false;
   }

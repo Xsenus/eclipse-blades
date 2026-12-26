@@ -74,7 +74,7 @@ const scenes={
   haven:{pair:'brig/kess',gap:500,damage:28},
   canopy:{pair:'yara/brig',gap:320,damage:23},
   cenote:{pair:'tar/yara',gap:525,damage:29},
-  reef:{pair:'mari/tar',gap:620,damage:24},
+  reef:{pair:'mari/golem',gap:620,damage:24},
   abyss:{pair:'kai/yara',gap:275,damage:27}
 };
 const focusStage=process.env.PHONE_STAGE||'';
