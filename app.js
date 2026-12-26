@@ -153,6 +153,13 @@ function panel(name,title,content,closable=true) {
 const controlNames=['Влево','Вправо','Прыжок','Блок','Удар','Тяжёлый удар','Рывок','Спецприём'];
 function controls() {
   previousDialog=dialog;
+  const movement=save.padStick && save.padFloating
+    ? 'Коснись джойстика и веди палец вбок.' + (save.padGestures
+        ? ' Для прыжка веди вверх, для рывка — резко вбок.'
+        : ' Для прыжка или рывка веди палец на кнопку.')
+    : save.padStick && save.padGestures
+      ? 'На джойстике веди вверх для прыжка или резко за боковой край для рывка.'
+      : 'Веди палец со стрелки или джойстика на прыжок или рывок.';
   panel('controls','Управление',`<div class="guide">
     <div class="keys"><div>Приём<b>Игр. 1</b><b>Игр. 2</b></div>
     ${controlNames.map((name,i)=>`<div>${icon(actions[i])}${name}<kbd>${labels[0][i]}</kbd><kbd>${labels[1][i]}</kbd></div>`).join('')}</div>
@@ -161,13 +168,14 @@ function controls() {
     <p>Держи блок для защиты. Тяжёлый удар пробивает её. Нажми блок при золотой вспышке, чтобы парировать.</p>
     <p>Рывок даёт краткую неуязвимость. Пройди сквозь удар и получи 15 энергии. Три стрелки под здоровьем показывают готовность рывка.</p>
     <p>Спецприём стоит 60 энергии. Полоса под здоровьем станет золотой, когда он готов.</p>
-    <p>${save.padStick && save.padGestures ? 'На джойстике веди вверх для прыжка или резко за боковой край для рывка.':'Веди палец со стрелки или джойстика на прыжок или рывок.'} Раскладка меняется в настройках. Пауза — Esc.</p></div></div>`);
+    <p>${movement} Раскладка меняется в настройках. Пауза — Esc.</p></div></div>`);
 }
 function applyPadOptions() {
   save.padSize=clamp(Number(save.padSize)||100,85,115);
   game.style.setProperty('--pad-scale',save.padSize/100);
   game.toggleAttribute('data-mirror',save.padMirror===true);
   game.toggleAttribute('data-stick',save.padStick===true);
+  game.toggleAttribute('data-floating',save.padStick===true && save.padFloating===true);
   game.toggleAttribute('data-gestures',save.padGestures===true);
 }
 applyPadOptions();
@@ -293,7 +301,9 @@ function settings() {
     <label>Размер<input type="range" data-option="padSize" value="${save.padSize}" min="85" max="115" step="5"><output>${save.padSize}%</output></label>
     <label>Движение справа<input type="checkbox" data-option="padMirror" ${save.padMirror===true?'checked':''}></label>
     <label>Виртуальный джойстик<input type="checkbox" data-option="padStick" ${save.padStick===true?'checked':''}></label>
-    <label class="gestureOption"><span>Жесты джойстика<small>Вверх — прыжок, резко за край — рывок</small></span>
+    <label class="floatingOption"><span>Плавающий джойстик<small>Центр в месте касания</small></span>
+      <input type="checkbox" data-option="padFloating" ${save.padFloating===true?'checked':''}></label>
+    <label class="gestureOption"><span>Жесты джойстика<small>↑ Прыжок · ↔ Рывок</small></span>
       <input type="checkbox" data-option="padGestures" ${save.padGestures===true?'checked':''}></label>
     ${btn('layout','Раскладка',false,'controls')}
     </div></div><div class="settingsFooter">
@@ -652,7 +662,7 @@ function select() {
 const portraitSizes=new Map([
   ...['p0','p1','p2','p3','p4','p5','p6','p7','p8','p9','p10'].map(key=>[key,216]),
   ...['p11','p12','p13','p14','p15','p16'].map(key=>[key,184]),
-  ...['p17','p18','p19','p20','p21','p22','p23','p24'].map(key=>[key,208])
+  ...['p17','p18','p19','p20','p21','p22','p23','p24','p25','p26'].map(key=>[key,208])
 ]);
 function fighterArtKeys() {
   // Allow for a rotation, the 16px canvas grid and the 500/504 portrait crop.
@@ -1127,7 +1137,7 @@ game.addEventListener('input',event=>{
   if (!key) return;
   save[key]=el.type==='range'?Number(el.value):key==='muted'?!el.checked:el.checked;
   if (el.type==='range') el.nextElementSibling.value=el.value+(key==='padSize'?'%':'');
-  if (['padSize','padMirror','padStick','padGestures'].includes(key)) {
+  if (['padSize','padMirror','padStick','padFloating','padGestures'].includes(key)) {
     applyPadOptions();
     persist();
   } else if (['eco','shake','vibration','padSlide'].includes(key)) persist();
@@ -1236,7 +1246,7 @@ window.addEventListener('keyup',keyboard);
 function resetStick() {
   if (!stick) return;
   stick.track.classList.remove('engaged');
-  stick.track.style.removeProperty('--offset');
+  for (const prop of ['--offset','--origin-x','--origin-y']) stick.track.style.removeProperty(prop);
   stick=null;
 }
 // Detect the flick at the edge, including after a long walk. A stationary
@@ -1322,11 +1332,20 @@ game.addEventListener('pointerdown',event=>{
     if (stick) return;
     enableSound();
     const {left,width,height,top}=track.getBoundingClientRect();
-    stick={track,id:event.pointerId,center:left+width/2,limit:(width-height)/2,
-      dead:clamp(width*.075,6,11),swipeY:Math.min(top+height*.34,event.clientY-height*.16)};
+    // Keep the logical origin exactly under the first finger, even on the rim.
+    // The visible cap is clamped separately so it never covers the other controls.
+    const floating=save.padFloating===true;
+    const center=floating ? event.clientX:left+width/2;
+    const swipeY=floating ? event.clientY-height*.28:Math.min(top+height*.34,event.clientY-height*.16);
+    stick={track,id:event.pointerId,center,limit:floating?width:(width-height)/2,dead:clamp(width*.075,6,11),swipeY};
+    if (floating) {
+      track.style.setProperty('--origin-x',event.clientX-left-track.clientLeft+'px');
+      track.style.setProperty('--origin-y',event.clientY-top-track.clientTop+'px');
+    }
     if (save.padGestures===true && event.pointerType==='touch') {
       stick.swipe={x:event.clientX,y:event.clientY,samples:[],
-        lift:clamp(height*.48,22,36),edge:width/2+3,travel:Math.min(width*.2,24)};
+        lift:clamp(height*.48,22,36),edge:floating?clamp(height*.85,36,64):width/2+3,
+        travel:Math.min(width*.2,24)};
     }
     fingers.set(event.pointerId,[0]);
     track.setPointerCapture(event.pointerId);
@@ -1622,5 +1641,16 @@ function animate(now) {
   } else if (!dialog && (view==='home' || view==='scene') && paintDue(now)) embers(now/1000);
   requestDraw();
 }
+// A shared link opens the series, leaving the saved tab and all locks intact.
+// Consume the fragment once so a later reload respects the player's choice.
+function openTrialLink() {
+  const series=trialRoutes.find(r=>location.hash==='#trials/'+r.id);
+  if (!series || dialog || (view && view!=='home' && view!=='storm')) return false;
+  route=series;
+  stormMenu();
+  try { history.replaceState(history.state,'',location.href.split('#')[0]); } catch {}
+  return true;
+}
+window.addEventListener('hashchange',openTrialLink);
 resize();
-home();
+if (!openTrialLink()) home();
