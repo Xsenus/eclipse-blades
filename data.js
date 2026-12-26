@@ -257,10 +257,10 @@ const heroes = [
   { id:'otto', portrait:'p50', sheet:'f50', ability:'spring', aiRange:springSpec.reach+springSpec.radius,
     name:'Отто', title:'Механический медведь', color:'#5befff', speed:330, power:.96,
     special:'Пружинный кулак', skill:'Перчатка на пружине наносит 17 урона вблизи и 27 на пределе хода. Перепрыгни её или парируй, чтобы оглушить Отто.' },
-  { id:'rosa', portrait:'p51', sheet:'f51', ability:'pepper', aiRange:pepperSpec.reach+pepperSpec.radius,
+  { id:'rosa', portrait:'p51', bannerTop:30, sheet:'f51', ability:'pepper', aiRange:pepperSpec.reach+pepperSpec.radius,
     name:'Роза', title:'Шеф-повар', color:'#ff6445', speed:355, power:.96,
     special:'Огненный перец', skill:'Перец взрывается при падении. На ×2 нажми молнию ещё раз, чтобы усилить взрыв с 17 до 27 урона. Выйди из круга или блокируй.' },
-  { id:'bao', portrait:'p52', sheet:'f52', ability:'wok', aiRange:wokSpec.advance+wokSpec.range,
+  { id:'bao', portrait:'p52', bannerTop:12, sheet:'f52', ability:'wok', aiRange:wokSpec.advance+wokSpec.range,
     name:'Бао', title:'Панда-повар', color:'#6decc5', speed:332, power:1,
     special:'Удар воком', skill:'Выпад с подбрасыванием наносит 20 урона. Против обычного блока урон растёт до 28. Парируй удар или отступи.' }
 ];

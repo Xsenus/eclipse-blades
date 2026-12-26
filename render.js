@@ -5176,7 +5176,7 @@ function powerBanner(p,compact) {
   ctx.fillRect(0,0,500,84);
   const portrait=fightPortrait(p.hero);
   const crop=portrait.naturalWidth/504;
-  ctx.drawImage(portrait,0,104*crop,500*crop,250*crop,0,0,189,91);
+  ctx.drawImage(portrait,0,(p.hero.bannerTop??104)*crop,500*crop,250*crop,0,0,189,91);
   const fade=ctx.createLinearGradient(100,0,204,0);
   fade.addColorStop(0,'#07101e00');
   fade.addColorStop(1,'#07101e');
