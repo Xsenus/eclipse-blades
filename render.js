@@ -4073,8 +4073,9 @@ function streetWeather(stage,t,dx) {
       const x=(i*131+u*424)%1780-250+Math.cos(t*1.9+i)*32;
       const y=167+u*388+Math.sin(t*4+i)*15;
       ctx.globalAlpha=.9*Math.sin(Math.PI*u);
-      ctx.beginPath();ctx.ellipse(x,y,4+i%4,1.5+i%3,i+t*3,0,TAU);
-      ctx.fillStyle=i%3?'#ffc060':'#fffbc3';ctx.fill();
+      ctx.save();ctx.translate(x,y);ctx.rotate(i+t*3);
+      ctx.scale(.56+i%4*.1,.55+i%3*.2);
+      ctx.fillStyle=i%3?'#ffc060':'#fffbc3';ctx.fill(petal);ctx.restore();
     }
   } else {
     // Slow sweeps of rooftop spotlights behind the ropes.
@@ -4083,7 +4084,7 @@ function streetWeather(stage,t,dx) {
       ctx.globalAlpha=.12+.04*Math.cos(t*3+side);
       ctx.beginPath();ctx.moveTo(x,45);ctx.lineTo(focus-98,578);
       ctx.lineTo(focus+98,578);ctx.closePath();ctx.fillStyle='#8ddeff';ctx.fill();
-      ctx.globalAlpha=.28;stageLight(focus,578,126,'#83e9ff9a');
+      ctx.globalAlpha=.28;glow(focus,578,126,'#83e9ff9a');
     }
     for (let i=0;i<30;i+=sceneryStep(i)) {
       const x=(i*293)%1540-130,y=278+i*43%110;
