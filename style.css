@@ -330,6 +330,14 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
   .maps:has(button:nth-child(13)) span{font-size:max(11px,1.15em)}
 }
 .maps span{font-size:1.45em}
+header [data-do^="shuffle:"]{margin-left:auto;color:var(--blue);border-color:#69d7fb8a}
+header [data-do^="shuffle:"] + .tools{margin-left:0}
+@media(max-width:520px) {
+  :is(.select,.stages) :is(header,.tools){gap:1.2vw}
+  :is(.select,.stages) header h2{font-size:clamp(12px,3.55vw,18px)}
+  :is(.select,.stages) header .round{width:clamp(33px,10vw,44px);height:clamp(33px,10vw,44px);flex:none}
+  :is(.select,.stages) header .round svg{width:17px;height:17px}
+}
 .faces .shuffle,.maps .shuffle{
   background:radial-gradient(ellipse at 50% 20%,#174465,#08192f 82%);
   display:flex;flex-direction:column;align-items:center;justify-content:center;

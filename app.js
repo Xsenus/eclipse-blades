@@ -408,6 +408,11 @@ function playTrial(i) {
   launch();
 }
 const gridRows=items=>items.length>8 ? 3:2;
+// A full grid keeps its random choice in the header, without a fourth row.
+function randomTool(items,kind) {
+  return items.length%gridRows(items)===0 ?
+    roundBtn('shuffle:'+kind,kind==='hero'?'Случайный боец':'Случайная арена','shuffle'):'';
+}
 function shuffleSlot(items,kind) {
   const rows=gridRows(items);
   if (Math.ceil(items.length/rows)*rows===items.length) return '';
@@ -426,7 +431,7 @@ function select() {
   const hero=heroes[ids[selecting]];
   const survival=mode==='survival';
   const player=mode==='versus'?'Игрок '+(selecting+1):selecting ? 'Соперник':'Ваш боец';
-  change('select',`<header>${roundBtn('home','Назад','back')}<h2>${modes[mode]}</h2>${toolset()}</header>
+  change('select',`<header>${roundBtn('home','Назад','back')}<h2>${modes[mode]}</h2>${randomTool(heroes,'hero')}${toolset()}</header>
     <div class="choices"><div class="roster">
       ${survival ? `<div class="rules">Один раунд на соперника. После победы +18 здоровья. <strong>Рекорд · ${save.records[save.level]}</strong></div>`:
       `<div class="tabs">${ids.map((id,i)=>`<button class="${i===selecting?'active':''}" data-do="player:${i}">${mode==='versus'?'Игрок '+(i+1):i?'Соперник':'Ваш боец'} <b>${heroes[id].name}</b></button>`).join('')}</div>`}
@@ -466,7 +471,7 @@ function stages() {
       });
     }
   },200);
-  change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${toolset()}</header>
+  change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${randomTool(arenas,'stage')}${toolset()}</header>
     <div class="maps" style="${gridStyle(arenas)}">${arenas.map(({name,art,thumb=art},i)=>`<button class="${i===arena?'picked':''}" data-do="stage:${i}"><img src="assets/${thumb}.webp"><span>${name}</span></button>`).join('')}${shuffleSlot(arenas,'stage')}</div>
     <footer><h3>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</h3>${btn('battle','Начать бой',true,'duel')}</footer>`, arenaPreview(arenas[arena]));
 }
