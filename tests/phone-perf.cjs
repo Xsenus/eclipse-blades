@@ -2,7 +2,7 @@
 // node tests/phone-perf.cjs [pairs=3] [report.json]
 // PHONE_BASELINE=3dac7d6 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
 // PHONE_CONTROL=844 or 390 repeats the paired arena at just that screen width.
-// Add PHONE_STAGE=reef to include only that special alongside the control pairs.
+// Add PHONE_STAGE=reef,abyss to include only those specials alongside the control pairs.
 // PHONE_SLOW=1 limits the network for the fight launch only, after browsing the menus.
 // Without PHONE_BASELINE, compare 98a8a4f to the working tree as before.
 // Same-origin in-memory snapshots. No running game server or checkout switch required.
@@ -78,7 +78,9 @@ const scenes={
   abyss:{pair:'kai/yara',gap:275,damage:27}
 };
 const focusStage=process.env.PHONE_STAGE||'';
-assert.ok(!focusStage || (focusStage!=='roofs' && Object.hasOwn(scenes,focusStage)),'Unknown special arena');
+const selectedStages=focusStage?new Set(focusStage.split(',')):null;
+if (selectedStages) for (const stage of selectedStages)
+  assert.ok(stage!=='roofs' && Object.hasOwn(scenes,stage),'Unknown special arena: '+stage);
 async function measure(browser,key,viewport,stage='roofs') {
   const page=await browser.newPage({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:2});
   try {
@@ -224,7 +226,7 @@ function summary(rows) {
     assert.equal(new Set(Object.values(rows).flat().map(row=>row.damage)).size,1,'Mismatched damage during test');
     if (!control || focusStage) for (const [width,height] of sizes) {
       for (let i=0;i<pairs;i++) for (const [stage,{damage}] of Object.entries(scenes)) {
-        if (stage==='roofs' || (focusStage && stage!==focusStage)) continue;
+        if (stage==='roofs' || (selectedStages && !selectedStages.has(stage))) continue;
         const label=width+'×'+height+' '+stage;
         const sample=await measure(browser,'after',{width,height},stage);
         assert.equal(sample.damage,damage,label+' special damage');
