@@ -84,10 +84,13 @@ function clearInput() {
   for (const p of match?.f||[]) {
     p.buffer='';
     if (p.nextDash) p.nextDash=0;
-    if (!p.side || match.mode==='versus') p.tempoDown=false;
+    if (!p.side || match.mode==='versus') {
+      p.tempoDown=false;
+      p.pearlDown=false;
+    }
   }
   combatPads.forEach(pad=>queueCue(pad,''));
-  document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'));
+  document.querySelectorAll('.held').forEach(el=>el.classList.remove('held','edgeHit'));
 }
 let portraitTimer,fighterTimer;
 const smallDisplay=matchMedia('(max-width:950px)');
@@ -412,6 +415,7 @@ function padTools() {
   return btn('layout','Раскладка',false,'controls')+(save.padStick===true ? btn('stickOptions','Отклик'):'');
 }
 function settings() {
+  const returnFromAttacks=dialog==='attackBuffer';
   if (!['layout','attackBuffer','stickOptions'].includes(dialog)) previousDialog=dialog;
   panel('settings','Настройки',`<div class="settingsGrid"><div class="preferences">
     ${[['music','Музыка'],['fx','Эффекты']].map(([key,text])=>`<label>${text}<input type="range" data-option="${key}" value="${save[key]}" min="0" max="100"><output>${save[key]}</output></label>`).join('')}
@@ -435,6 +439,7 @@ function settings() {
       </button>
       ${btn('close','Готово',true)}
     </div>`);
+  if (returnFromAttacks) $('.settings .bufferSetting').focus({preventScroll:true});
 }
 // The middle preset is the original scaled threshold, including both clamps.
 const stickZones=new Map([[.5,'Малая'],[1,'Обычная'],[1.6,'Широкая']]);
@@ -506,11 +511,15 @@ function bufferSettings() {
   panel('attackBuffer','Атаки и блок',`
     <div class="padToggles">
       <label class="inputOption slideOption">
-        <span>Скольжение<small>Для смены атаки или блока веди палец в центр другой кнопки.</small></span>
+        <span>Скольжение<small>Веди палец в центр другой кнопки атаки или блока.</small></span>
         <input type="checkbox" data-option="padSlide" ${save.padSlide===true?'checked':''}>
       </label>
       <label class="inputOption">
-        <span>Буфер рывка · 1 игрок<small>В последние 150 мс обычного удара или перезарядки можно задать рывок и его направление.</small></span>
+        <span>У края кнопки<small><strong>1 игрок</strong> · Чуть мимо? Сработает ближайший удар или блок.</small></span>
+        <input type="checkbox" data-option="padEdge" ${save.padEdge===true?'checked':''}>
+      </label>
+      <label class="inputOption">
+        <span>Буфер рывка<small><strong>1 игрок</strong> · Задай рывок в последние 150 мс удара или перезарядки.</small></span>
         <input type="checkbox" data-option="dashBuffer" ${save.dashBuffer===true?'checked':''}>
       </label>
     </div>
@@ -522,6 +531,7 @@ function bufferSettings() {
         </button>`).join('')}
     </div>
     <p class="bufferHint">${icon('light')}<span>Блок отменяет очередь. В испытаниях жми молнию на «БОЙ!».</span></p>`);
+  $('.attackBuffer input').focus({preventScroll:true});
 }
 function pause() {
   if (view!=='fight' || match.done) return;
@@ -849,9 +859,27 @@ function openCatalog() {
       button.prepend(img);
     }
   }
+  // Some touch browsers fling past scroll-snap-stop even after a drag
+  // shorter than one page. Keep native tracking, but stop momentum at
+  // the first neighbour. A new gesture always gets its own starting page.
+  let origin=null;
+  const resetSwipe=()=>{origin=null;};
+  strip.addEventListener('touchstart',event=>{
+    origin=event.touches.length===1 ? Number(strip.dataset.page):null;
+  },{passive:true});
+  for (const name of ['touchcancel','scrollend','wheel','keydown','focusin','pointerdown'])
+    strip.addEventListener(name,resetSwipe,{passive:true});
+  nav.addEventListener('click',resetSwipe);
   function update() {
     const width=strip.scrollWidth/pages.length;
     if (!width) return;
+    if (origin!=null) {
+      const low=pages[Math.max(0,origin-1)].offsetLeft;
+      const high=pages[Math.min(pages.length-1,origin+1)].offsetLeft;
+      if (strip.scrollLeft<low-1 || strip.scrollLeft>high+1) {
+        strip.scrollLeft=clamp(strip.scrollLeft,low,high);
+      }
+    }
     const pos=clamp(strip.scrollLeft/width,0,pages.length-1);
     const current=Math.round(pos);
     // Small rounding errors occur at fractional CSS widths.
@@ -1082,6 +1110,17 @@ function updatePadCues(pad,i) {
   if (follow!==pad.follow) {
     pad.el.classList.toggle('reeled',follow);
     pad.follow=follow;
+  }
+  if (p.hero.ability==='pearl') {
+    // The second tap is optional. Before arming it queues the close burst.
+    const pending=p.pearl || (p.action==='special' && !p.struck);
+    const cue=!pending ? 0:p.pearlQueued ? 2:1;
+    if (pad.pearl!==cue) {
+      pad.special.classList.toggle('detonate',cue===1);
+      pad.special.classList.toggle('primed',cue===2);
+      pad.special.setAttribute('aria-label',cue===1?'Взорвать жемчужину':cue===2?'Подрыв принят':'Жемчужина');
+      pad.pearl=cue;
+    }
   }
   const beat=p.tempoReady?1:p.tempoQueued && !p.struck?2:0;
   if (beat!==pad.beat) {
@@ -1404,7 +1443,7 @@ game.addEventListener('input',event=>{
     applyPadOptions();
     if (key==='padStick') $('.padTools').innerHTML=padTools();
     persist();
-  } else if (['eco','shake','vibration','padSlide','dashBuffer'].includes(key)) persist();
+  } else if (['eco','shake','vibration','padSlide','padEdge','dashBuffer'].includes(key)) persist();
   else refreshSound();
 });
 // A tap during the visible “БОЙ!” cue starts the trial on the first active tick.
@@ -1426,6 +1465,7 @@ function keyState(side,action,down,pointerId) {
   // Only release the latch after the last finger or key has let go.
   if (!down && action==='special') {
     match.f[side].tempoDown=false;
+    match.f[side].pearlDown=false;
     if (!side) cancelledOpening=false;
   }
   if (down && inputs[side][action] && strikeKeys.includes(action)) return;
@@ -1443,7 +1483,10 @@ function keyState(side,action,down,pointerId) {
     } else if (action!=='left' && action!=='right') cancelPrime();
   }
   const button=$('[data-side="'+side+'"][data-control="'+action+'"]');
-  if (button) button.classList.toggle('held',down);
+  if (button) {
+    button.classList.toggle('held',down);
+    if (!down) button.classList.remove('edgeHit');
+  }
 }
 function navigateMenu(code) {
   const root=dialog ? overlay:screenEl;
@@ -1645,7 +1688,9 @@ game.addEventListener('pointerdown',event=>{
     moveStick(event);
     return;
   }
-  const button=event.target.closest('[data-control]');
+  const direct=event.target.closest('[data-control]');
+  const button=save.padEdge===true && event.pointerType==='touch' && view==='fight' && mode!=='versus'
+    ? edgeButton(event,direct):direct;
   if (!button) return;
   event.preventDefault();
   enableSound();
@@ -1654,6 +1699,41 @@ game.addEventListener('pointerdown',event=>{
   fingers.set(event.pointerId,pair);
   keyState(...pair,true,event.pointerId);
 });
+// Touch browsers may already retarget a near miss to a button, even the
+// farther one in a narrow gap. Inspect the physical point on initial contact
+// only. Captured movement still uses the original, stricter slide threshold.
+function edgeButton(event,direct) {
+  if ((direct && !canSlide(direct.dataset.control)) || event.target.closest('[data-do],.lesson')) return direct;
+  const {clientX:x,clientY:y}=event;
+  const hit=document.elementFromPoint(x,y);
+  const exact=hit?.closest('#pads [data-control]');
+  if (exact) return exact;
+  if (!hit || hit.closest('button,input,a,.lesson,.battleTools,.joystick')) return null;
+  const group=combatPads[0].el.querySelector('[data-cluster=attack]');
+  const bounds=group.getBoundingClientRect(),extra=10;
+  if (!bounds.width || x<bounds.left-extra || x>bounds.right+extra ||
+      y<bounds.top-extra || y>bounds.bottom+extra ||
+      Math.abs(x-innerWidth/2)<3 || (x<innerWidth/2)!==(bounds.left<innerWidth/2)) return null;
+  const style=getComputedStyle(group);
+  const inset=side=>parseFloat(style.getPropertyValue('--safe-'+side))||0;
+  if (x<inset('left') || x>innerWidth-inset('right') || y>innerHeight-inset('bottom')) return null;
+
+  let nearest=null,best=Infinity,second=Infinity;
+  for (const key of group.children) {
+    if (!canSlide(key.dataset.control)) continue;
+    const r=key.getBoundingClientRect();
+    const distance=Math.hypot(x-r.x-r.width/2,y-r.y-r.height/2)-Math.min(r.width,r.height)/2;
+    if (distance<best) {
+      second=best;
+      best=distance;
+      nearest=key;
+    } else second=Math.min(second,distance);
+  }
+  // A one-pixel drift at a midpoint must not choose between guard and attack.
+  if (best>extra || second-best<=2) return null;
+  nearest.classList.add('edgeHit');
+  return nearest;
+}
 function canSlide(action) {
   return action==='block' || strikeKeys.includes(action);
 }
@@ -1787,7 +1867,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    const powers={tempo:'Нажми ещё раз на ×2',harpoon:'Подтяни соперника гарпуном',icebreaker:'Попади Ледоколом',
+    const powers={pearl:'Вблизи нажми молнию дважды',surge:'Начни Прибой с близкой дистанции',
+      tempo:'Нажми ещё раз на ×2',harpoon:'Подтяни соперника гарпуном',icebreaker:'Попади Ледоколом',
       slide:'Попади подкатом',mine:'Подорви мину под соперником'};
     const text=step.goal==='power' ? powers[match.f[0].hero.ability]||step.text:step.text;
     lesson.innerHTML=`<b>${index+1}/${lessons.length}</b>${keys}<span>${text}</span>`;
@@ -1897,9 +1978,9 @@ function playerControls(side,attack,withTaps) {
       const ready=p.cooldown<=1/120 && (!attack || p.time+1/120>=attack.end);
       const heading=p.nextDash;
       if (ready) p.nextDash=0;
-      // Magn and Zar wait for a real release after a cast. Sending a fake
+      // Magn, Mari and Zar wait for a real release after a cast. Sending a fake
       // release here could let a held special fire again after the dash.
-      const special=input.special && (p.hammerLatched || p.tempoDown);
+      const special=input.special && (p.hammerLatched || p.tempoDown || p.pearlDown || !!p.pearl);
       return {...input,light:false,heavy:false,special,jump:false,dash:ready,dashDirection:heading};
     }
     // Holding the button cannot renew a rejected, cancelled or spent tap.
@@ -1915,12 +1996,15 @@ function playerControls(side,attack,withTaps) {
   // Sustained attacks still repeat on the first free tick. Releasing early
   // must not leave a fresh 190 ms buffer on every tick the key was held.
   const repeat=!defend && !p.buffer && elapsed+1/120>=attack.end;
-  const cast=p.action==='special' && (p.hero.ability==='tempo' || p.hammerLatched);
+  // Keep a held, buffered pearl latched until the physical release. A
+  // filtered frame here would turn the hold into a second tap at launch.
+  const cast=p.pearlDown || !!p.pearl || (p.action==='special' &&
+    (p.hero.ability==='tempo' || p.hero.ability==='pearl' || p.hammerLatched));
   // On normal timing Siv can also call the quick cut during a successful reel.
   const reel=save.attackBuffer===190 && p.harpoon?.hooked && !defend && fresh.light;
   const out=fresh ? input:{...held};
   for (const key of strikeKeys) {
-    // Zar reads the second edge himself. Magn needs the entire hold.
+    // Zar and Mari read the second edge themselves. Magn needs the entire hold.
     if ((key==='special' && cast) || (key==='light' && reel)) continue;
     if (input[key] && !(opening && fresh[key]) && !(repeat && held[key])) out[key]=false;
   }

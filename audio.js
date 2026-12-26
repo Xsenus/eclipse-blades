@@ -120,6 +120,71 @@ function sound(name) {
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
       break;
+    case 'pearlWind':
+      // Small bubbles close in on a growing point of pressure.
+      for (const [t,pan] of [[0,-.42],[.056,.34],[.098,-.14]]) {
+        tone('sine',546,1460,.104,.136,t,pan,.009);
+        tone('noise',2910,832,.082,.193,t,pan,.004);
+      }
+      tone('triangle',101,343,.223,.15,0,0,.113);
+      break;
+    case 'pearlLaunch':
+      tone('noise',4630,741,.159,.278,0,-.29,.005);
+      tone('sine',347,78,.172,.201,0,0,.004);
+      tone('sine',2350,1420,.132,.094,.014,.37,.011);
+      break;
+    case 'pearlPrime':
+      // A bright glass ping remains audible even on a queued detonation.
+      tone('sine',2050,1901,.276,.145,0,0,.003);
+      tone('sine',3396,3203,.168,.079,.006,-.21,.004);
+      tone('noise',5530,1750,.072,.124,.004,.24,.003);
+      break;
+    case 'pearlPop':
+      // The manual burst is quick and hollow, with a single short spray.
+      tone('sine',583,86,.165,.217,0,0,.006);
+      tone('triangle',1034,291,.119,.124,.011,0,.006);
+      tone('noise',4350,781,.181,.247,.02,.28,.012);
+      tone('sine',384,1150,.106,.106,.058,-.31,.006);
+      break;
+    case 'pearlBurst':
+      // Full pressure breaks in a heavier splash with scattered shards.
+      tone('sine',194,41,.323,.229,0,0,.006);
+      tone('noise',2980,214,.257,.318,.008,0,.011);
+      for (const [t,hz,pan] of [[.03,3240,-.48],[.076,2573,.34],[.152,3731,.52]]) {
+        tone('sine',hz,hz*.76,.139,.091,t,pan,.003);
+        tone('noise',5640,1360,.143,.186,t,pan,.006);
+      }
+      break;
+    case 'surgeWind':
+      // A low undertow draws water in from both sides.
+      tone('triangle',179,68,.288,.171,0,0,.044);
+      tone('noise',362,2510,.311,.294,0,-.41,.148);
+      tone('noise',621,3510,.252,.217,.053,.37,.132);
+      break;
+    case 'surgeThrust':
+      tone('triangle',1306,145,.138,.181,0,0,.004);
+      tone('noise',4700,416,.211,.297,.004,.24,.008);
+      tone('sine',1632,1097,.157,.117,.013,-.22,.003);
+      break;
+    case 'surgeWave':
+      tone('noise',1560,195,.297,.321,0,-.22,.031);
+      tone('sine',218,61,.213,.156,0,0,.018);
+      tone('noise',730,3540,.221,.222,.035,.39,.057);
+      break;
+    case 'surgeCrest':
+      // The empowered crest breaks twice with a much lower second impact.
+      tone('triangle',276,59,.251,.155,0,0,.012);
+      tone('noise',1750,318,.235,.289,0,-.42,.012);
+      tone('sine',129,38,.369,.197,.066,0,.016);
+      tone('noise',4860,293,.323,.299,.074,.44,.019);
+      tone('noise',1170,4950,.211,.184,.161,-.21,.047);
+      break;
+    case 'surgeHit':
+      tone('noise',3800,720,.149,.291,.014,0,.004);
+      tone('triangle',564,111,.175,.163,.018,0,.006);
+      for (const [t,pan] of [[.05,-.31],[.109,.36]])
+        tone('sine',428,966,.095,.099,t,pan,.005);
+      break;
     case 'falconWind':
       // A short falconer's whistle over the creak of the glove.
       tone('noise',1930,410,.105,.229,0,-.13,.009);
