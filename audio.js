@@ -268,6 +268,31 @@ function arenaIntro(stage) {
     tone('triangle',380,125,.102,.075,.878,-.22,.003);
     tone('noise',2170,367,.132,.124,.885,-.26,.006);
     tone('sine',286,644,.155,.069,.929,-.25,.004);
+  } else if (stage==='lighthouse') {
+    // A swell breaks against the rocks. Wind carries a short foghorn
+    // across the spray, with a quieter reflection from the cliff.
+    tone('noise',428,1915,.898,.197,.014,-.49,.213);
+    tone('noise',1680,342,.922,.211,.21,.48,.219);
+    tone('noise',4960,1380,.781,.139,.307,.23,.119);
+    tone('triangle',127,47,.491,.086,.204,0,.041);
+    for (const [t,pan,gain] of [[.337,-.36,1],[.689,.53,.42]]) {
+      tone('triangle',179,167,.718,.081*gain,t,pan,.093);
+      tone('sine',365,341,.667,.066*gain,t+.012,pan,.079);
+      tone('sine',549,507,.523,.039*gain,t+.018,pan,.096);
+    }
+  } else if (stage==='lantern') {
+    // The lens carriage rolls past on brass bearings. A pane vibrates
+    // in its frame as the wheel crosses a joint.
+    tone('noise',473,1210,.763,.144,.012,-.53,.212);
+    tone('triangle',202,275,.716,.051,.055,-.26,.197);
+    tone('noise',1355,376,.882,.173,.394,.48,.233);
+    for (const [t,pan,gain] of [[.219,-.46,.7],[.493,0,1],[.787,.46,.61]]) {
+      tone('triangle',583,203,.123,.096*gain,t,pan,.004);
+      tone('noise',2690,617,.106,.183*gain,t+.009,pan,.005);
+    }
+    tone('sine',1248,1244,.762,.078,.503,.31,.008);
+    tone('sine',1256,1250,.623,.046,.512,-.25,.009);
+    tone('sine',3051,3027,.331,.034,.519,.34,.01);
   }
 }
 function sound(name) {
@@ -276,6 +301,35 @@ function sound(name) {
     case 'success':
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
+      break;
+    case 'lensWind':
+      // The shutter opens. The motor reaches speed at the start of the
+      // sweep, then recedes so an early shot stays easy to hear.
+      tone('triangle',726,214,.113,.167,0,0,.004);
+      tone('noise',3510,684,.098,.274,.005,-.19,.005);
+      tone('sine',1423,1328,.164,.112,.042,.24,.006);
+      tone('noise',539,3270,.233,.288,.024,-.28,.117);
+      tone('triangle',224,819,.922,.123,.006,-.23,.191);
+      tone('sine',482,1712,.812,.109,.033,.31,.168);
+      tone('noise',1260,5108,.684,.184,.184,.34,.074);
+      break;
+    case 'lensFlash':
+      // A dry iris snap and the bright, falling edge of the beam, even on a miss.
+      tone('noise',6240,918,.117,.338,0,-.23,.003);
+      tone('triangle',2050,357,.164,.139,.003,0,.004);
+      tone('sine',293,78,.204,.166,.009,0,.008);
+      tone('noise',1810,4820,.178,.254,.028,.36,.044);
+      tone('sine',1057,260,.268,.107,.043,-.21,.009);
+      break;
+    case 'lensCore':
+      // The centre hit leaves a split glass resonance above the impact.
+      // Give the flash and the normal hit the first transient.
+      tone('triangle',413,97,.184,.152,.019,0,.006);
+      tone('noise',3420,521,.179,.266,.026,.21,.005);
+      tone('sine',1248,1229,.427,.143,.049,-.23,.005);
+      tone('sine',1264,1238,.384,.095,.055,.27,.007);
+      tone('sine',3051,2920,.218,.073,.063,.16,.005);
+      tone('noise',5810,1340,.139,.196,.128,-.34,.004);
       break;
     case 'pollenWind':
       // Two soft wing strokes sweep outwards and gather the glowing dust.
