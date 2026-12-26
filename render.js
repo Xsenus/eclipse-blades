@@ -3746,24 +3746,47 @@ function paintPanorama(g,stage,bg,dx) {
   else if (stage.id==='lagoon' || stage.id==='forge' || stage.id==='heights') g.drawImage(bg,-299-dx,-8,1878,736);
   else g.drawImage(bg,-457-dx,-8,2194,736);
 }
-// In portrait the opening camera often holds the same crop for the entire
-// countdown. Reuse only that exact projection, never a rounded camera pose.
-// The transparent layer preserves the original alpha on the first four maps.
-let stillView;
+// Keep only one native projection across both orientations. At the largest
+// phone buffer this costs 1600 × 900 × 4 bytes (5.5 MiB), released on exit,
+// rotation or rescaling. The first four maps require a transparent surface.
+let stillView,wideView;
 function releasePanorama() {
-  clearStageLights(stillView);
-  if (stillView?.surface) stillView.surface.canvas.width=0;
-  stillView=null;
+  const view=stillView || wideView;
+  clearStageLights(view);
+  if (view?.surface) view.surface.canvas.width=0;
+  stillView=wideView=null;
 }
-function drawPanorama(stage,bg,dx,portrait) {
+function holdsProjection(view,m,dx,portrait) {
+  const p=view.matrix;
+  if (!p) return false;
+  if (portrait) return view.dx===dx && m.a===p.a && m.b===p.b && m.c===p.c &&
+    m.d===p.d && m.e===p.e && m.f===p.f;
+  // Landscape zoom and focus approach a resting point asymptotically.
+  // Bound the change across the entire stage against the *painted* matrix,
+  // never the previous frame. Actors and weather keep their exact positions.
+  if (p.b || p.c || m.b || m.c) return false;
+  const x=Math.abs(m.e-p.e)+Math.abs(m.a-p.a)*1400+Math.abs(dx-view.dx)*m.a;
+  const y=Math.abs(m.f-p.f)+Math.abs(m.d-p.d)*800;
+  return Math.max(x,y)<=1/128;
+}
+function drawPanorama(stage,bg,dx,portrait=false) {
   const w=canvas.width,h=canvas.height;
-  if (stillView && (!portrait || stillView.bg!==bg || stillView.w!==w || stillView.h!==h))
+  const active=stillView || wideView;
+  const enabled=portrait || (phoneBattle.matches && w*h<=1600*900);
+  if (active && (!enabled || !!stillView!==portrait || active.bg!==bg || active.w!==w || active.h!==h))
     releasePanorama();
-  if (!portrait) return paintPanorama(ctx,stage,bg,dx);
-  const view=stillView??={bg,w,h};
-  const m=ctx.getTransform(),p=view.matrix;
-  if (!p || view.dx!==dx || view.stage!==stage ||
-      m.a!==p.a || m.b!==p.b || m.c!==p.c || m.d!==p.d || m.e!==p.e || m.f!==p.f) {
+  if (!enabled) return paintPanorama(ctx,stage,bg,dx);
+  const view=portrait ? (stillView??={bg,w,h}):(wideView??={bg,w,h});
+  // During an active pan the parallax alone rules out reuse. Avoid even
+  // reading back a transform on these frames.
+  if (!portrait && Math.abs(view.dx-dx)>.02) {
+    view.dx=dx;
+    view.matrix=null;
+    view.valid=false;
+    return paintPanorama(ctx,stage,bg,dx);
+  }
+  const m=ctx.getTransform();
+  if (view.stage!==stage || !holdsProjection(view,m,dx,portrait)) {
     clearStageLights(view);
     view.matrix=m;
     view.stage=stage;
@@ -3786,6 +3809,8 @@ function drawPanorama(stage,bg,dx,portrait) {
   const g=view.surface;
   if (!g || g.isContextLost?.()) return paintPanorama(ctx,stage,bg,dx);
   if (!view.valid) {
+    view.matrix=m;
+    view.dx=dx;
     g.resetTransform();
     g.clearRect(0,0,w,h);
     g.setTransform(m);
