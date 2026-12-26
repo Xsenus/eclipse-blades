@@ -531,9 +531,10 @@ function stormMenu() {
   }).join('');
   const tabs=trialRoutes.map(r=>{
     const earned=r.stages.filter(t=>grade(t)===2).length;
+    const name=r.title.includes(r.short)?r.title:r.short+' · '+r.title;
     const marks=r.stages.map(t=>`<i class="${grade(t)===2?'earned':grade(t)?'won':''}">${icon('star')}</i>`).join('');
     return `<button data-do="route:${r.id}" aria-pressed="${route===r}"
-      aria-label="${r.title}, звёзд ${earned} из ${r.stages.length}">
+      aria-label="${name}, звёзд ${earned} из ${r.stages.length}">
       <span>${r.title}</span><span class="compactRoute">${r.short}</span>
       <span class="routeProgress" aria-hidden="true">${marks}</span></button>`;
   }).join('');

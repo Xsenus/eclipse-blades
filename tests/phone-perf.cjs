@@ -1,8 +1,8 @@
 'use strict';
 // node tests/phone-perf.cjs [pairs=3] [report.json]
-// PHONE_BASELINE=68ee85d STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
+// PHONE_BASELINE=ad5896d STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
 // PHONE_CONTROL=844 or 390 repeats the paired arena at just that screen width.
-// Add PHONE_STAGE=express to include only that special alongside the control pairs.
+// Add PHONE_STAGE=falls to include only that special alongside the control pairs.
 // PHONE_SLOW=1 limits the network for the fight launch only, after browsing the menus.
 // Without PHONE_BASELINE, compare 98a8a4f to the working tree as before.
 // Same-origin in-memory snapshots. No running game server or checkout switch required.
@@ -67,7 +67,9 @@ const scenes={
   ring:{pair:'lyra/golem',gap:620,damage:24},
   carnival:{pair:'felix/kira',gap:240,damage:23},
   depot:{pair:'ruta/bron',gap:660,damage:25},
-  express:{pair:'bron/lyra',gap:200,damage:27}
+  express:{pair:'bron/lyra',gap:200,damage:27},
+  shrine:{pair:'aya/ulf',gap:570,damage:22},
+  falls:{pair:'goro/ruta',gap:560,damage:28}
 };
 const focusStage=process.env.PHONE_STAGE||'';
 assert.ok(!focusStage || (focusStage!=='roofs' && Object.hasOwn(scenes,focusStage)),'Unknown special arena');
@@ -128,11 +130,12 @@ async function measure(browser,key,viewport,stage='roofs') {
       // Observe two simulated seconds after the opening input (240 steps).
       match.intro=0;
       if (stage==='express') match.f[0].x=850;
-      match.f[1].x=match.f[0].x+gap;
+      const origin=match.f[0].x;
+      match.f[1].x=origin+gap;
       if (stage==='roofs') inputs[0].light=true;
       else {
         if (counter) taps[1].light=true;
-        if (volley || stage==='ring') {match.f[1].energy=60;taps[1].special=true;}
+        if (volley || stage==='ring' || stage==='falls') {match.f[1].energy=60;taps[1].special=true;}
         match.f[0].energy=100;
         if (hold) inputs[0].special=true;
         else taps[0].special=true;
@@ -157,6 +160,8 @@ async function measure(browser,key,viewport,stage='roofs') {
       if (stage==='ring' && (match.stats[0].vaults!==1 || match.f[0].hp!==100)) throw Error('Missed vault');
       if (stage==='depot' && match.stats[0].boosts!==1) throw Error('Missed acceleration');
       if (stage==='express' && match.stats[0].walls!==1) throw Error('Missed wall hit');
+      if (stage==='shrine' && (match.stats[0].recalls!==1 || Math.abs(match.f[0].x-origin)>.1)) throw Error('Missed return');
+      if (stage==='falls' && (match.stats[0].resonances!==1 || match.f[0].hp!==100)) throw Error('Missed capture');
       drawFight=draw;
       writes+=observer.takeRecords().length;
       observer.disconnect();
