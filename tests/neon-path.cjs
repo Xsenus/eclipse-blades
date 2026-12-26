@@ -1,6 +1,8 @@
 'use strict';
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
+const circus=process.env.CIRCUS==='1';
+const series=circus?'circus':'neon',previous=circus?'neon':'north';
 
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'});
@@ -15,24 +17,29 @@ const assert=require('node:assert/strict');
       if (process.env.SHOTS) await p.screenshot({path:process.env.SHOTS+'/'+id+'-'+p.viewportSize().width+'.jpg',quality:94});
     };
     const old={spark:2,surf:2,mirror:1,silk:2,flight:2,kiln:2,rhythm:2,grains:2,escape:2,tow:2,cleave:2,haul:2};
-    const trials=[
+    if (circus) Object.assign(old,{skid:2,circuit:2,under:2});
+    const trials=circus?[
+      ['bigtop','lyra','volt','ring',550,'wheels'],
+      ['ace','felix','kira','carnival',240,'trumps'],
+      ['vault','lyra','golem','ring',620,'vaults']
+    ]:[
       ['skid','kira','ulf','neon',545,'slides'],
       ['circuit','volt','orren','reactor',250,'mines'],
       ['under','kira','tai','neon',640,'slips']
     ];
     await p.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
-    await p.evaluate(storm=>localStorage.setItem('eclipse-v1',JSON.stringify({
-      storm,trialRoute:'north',padStick:true,eco:true,level:0
-    })),old);
+    await p.evaluate(({storm,previous})=>localStorage.setItem('eclipse-v1',JSON.stringify({
+      storm,trialRoute:previous,padStick:true,eco:true,level:0,attackBuffer:190
+    })),{storm:old,previous});
     await p.reload();
     await tap('storm');
-    assert.equal(await p.evaluate(()=>route.id),'north');
-    await tap('route:neon');
+    assert.equal(await p.evaluate(()=>route.id),previous);
+    await tap('route:'+series);
     assert.equal(await p.locator('.trial:disabled').count(),2);
     for (const [width,height] of [[1280,720],[320,568],[568,320],[844,390],[390,844]]) {
       await p.setViewportSize({width,height});
-      await tap('route:north');
-      await tap('route:neon');
+      await tap('route:'+previous);
+      await tap('route:'+series);
       await p.evaluate(async()=>{
         await document.fonts.ready;
         await Promise.all([...document.images].map(i=>i.decode()));
@@ -43,43 +50,57 @@ const assert=require('node:assert/strict');
             throw Error('Clipped at '+innerWidth+'px '+el.innerText);
         }
       });
-      await shot('neon-path');
+      await shot(series+'-path');
       for (const [i,trial] of trials.entries()) {
         await tap('trial:'+i);
         await p.waitForSelector('.battleTools');
         assert.deepEqual(await p.evaluate(()=>[match.trial.id,...match.f.map(f=>f.hero.id),
           arenas[match.arena].id,match.f[1].x-match.f[0].x]),trial.slice(0,5));
-        await p.evaluate(i=>{
-          // Start on the actual touch so Tai's real opening volley and the slide
-          // always share their first tick, regardless of the browser's frame rate.
-          match.intro=0;
-          match.f[1].hp=[23,22,23][i];
+        await p.evaluate(({i,circus})=>{
+          // Freeze the clock at the cue until the tap has ended, or until
+          // the first active touch for Neon's simultaneous opening volley.
+          match.intro=circus ? .3:0;
+          match.f[1].hp=(circus?[24,23,24]:[23,22,23])[i];
           if (i<2) match.ai=()=>({});
           const step=match.step.bind(match);
           let started=false;
           match.step=(dt,keys)=>{
-            if (keys[0].special) started=true;
-            if (started && !match.outro) step(dt,keys);
+            if (match.outro) return;
+            if (circus ? match.testReady:keys[0].special) started=true;
+            if (!started) return;
+            const first=circus && match.intro<=0 && !match.testFirst;
+            step(dt,keys);
+            if (first) match.testFirst=[!!keys[0].special,!!inputs[0].special,match.f[0].action];
           };
-        },i);
+          drawFight();
+        },{i,circus});
+        if (circus) await p.waitForSelector('.solo .special.opening');
         await p.locator('.solo .special').tap();
+        if (circus) {
+          await p.waitForSelector('.solo .special.opening.queued');
+          assert.deepEqual(await p.evaluate(()=>[match.intro,!!inputs[0].special,
+            !!taps[0].special,match.f[0].action]),[.3,false,true,'idle']);
+          if (i===0) await shot('circus-path-cue');
+          await p.evaluate(()=>{match.testReady=true;});
+        }
         await p.waitForFunction(()=>match.outro>0 && save.storm[match.trial.id]===2);
+        if (circus) assert.deepEqual(await p.evaluate(()=>match.testFirst),[true,false,'special']);
         assert.deepEqual(await p.evaluate(stat=>[match.winner,match.trial.earned(match),match.stats[0][stat],
           match.stats[0].specials,match.f[0].hp],trial[5]),[0,true,1,1,100]);
-        await shot('neon-path-win'+i);
+        await shot(series+'-path-win'+i);
         await p.evaluate(()=>{delete match.step;match.outro=1/120;});
         await p.waitForSelector('.panel.result .bonus.earned');
         await tap('storm');
         if (width===1280) assert.equal(await p.locator('.trial:disabled').count(),Math.max(0,1-i));
       }
       assert.equal(await p.locator('.trial .bonus.earned').count(),3);
-      console.log('Neon touch and stars OK',width,height);
+      console.log(series,'touch and stars OK',width,height);
     }
     await p.reload();
     await tap('storm');
-    assert.equal(await p.evaluate(()=>route.id),'neon');
+    assert.equal(await p.evaluate(()=>route.id),series);
     assert.equal(await p.locator('.trial .bonus.earned').count(),3);
-    assert.deepEqual(await p.evaluate(()=>save.storm),{...old,skid:2,circuit:2,under:2});
+    assert.deepEqual(await p.evaluate(()=>save.storm),{...old,...Object.fromEntries(trials.map(([id])=>[id,2]))});
     assert.deepEqual(errors,[]);
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

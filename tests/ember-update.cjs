@@ -1,6 +1,6 @@
 'use strict';
 // Upgrade an installed build using the actual manifests of both releases.
-// Use FROM_NORTH=1, FROM_SANDS=1 or FROM_EMBER=1 to exercise the next release in the same harness.
+// Use FROM_NEON=1, FROM_NORTH=1, FROM_SANDS=1 or FROM_EMBER=1 to exercise the next release in the same harness.
 // Requires Git history. The server only serves resources listed by the game.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -9,10 +9,15 @@ const http=require('node:http');
 const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),prefix='/eclipse-blades/';
-const fromNorth=process.env.FROM_NORTH==='1';
-const fromSands=process.env.FROM_SANDS==='1';
-const fromEmber=process.env.FROM_EMBER==='1';
-const previous=fromNorth?'91af89deca891104a7c70ddb8c8a42cca3c8a67e':fromSands?'95a7ac6ba16dbfb4a88821367d7f669072838819':fromEmber?'1fd1d463efae687d31ff3f8fc2385d8f79283830':'33f582c80bafb4b573dcf82e6f11fcc4058a8526';
+const upgrades=[
+  ['neon','5fcb0de60a740d579a8509db70869473c57679d4',23,{spark:2,tow:2,skid:2,circuit:1},'circus','lyra','ring'],
+  ['north','91af89deca891104a7c70ddb8c8a42cca3c8a67e',21,{spark:2,rhythm:2,tow:2,cleave:1},'neon','kira','neon'],
+  ['sands','95a7ac6ba16dbfb4a88821367d7f669072838819',19,{spark:2,kiln:2,rhythm:2,grains:1},'north','siv','fjord'],
+  ['ember','1fd1d463efae687d31ff3f8fc2385d8f79283830',17,{flight:2,kiln:2,graft:1},'sands','zar','sungate'],
+  ['sky','33f582c80bafb4b573dcf82e6f11fcc4058a8526',15,{spark:2,flight:2,glass:1},'ember','magn','caldera']
+];
+const [selected,previous,count,progress,next,hero,stage]=upgrades.find(([id])=>
+  process.env['FROM_'+id.toUpperCase()]==='1') || upgrades.at(-1);
 const before=file=>execFileSync('git',['show',previous+':'+file],{cwd:root,maxBuffer:16*1024*1024});
 const after=file=>fs.readFileSync(path.join(root,file));
 const previousPack=JSON.parse(before('offline.json')),currentPack=JSON.parse(after('offline.json'));
@@ -50,12 +55,11 @@ const server=http.createServer((req,res)=>{
       await p.locator('.packBody').filter({hasText:'Игра сохранена'}).waitFor();
     };
     await p.goto('http://127.0.0.1:'+server.address().port+prefix);
-    const selected=fromNorth?'north':fromSands?'sands':fromEmber?'ember':'sky';
-    const progress=fromNorth?{spark:2,rhythm:2,tow:2,cleave:1}:fromSands?{spark:2,kiln:2,rhythm:2,grains:1}:fromEmber?{flight:2,kiln:2,graft:1}:{spark:2,flight:2,glass:1};
     await p.evaluate(({selected,progress})=>{
       save.storm=progress;
       save.trialRoute=selected;
       save.padStick=true;
+      save.padSlide=true;
       persist();
     },{selected,progress});
     await install('сохранить');
@@ -65,7 +69,7 @@ const server=http.createServer((req,res)=>{
     revision=currentPack;
     await p.reload();
     await p.waitForSelector('html.packUpdate');
-    assert.equal(await p.evaluate(()=>heroes.length),fromNorth?21:fromSands?19:fromEmber?17:15);
+    assert.equal(await p.evaluate(()=>heroes.length),count);
     assert.deepEqual(downloads,[]);
     await install('обновить');
     assert.deepEqual(downloads.sort(),changes.map(f=>f.url).sort());
@@ -74,12 +78,12 @@ const server=http.createServer((req,res)=>{
     await p.context().setOffline(true);
     await p.reload();
     await tap('storm');
-    assert.deepEqual(await p.evaluate(()=>[route.id,save.storm,save.padStick]),[selected,progress,true]);
-    await tap(fromNorth?'route:neon':fromSands?'route:north':fromEmber?'route:sands':'route:ember');
+    assert.deepEqual(await p.evaluate(()=>[route.id,save.storm,save.padStick,save.padSlide]),[selected,progress,true,true]);
+    await tap('route:'+next);
     await tap('trial:0');
     await p.waitForFunction(()=>view==='fight' && match.clock>0);
     assert.deepEqual(await p.evaluate(()=>[match.f[0].hero.id,arenas[match.arena].id,ready(art[match.f[0].hero.sheet]),ready(art[arenas[match.arena].art])]),
-      fromNorth?['kira','neon',true,true]:fromSands?['siv','fjord',true,true]:fromEmber?['zar','sungate',true,true]:['magn','caldera',true,true]);
+      [hero,stage,true,true]);
     assert.deepEqual(errors,[]);
     console.log(selected+' → current, old stars, joystick and offline fight OK.',
       downloads.length,'updated files,',changes.reduce((sum,file)=>sum+file.bytes,0),'bytes');

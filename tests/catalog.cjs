@@ -11,7 +11,12 @@ const assert=require('node:assert/strict');
     await p.goto(process.env.GAME_URL || 'http://127.0.0.1:4173/');
     await tap('duel'); await tap('arena');
     await p.evaluate(async()=>{
+      for(const page of $('.maps').children) {
+        $('.maps').scrollLeft=page.offsetLeft;
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+      }
       const cards=[...document.querySelectorAll('.maps img')];
+      if(cards.length!==arenas.length) throw Error('Missing page previews');
       await Promise.all(cards.map(img=>img.decode()));
       const requests=performance.getEntriesByType('resource').map(e=>e.name);
       for (const [i,stage] of arenas.entries()) {
@@ -30,7 +35,7 @@ const assert=require('node:assert/strict');
       await Promise.all(keys.map(k=>loadArt(k).decode()));
       for(const h of heroes) {
         const sheet=art[h.sheet];
-        const count=['slide','mine'].includes(h.ability)?20:16;
+        const count=['slide','mine','wheel','trump'].includes(h.ability)?20:16;
         if(sheet.width!==1536 || sheet.height!==count/4*384 || hands[h.id]?.length!==count) throw Error(h.id);
       }
       for(const c of chapters) if(heroIndex(c.enemy)<0 || arenaIndex(c.stage)<0) throw Error(c.id);
@@ -39,7 +44,7 @@ const assert=require('node:assert/strict');
     });
     for(const [width,height] of [[1280,720],[320,568],[568,320],[390,844],[844,390]]) {
       await p.setViewportSize({width,height});
-      for(const n of [6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]) {
+      for(const n of [6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,30,31,46]) {
         await p.evaluate(n=>{
           for(const [list,source] of [[heroes,realHeroes],[arenas,realArenas]]) {
             list.splice(0,list.length,...source.slice(0,n));
@@ -50,13 +55,14 @@ const assert=require('node:assert/strict');
         for(const type of ['hero','stage']) {
           const get=i=>p.locator('[data-do="'+type+':'+i+'"]');
           const last=get(n-1);
-          const box=await last.boundingBox();
-          assert(box.width>32 && box.height>32 && box.y+box.height<=height && box.x+box.width<=width);
-          const rows=type==='stage' && n===21?3:n>18?4:n>8?3:2;
-          const vertical=type==='stage' && width<height;
-          await get(n-1-(vertical?Math.min(rows,3):Math.ceil(n/rows))).focus();
+          const cols=await last.evaluate(el=>getComputedStyle(el.parentElement).gridTemplateColumns.split(' ').length);
+          await get(n-1-cols).focus();
           await p.keyboard.press('ArrowDown');
           assert(await last.evaluate(el=>el===document.activeElement));
+          const box=await last.boundingBox();
+          assert(box.width>32 && box.height>32 && box.y>=0 && box.x>=-1 &&
+            box.y+box.height<=height+1 && box.x+box.width<=width+1,
+            JSON.stringify({n,width,height,type,box}));
           await last.tap();
           assert(await last.evaluate(el=>el.classList.contains('picked')));
           if(n>=11) {
@@ -70,7 +76,7 @@ const assert=require('node:assert/strict');
           if(type==='hero') await tap('arena');
         }
       }
-      console.log('6–23',width,'OK');
+      console.log('6–25, 30, 31, 46',width,'OK');
     }
     for(const finals of [[],[0],[0,1]]) {
       const old={chapter:finals.length?4:3,started:true,records:[1,4,8],finals,choiceReady:!!finals.length};

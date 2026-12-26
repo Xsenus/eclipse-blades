@@ -124,6 +124,8 @@ const sheetImage=hero=>battleImage(hero.sheet);
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  lyra:[[104,84],[110,84],[119,83],[113,54],[77,57],[128,67],[129,126],[107,25],[73,21],[86,143],[130,87],[95,90],[58,103],[93,145],[41,103],[22,65],[30,90],[55,13],[101,112],[96,49]],
+  felix:[[101,81],[100,82],[118,81],[110,53],[72,59],[128,61],[132,122],[108,20],[73,16],[90,141],[129,87],[97,88],[53,104],[93,144],[120,59],[24,67],[42,68],[117,19],[109,20],[121,107]],
   kira:[[107,82],[106,84],[118,81],[104,56],[75,57],[129,65],[130,124],[106,28],[76,25],[88,145],[131,89],[99,89],[59,104],[93,145],[44,105],[24,68],[51,91],[82,120],[140,123],[132,34]],
   volt:[[114,79],[110,81],[129,80],[108,52],[73,50],[136,63],[132,126],[106,24],[79,22],[88,142],[132,84],[107,84],[59,93],[97,140],[55,96],[35,64],[84,58],[26,50],[138,74],[77,57]],
   siv:[[109,79],[107,81],[122,79],[112,52],[82,50],[138,62],[136,123],[111,23],[80,21],[96,144],[132,85],[106,84],[119,69],[97,144],[49,103],[34,61]],
@@ -166,6 +168,18 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if (p.hero.ability==='wheel') {
+        if (n+1e-9<wheelSpec.start) return [16,-2.83];
+        if (p.wheel) return [p.wheel.progress<.2?17:p.wheel.progress<.74?18:19,0];
+        return n<1.04?[6,-.58]:[1,-.85];
+      }
+      if (p.hero.ability==='trump') {
+        if (n<.12) return [16,-2.4];
+        if (n<.35) return [17,-1.2];
+        if (n<trumpSpec.drop) return [18,-1.15];
+        if (n<.98) return [19,.26];
+        return [0,-.83];
+      }
       if (p.hero.ability==='slide') {
         if (n<.10) return [4,-2.44];
         if (n+1e-9<slideSpec.start) return [16,-1.75];
@@ -1331,6 +1345,133 @@ function neonEffect(effect,u,color) {
     }
   }
 }
+// Lyra's hoop expands around her centre of mass on take-off. The rotation
+// accelerates as she tucks in and slows as she stretches out for the kick.
+const glint=new Path2D('M0 -10 L2 -2 L8 0 L2 2 L0 10 L-2 2 L-8 0 L-2 -2 Z');
+const suit=new Path2D('M0 -19 L13 0 L0 19 L-13 0 Z');
+function ringBlade(r,color,hot) {
+  ctx.beginPath();ctx.arc(0,0,r,0,TAU);
+  ctx.lineWidth=hot?16:7;ctx.strokeStyle=hot?color+'66':'#3d100c';ctx.stroke();
+  ctx.lineWidth=hot?7:4;ctx.strokeStyle=color;ctx.stroke();
+  ctx.lineWidth=hot?3:1.4;ctx.strokeStyle='#ffffbe';ctx.stroke();
+  for (let i=0;i<5;i++) {
+    ctx.rotate(TAU/5);
+    ctx.beginPath();ctx.arc(0,0,r-4,.1,.61);
+    ctx.lineWidth=2;ctx.strokeStyle='#ff663f';ctx.stroke();
+    ctx.save();ctx.translate(r,0);
+    ctx.fillStyle='#fff4b0';ctx.fill(glint);
+    ctx.restore();
+  }
+}
+function trumpCard(color) {
+  ctx.fillStyle='#08102c';ctx.fillRect(-32,-45,64,90);
+  ctx.lineWidth=4;ctx.strokeStyle=color;ctx.strokeRect(-32,-45,64,90);
+  ctx.lineWidth=1.5;ctx.strokeStyle='#ebfaff';ctx.strokeRect(-27,-40,54,80);
+  ctx.fillStyle=color;ctx.fill(suit);
+  ctx.beginPath();ctx.moveTo(0,-19);ctx.lineTo(-4,0);ctx.lineTo(0,19);ctx.lineTo(-13,0);
+  ctx.fillStyle='#fff';ctx.fill();
+  ctx.fillStyle='#ffd385';
+  for (const sign of [-1,1]) {
+    ctx.save();ctx.translate(sign*17,sign*28);ctx.scale(.7,.72);ctx.fill(glint);ctx.restore();
+  }
+}
+function circusWeapon(p,color,frame) {
+  if (p.hero.ability==='wheel') {
+    if (p.wheel && p.time+1e-9>=wheelSpec.start) return;
+    ctx.translate(36,0);
+    ringBlade(36,color,frame===16);
+    return;
+  }
+  if (frame>=17) return;
+  ctx.scale(.58,.58);
+  for (let i=-1;i<=1;i++) {
+    ctx.save();ctx.rotate(1.57+i*.5);ctx.translate(0,-39);
+    trumpCard(color);ctx.restore();
+  }
+}
+function wheelFlight(p,color) {
+  const u=p.wheel.progress;
+  const spin=TAU*u-.74*Math.sin(TAU*u);
+  ctx.translate(0,-68);
+  ctx.save();
+  ctx.rotate(spin*1.5);
+  const r=77-14*Math.sin(Math.PI*u);
+  glow(0,0,104,'#ef552372');
+  for (let i=0;i<3;i++) {
+    ctx.rotate(TAU/3);
+    ctx.beginPath();ctx.arc(0,0,r+7,0,1.23);
+    ctx.strokeStyle='#ff511c';ctx.lineWidth=4;ctx.stroke();
+    ctx.beginPath();ctx.arc(0,0,r+10,.18,1.43);
+    ctx.strokeStyle='#ffd874';ctx.lineWidth=1.5;ctx.stroke();
+  }
+  ringBlade(r,color,true);
+  ctx.restore();
+  ctx.rotate(spin);
+  ctx.translate(0,u<.2?70:u<.74?54:64);
+}
+function trumpField(p,color) {
+  const s=trumpSpec,t=p.time,r=s.radius;
+  const drop=clamp((t-s.drop)/(s.wind-s.drop),0,1);
+  const charge=clamp((t-s.mark)/(s.drop-s.mark),0,1);
+  ctx.save();ctx.translate(p.trumpX,floorY);
+  ctx.fillStyle=color+(drop?'34':'16');ctx.fillRect(-r,-378,r*2,378);
+  ctx.fillStyle='#051934dc';ctx.fillRect(-r,-6,r*2,14);
+  line(-r*charge,0,r*charge,0,5,drop?'#fff':color);
+  for (const side of [-1,1]) {
+    const edge=side*r;
+    line(edge,0,edge,-368,3,color+'9e');
+    line(edge,0,side*(r-12),-20,5,color);
+    line(edge,0,side*(r+12),-20,5,color);
+  }
+  ctx.restore();
+}
+// Keep the falling card in front of the opponent while the lane stays behind.
+function fallingTrump(p,color) {
+  const s=trumpSpec;
+  const v=clamp((p.time-s.drop)/(s.wind-s.drop),0,1);
+  const u=clamp((p.time-s.mark)/(s.drop-s.mark),0,1);
+  const y=-340-18*Math.sin(u*Math.PI)+295*v*v;
+  ctx.save();ctx.translate(p.trumpX,floorY+y);
+  if (v>0) {
+    for (let i=-2;i<=2;i++) line(17*i,0,17*i,-80-124*v+Math.abs(i)*26,5,color+'94');
+  }
+  glow(0,0,114,color+'c9');
+  ctx.rotate((1-u)*-1.8);
+  ctx.scale(.5+u*.88,1.38);
+  trumpCard(color);
+  ctx.restore();
+}
+function circusImpact(effect,u,color) {
+  const {type}=effect;
+  if (type==='trumpWind' || type==='wheelWind') {
+    glow(0,0,115,color+'89');
+    return;
+  }
+  if (type==='trumpMark' || type==='trumpDrop') {
+    const radius=trumpSpec.radius;
+    ctx.strokeStyle=color;ctx.lineWidth=3;
+    ctx.beginPath();ctx.ellipse(0,-u*235,radius,13,0,0,TAU);ctx.stroke();
+    return;
+  }
+  const wheel=type.startsWith('wheel');
+  const size=type==='wheelLand' ? wheelSpec.range:type==='trumpHit'?trumpSpec.radius:78;
+  if (type==='wheelClear') ctx.translate(0,-94);
+  const r=size*(.45+.95*u);
+  ctx.beginPath();ctx.ellipse(0,0,r,10+39*u,0,0,TAU);
+  ctx.strokeStyle='#fff6b8';ctx.lineWidth=5;ctx.stroke();
+  ctx.strokeStyle=color;ctx.lineWidth=3;ctx.translate(0,-7);ctx.stroke();
+  for (let i=0;i<12;i++) {
+    const vx=((i*7)%12-5.5)/5.5;
+    const h=112+i*23%141;
+    ctx.save();
+    ctx.translate(vx*r,-(h*u*(2.8-2.1*u)));
+    ctx.rotate(i+vx*u*6);
+    ctx.fillStyle=i%2?color:'#fff6cc';
+    if (wheel) ctx.fill(glint);
+    else {ctx.scale(.55,.55);ctx.fill(suit);}
+    ctx.restore();
+  }
+}
 function blade(p,frame,angle,color) {
   const [x,y]=hands[p.hero.id][frame];
   ctx.save();
@@ -1348,6 +1489,11 @@ function blade(p,frame,angle,color) {
     ctx.restore();
   }
   ctx.lineCap='round';
+  if (p.hero.ability==='wheel' || p.hero.ability==='trump') {
+    circusWeapon(p,color,frame);
+    ctx.restore();
+    return;
+  }
   if (p.hero.ability==='slide' || p.hero.ability==='mine') {
     neonWeapon(p,color,frame);
     ctx.restore();
@@ -1454,7 +1600,8 @@ function fighterArt(p,t,mirror) {
     ctx.transform(1,0,-.08*reach,1,0,0);
   }
   if (p.action==='hurt') ctx.rotate(-.12*Math.sin(Math.min(1,p.time/.24)*Math.PI));
-  if (p.action==='dash' || (p.action==='special' && p.hero.ability!=='mine')) {
+  if (p.wheel && frame>=17) wheelFlight(p,color);
+  else if (p.action==='dash' || (p.action==='special' && p.hero.ability!=='mine' && p.hero.ability!=='trump')) {
     glow(0,-78,123,color+'77');
     for (let i=1;i<=3;i++) {
       ctx.globalAlpha=.21/i;
@@ -1585,6 +1732,8 @@ function particles(effect) {
   ctx.globalAlpha=1-u;
   if (type.startsWith('tempo') || type.startsWith('sand')) {
     sandsEffect(effect,u,color);
+  } else if (type.startsWith('wheel') || type.startsWith('trump')) {
+    circusImpact(effect,u,color);
   } else if (type.startsWith('slide') || type.startsWith('mine')) {
     neonEffect(effect,u,color);
   } else if (type.startsWith('axe') || type.startsWith('harpoon')) {
@@ -2133,6 +2282,50 @@ function northWeather(stage,t,dx) {
   }
   ctx.restore();
 }
+function circusWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  ctx.save();
+  ctx.translate(-dx,0);
+  if (stage==='ring') {
+    // Moving pools of light on the boards and drifting gold dust.
+    for (const side of [-1,1]) {
+      const x=640+side*(295+228*Math.sin(t*.56));
+      const source=640-side*446;
+      ctx.fillStyle='#fff4c50d';ctx.beginPath();
+      ctx.moveTo(source,-10);ctx.lineTo(x+173,616);ctx.lineTo(x-173,616);ctx.fill();
+      ctx.fillStyle='#ffd57717';ctx.beginPath();ctx.ellipse(x,616,173,22,0,0,TAU);ctx.fill();
+    }
+    ctx.fillStyle='#ffe1a8bb';
+    for(let i=0;i<43;i++) {
+      const x=(i*587)%1550-135+28*Math.sin(i+1.05*t);
+      ctx.fillRect(x,(i*113+(25+i%17)*t)%575,2+i%3,3);
+    }
+  } else {
+    // Chasing bulbs use the ellipse of the wheel in the painted panorama.
+    ctx.translate(640,215);
+    glow(0,0,68,'#afeeff9c');
+    ctx.fillStyle='#fff6c8';
+    const step=Math.floor(t*6);
+    for (let n=0;n<12;n++) {
+      const a=TAU*(n*4+step)/48;
+      const x=Math.cos(a)*203,y=Math.sin(a)*198;
+      ctx.fillRect(x-3,y-3,6,6);
+    }
+    for(const side of [-1,1]) {
+      const phase=t*.42+(side<0 ? .6:0),u=phase%1;
+      const x=side*(386+Math.sin(Math.floor(phase)*37)*120),y=-124+65*Math.cos(Math.floor(phase)*19);
+      ctx.beginPath();
+      for(let i=0;i<21;i++) {
+        const a=TAU*i/21,r=126*(1-(1-u)**3),tail=r*(.66+.31*u);
+        ctx.moveTo(x+Math.sin(a)*r,y+Math.cos(a)*r+106*u*u);
+        ctx.lineTo(x+Math.sin(a)*tail,y+Math.cos(a)*tail+79*u*u);
+      }
+      ctx.globalAlpha=1-u;
+      ctx.lineWidth=2.6;ctx.strokeStyle=side<0?'#ffacbe':'#96eaff';ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
 function neonWeather(stage,t,dx) {
   if (reduceWharfMotion.matches) return;
   ctx.save();
@@ -2176,6 +2369,7 @@ function neonWeather(stage,t,dx) {
   ctx.restore();
 }
 function weather(stage,t,dx) {
+  if (stage==='ring' || stage==='carnival') return circusWeather(stage,t,dx);
   if (stage==='neon' || stage==='reactor') return neonWeather(stage,t,dx);
   if (stage==='fjord' || stage==='wolfhall') return northWeather(stage,t,dx);
   if (stage==='sungate' || stage==='clocktower') return sandsWeather(stage,t,dx);
@@ -2328,13 +2522,37 @@ function drawMeters(match,p,i,digits) {
 const meterShade=ctx.createLinearGradient(0,0,0,160);
 meterShade.addColorStop(0,'#040914fb');
 meterShade.addColorStop(1,'#04091400');
+const fightCueTime=.6;
+function paintMeterShade(g=ctx) {
+  g.fillStyle=meterShade;
+  g.fillRect(0,0,1280,160);
+}
+// The backdrop under the landscape meters never animates. Rasterize it once
+// at the actual HUD resolution. Nothing else (bars, icons, labels) is cached.
+let meterLayer;
+function shadeMeters() {
+  if (!phoneBattle.matches) return paintMeterShade();
+  const height=Math.ceil(canvas.height*160/720);
+  if (meterLayer?.width!==canvas.width || meterLayer.height!==height) {
+    const layer=document.createElement('canvas');
+    layer.width=canvas.width;
+    layer.height=height;
+    const g=layer.getContext('2d');
+    if (!g) return paintMeterShade();
+    g.scale(canvas.width/1280,canvas.height/720);
+    paintMeterShade(g);
+    layer.addEventListener('contextlost',()=>{if (meterLayer===layer) meterLayer=null;});
+    meterLayer=layer;
+  }
+  ctx.save();
+  ctx.resetTransform();
+  ctx.drawImage(meterLayer,0,0);
+  ctx.restore();
+}
 function hud(match,portrait,lens,height) {
   const hasBanner=portrait && match.f.some(p=>p.action==='special' && p.time<.61);
   // On phones in portrait, the DOM above the arena has room for full-size meters.
-  if (!portrait) {
-    ctx.fillStyle=meterShade;
-    ctx.fillRect(0,0,1280,160);
-  }
+  if (!portrait) shadeMeters();
   const digits=portrait ? 0:clamp(Math.ceil(14/Math.min(innerWidth/1280,innerHeight/720)),16,32);
   match.f.forEach((p,i)=>{
     if (!portrait) drawMeters(match,p,i,digits);
@@ -2350,7 +2568,7 @@ function hud(match,portrait,lens,height) {
   if (match.intro>0 || match.outro>0) {
     const intro=match.mode==='storm'?match.trial.title.toUpperCase():
       (match.mode==='survival'?'ВЫЖИВАНИЕ · ':'РАУНД ')+match.round;
-    const msg=match.intro>0 ? (match.intro>.6 ? intro:'БОЙ!'):
+    const msg=match.intro>0 ? (match.intro>fightCueTime ? intro:'БОЙ!'):
       (match.winner===-1 ? 'НИЧЬЯ':match.f[match.winner].hero.name.toUpperCase()+' ПОБЕЖДАЕТ');
     ctx.fillStyle='#04091495';
     const top=portrait?Math.round(height*.41-53):243;
@@ -2388,6 +2606,11 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
     if (p.mine) include(p.mine.x,mineSpec.radius);
     else if (p.action==='special' && p.hero.ability==='mine' && !p.struck)
       include(mineX(p.x,p.dir),mineSpec.radius);
+    if (p.trumpX!=null) {
+      include(p.trumpX,trumpSpec.radius+12);
+      peak=Math.max(peak,164);
+    }
+    if (p.wheel) peak=Math.max(peak,wheelSpec.peak*Math.sin(Math.PI*Math.min(.5,p.wheel.progress+.14)));
     include(p.harpoon?.x,72);
   }
   for (const bolt of match.bolts||[]) {
@@ -2415,6 +2638,8 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
   portraitCameras.set(match,{time:match.clock,fighters:match.f,height,width,focus:left+width/2});
   return {left,zoom:1280/width};
 }
+// Source Y where the far edge of the playable floor begins in each panorama.
+const boardEdges={ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
 function drawMatch(match,shake,portrait=false) {
   const height=portrait ? 1280*canvas.height/canvas.width:720;
   ctx.setTransform(canvas.width/1280,0,0,canvas.height/height,0,0);
@@ -2438,18 +2663,8 @@ function drawMatch(match,shake,portrait=false) {
   const bg=battleImage(stage.art);
   const dx=portrait && reduceWharfMotion.matches ? 0:(match.focus-640)*.21;
   if (stage.id==='wharf') wharfBackdrop(bg,match,dx,portrait);
-  else if (stage.id==='neon' || stage.id==='reactor') {
-    const edge=stage.id==='neon'?433:414;
-    ctx.drawImage(bg,0,0,bg.width,edge,-299-dx,-8,1878,584);
-    ctx.drawImage(bg,0,edge,bg.width,bg.height-edge,-299-dx,576,1878,152);
-  }
-  else if (stage.id==='fjord' || stage.id==='wolfhall') {
-    const edge=stage.id==='fjord'?428:464;
-    ctx.drawImage(bg,0,0,bg.width,edge,-299-dx,-8,1878,584);
-    ctx.drawImage(bg,0,edge,bg.width,bg.height-edge,-299-dx,576,1878,152);
-  }
-  else if (stage.id==='sungate' || stage.id==='clocktower') {
-    const edge=stage.id==='sungate'?510:491;
+  else if (boardEdges[stage.id]) {
+    const edge=boardEdges[stage.id];
     ctx.drawImage(bg,0,0,bg.width,edge,-299-dx,-8,1878,584);
     ctx.drawImage(bg,0,edge,bg.width,bg.height-edge,-299-dx,576,1878,152);
   }
@@ -2486,6 +2701,7 @@ function drawMatch(match,shake,portrait=false) {
   for (const p of match.f) {
     const tint=p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color;
     if (p.action==='special' && p.hero.ability==='slide') slideTrail(p,tint);
+    if (p.trumpX!=null) trumpField(p,tint);
     if (p.mine || (p.action==='special' && p.hero.ability==='mine' && !p.struck)) mineArt(p,tint);
     if (p.action==='special' && p.hero.ability==='forgeHammer' && !p.struck) hammerZone(p,tint);
     if (p.action==='special' && (p.hero.ability==='tempo' || p.hero.ability==='hourglass')) sandsTell(p,tint);
@@ -2516,6 +2732,7 @@ function drawMatch(match,shake,portrait=false) {
   for (const p of match.f) {
     if (p.hero.ability==='aegis' && p.action==='special' && !p.struck)
       sunShield(p,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
+    if (p.trumpX!=null) fallingTrump(p,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
     if (p.sandTime>0) sandClock(p);
     if (p.rootTime>0) bindVines(p);
     if (p.harpoon) harpoonLine(p,pose(p,match.clock)[0],p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
