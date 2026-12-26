@@ -69,7 +69,7 @@ let sceneLine=0,ending=-1,previousDialog='',loadToken=0;
 let run=null;
 const inputs=[{},{}], fingers=new Map();
 const heldKeys=new Set();
-let stick=null;
+let stick=null,arrowTap=null;
 const taps=[{},{}];
 let cancelledOpening=false;
 function clearInput() {
@@ -79,6 +79,7 @@ function clearInput() {
   taps[0]={};
   taps[1]={};
   resetStick();
+  clearArrowTap();
   fingers.clear();
   heldKeys.clear();
   for (const p of match?.f||[]) {
@@ -412,7 +413,10 @@ for (const type of ['pointerup','pointercancel','lostpointercapture']) game.addE
 window.addEventListener('blur',()=>endDrag());
 displayLayout();
 function padTools() {
-  return btn('layout','Раскладка',false,'controls')+(save.padStick===true ? btn('stickOptions','Отклик'):'');
+  const layout=btn('layout','Раскладка',false,'controls');
+  if (save.padStick===true) return layout+btn('stickOptions','Отклик');
+  return `<label class="doubleTapOption"><span>Рывок двойным тапом<small>Дважды нажми одну стрелку</small></span>
+    <input type="checkbox" data-option="doubleTap" ${save.doubleTap===true?'checked':''}></label>`+layout;
 }
 function settings() {
   const returnFromAttacks=dialog==='attackBuffer';
@@ -1465,7 +1469,7 @@ game.addEventListener('input',event=>{
   } else if (key==='padRepeat') {
     $('.stickDemo .joystick').onresize();
     persist();
-  } else if (['eco','shake','vibration','padSlide','padEdge','dashBuffer'].includes(key)) persist();
+  } else if (['eco','shake','vibration','padSlide','padEdge','dashBuffer','doubleTap'].includes(key)) persist();
   else refreshSound();
 });
 // A tap during the visible “БОЙ!” cue starts the trial on the first active tick.
@@ -1481,6 +1485,8 @@ function cancelPrime() {
   cancelledOpening=!!inputs[0].special;
 }
 function keyState(side,action,down,pointerId) {
+  if (arrowTap && !side && down && (['dash','jump','block'].includes(action) ||
+      (pointerId==null && (action==='left' || action==='right')))) clearArrowTap();
   if (!down && (heldKeys.has(mappings[side][actions.indexOf(action)]) ||
       Array.from(fingers.values()).some(pair=>pair[0]===side && pair.includes(action)))) return;
   // A release and the next press can fall between two simulation ticks.
@@ -1743,6 +1749,49 @@ function steerStick(keys,x) {
     keyState(0,direction,true);
   }
 }
+// Commit on the second release. Both presses must be deliberate short taps,
+// so holding an arrow to walk or sliding to another control never dashes.
+function clearArrowTap() {
+  arrowTap?.button.classList.remove('tapReady');
+  arrowTap=null;
+}
+function arrowAvailable(p) {
+  const input=inputs[0];
+  return !match.done && match.intro<=0 && match.outro<=0 && p.hp>0 && !p.rootTime && !p.stun &&
+    !input.block && !input.jump && !input.dash && !taps[0].block && !taps[0].jump && !taps[0].dash;
+}
+function startArrowTap(event,button) {
+  const last=arrowTap;
+  clearArrowTap();
+  const p=match.f[0];
+  if (event.pointerType!=='touch' || inputs[0].left || inputs[0].right || !arrowAvailable(p) ||
+      !button.contains(document.elementFromPoint(event.clientX,event.clientY))) return;
+  const repeat=last?.end!=null && last.button===button && last.fighter===p &&
+    event.timeStamp>=last.end && event.timeStamp-last.end<=240;
+  arrowTap={button,fighter:p,repeat,id:event.pointerId,start:event.timeStamp,x:event.clientX,y:event.clientY};
+}
+function arrowMoved(event) {
+  return Math.hypot(arrowTap.x-event.clientX,arrowTap.y-event.clientY)>12;
+}
+function endArrowTap(event) {
+  const tap=arrowTap;
+  if (event.type!=='pointerup' || event.timeStamp<tap.start || event.timeStamp-tap.start>170 || arrowMoved(event) ||
+      tap.fighter!==match.f[0] || !arrowAvailable(tap.fighter) ||
+      !tap.button.contains(document.elementFromPoint(event.clientX,event.clientY))) return clearArrowTap();
+  if (!tap.repeat) {
+    tap.id=null;
+    tap.end=event.timeStamp;
+    tap.button.classList.add('tapReady');
+    return;
+  }
+  clearArrowTap();
+  const heading=tap.button.dataset.control==='left'?-1:1;
+  if (dashBufferOn()) requestDash(heading,null);
+  else {
+    taps[0].dash=true;
+    taps[0].dashDirection=heading;
+  }
+}
 game.addEventListener('pointerdown',event=>{
   // Browsers do not emit a click for the second finger while the first holds a pad.
   if (event.pointerType==='touch' && !event.isPrimary && !dialog && event.target.closest('[data-do="pause"]')) {
@@ -1769,6 +1818,8 @@ game.addEventListener('pointerdown',event=>{
   enableSound();
   button.setPointerCapture(event.pointerId);
   const pair=[Number(button.dataset.side),button.dataset.control];
+  if (save.doubleTap===true && save.padStick!==true && mode!=='versus' &&
+      (pair[1]==='left' || pair[1]==='right')) startArrowTap(event,button);
   fingers.set(event.pointerId,pair);
   keyState(...pair,true,event.pointerId);
 });
@@ -1840,6 +1891,7 @@ game.addEventListener('pointermove',event=>{
     return slideAttack(event,pair);
   }
   if (!['left','right'].includes(pair[1])) return;
+  if (arrowTap?.id===event.pointerId && arrowMoved(event)) clearArrowTap();
   const el=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-control]');
   if (!el || Number(el.dataset.side)!==pair[0]) return;
   const action=el.dataset.control;
@@ -1870,6 +1922,7 @@ function releaseControl([side,...keys],discardTap) {
 function release(event) {
   const pair=fingers.get(event.pointerId);
   fingers.delete(event.pointerId);
+  if (arrowTap?.id===event.pointerId) endArrowTap(event);
   // Sliding back to movement releases the virtual dash key, not the command.
   // Keep its owner through direction changes until that pointer ends or cancels.
   if (pair && match.f[0].dashPointer===event.pointerId) {
