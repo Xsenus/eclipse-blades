@@ -1171,7 +1171,7 @@ function cancelPrime() {
   // its last owner releases it, even when the shield is released first.
   cancelledOpening=!!inputs[0].special;
 }
-function keyState(side,action,down) {
+function keyState(side,action,down,pointerId) {
   if (!down && (heldKeys.has(mappings[side][actions.indexOf(action)]) ||
       Array.from(fingers.values()).some(pair=>pair[0]===side && pair.includes(action)))) return;
   // A release and the next press can fall between two simulation ticks.
@@ -1183,7 +1183,7 @@ function keyState(side,action,down) {
   if (down && inputs[side][action] && strikeKeys.includes(action)) return;
   inputs[side][action]=down;
   if (down && match.intro<=0 && match.outro<=0) {
-    if (!side && action==='dash' && dashBufferOn()) requestDash();
+    if (!side && action==='dash' && dashBufferOn()) requestDash(0,pointerId);
     else {
       if (!side && match.f[0].nextDash && action!=='left' && action!=='right') match.f[0].nextDash=0;
       taps[side][action]=true;
@@ -1304,7 +1304,7 @@ function moveStick(event) {
       if (canPrimeSpecial()) cancelPrime();
       swipe.action=jump?'jump':'dash';
       if (match.intro<=0 && match.outro<=0) {
-        if (!jump && dashBufferOn()) return requestDash(Math.sign(x));
+        if (!jump && dashBufferOn()) return requestDash(Math.sign(x),event.pointerId);
         if (jump && match.f[0].nextDash) match.f[0].nextDash=0;
         taps[0][swipe.action]=true;
         // A finger can lift or recenter before the buffered action executes.
@@ -1321,7 +1321,7 @@ function moveStick(event) {
     const button=document.elementFromPoint(event.clientX,event.clientY)?.closest('.solo .jump,.solo .dash');
     if (button && !keys.includes('jump') && !keys.includes('dash')) {
       keys.push(button.dataset.control);
-      keyState(0,button.dataset.control,true);
+      keyState(0,button.dataset.control,true,event.pointerId);
     }
     return;
   }
@@ -1383,7 +1383,7 @@ game.addEventListener('pointerdown',event=>{
   button.setPointerCapture(event.pointerId);
   const pair=[Number(button.dataset.side),button.dataset.control];
   fingers.set(event.pointerId,pair);
-  keyState(...pair,true);
+  keyState(...pair,true,event.pointerId);
 });
 function canSlide(action) {
   return action==='block' || strikeKeys.includes(action);
@@ -1425,7 +1425,7 @@ game.addEventListener('pointermove',event=>{
   if (event.pointerType==='touch' && mode!=='versus' && (action==='jump' || action==='dash')) {
     if (!pair[2]) {
       pair.push(action);
-      keyState(pair[0],action,true);
+      keyState(pair[0],action,true,event.pointerId);
     }
     return;
   }
@@ -1442,20 +1442,22 @@ function releaseControl([side,...keys],discardTap) {
       delete taps[side][action];
       const p=match.f[side];
       if (p.buffer===action && strikeKeys.includes(action)) p.buffer='';
-      if (action==='dash' && p.nextDash) p.nextDash=0;
     }
   }
 }
 function release(event) {
   const pair=fingers.get(event.pointerId);
   fingers.delete(event.pointerId);
+  // Sliding back to movement releases the virtual dash key, not the command.
+  // Keep its owner through direction changes until that pointer ends or cancels.
+  if (pair && match.f[0].dashPointer===event.pointerId) {
+    if (event.type!=='pointerup') match.f[0].nextDash=0;
+    match.f[0].dashPointer=null;
+  }
   if (stick?.id===event.pointerId) {
     const action=stick.swipe?.action;
     if (event.type!=='pointerup' && action) {
-      if (action==='dash') {
-        delete taps[0].dashDirection;
-        if (match.f[0].nextDash) match.f[0].nextDash=0;
-      }
+      if (action==='dash') delete taps[0].dashDirection;
       if (!inputs[0][action]) delete taps[0][action];
     }
     resetStick();
@@ -1596,14 +1598,15 @@ function dashBufferOn() {
 function dashWindow(p) {
   const attack=attackFor(p),limit=.15+1e-9;
   return !match.done && match.intro<=0 && match.outro<=0 && p.hp>0 && !p.stun && !p.rootTime &&
-    !inputs[0].block && !inputs[0].jump && !taps[0].block && !taps[0].jump &&
+    !inputs[0].block && (!inputs[0].jump || p.y>0) && !taps[0].block && !taps[0].jump &&
     p.action!=='hurt' && p.action!=='dash' && p.action!=='special' && p.cooldown<=limit &&
     (!attack || (p.time>=attack.wind && attack.end-p.time<=limit));
 }
-function requestDash(heading) {
+function requestDash(heading,pointerId) {
   const p=match.f[0],input=inputs[0];
   if (!dashWindow(p)) return;
   p.buffer='';
+  p.dashPointer=pointerId;
   p.nextDash=heading || Number(!!input.right)-Number(!!input.left) || p.dir;
 }
 function playerControls(side,attack,withTaps) {
@@ -1621,7 +1624,7 @@ function playerControls(side,attack,withTaps) {
       // Magn and Zar wait for a real release after a cast. Sending a fake
       // release here could let a held special fire again after the dash.
       const special=input.special && (p.hammerLatched || p.tempoDown);
-      return {...input,light:false,heavy:false,special,dash:ready,dashDirection:heading};
+      return {...input,light:false,heavy:false,special,jump:false,dash:ready,dashDirection:heading};
     }
     // Holding the button cannot renew a rejected, cancelled or spent tap.
     if (input.dash) input={...input,dash:false};

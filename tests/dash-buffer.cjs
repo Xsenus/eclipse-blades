@@ -117,6 +117,40 @@ const {chromium}=require('playwright');
       console.log('Multitouch, direction lock, cue and safe areas OK',screen[0],screen[1]);
     }
 
+    // A held jump is not a new jump edge. Keep one finger on jump and
+    // dash with a second finger after leaving the ground.
+    await p.evaluate(()=>{setup(0);});
+    const jump=await finger('jump');
+    await touch('touchStart',jump);
+    assert.equal((await check(4)).action,'jump');
+    await touch('touchStart',jump,await finger('dash',2));
+    assert.equal((await check()).action,'dash');
+    await touch('touchEnd');
+
+    // Slide from a direction to dash and back to another direction. The
+    // captured pointer still owns cancellation even after changing arrows.
+    async function slideBack() {
+      for (const end of ['touchEnd','touchCancel']) {
+        await p.evaluate(()=>{setup(.1);});
+        await touch('touchStart',await finger('left'));
+        await touch('touchMove',await finger('dash'));
+        assert.equal((await check()).queued,-1);
+        await touch('touchMove',await finger('right'));
+        assert.equal((await check()).queued,-1);
+        assert.ok(await p.evaluate(()=>inputs[0].right && !inputs[0].dash));
+        await touch(end);
+        const state=await check(12);
+        assert.equal(state.action,end==='touchEnd'?'dash':'idle');
+        if (end==='touchEnd') assert.equal(state.heading,-1);
+      }
+    }
+    await slideBack();
+    await tap('pause');await tap('settings');
+    await option('padStick').tap();
+    await p.locator('.settings .bar.gold').tap();await p.locator('.pause .bar.gold').tap();
+    await slideBack();
+    console.log('Held jump into air dash, return to arrows and non-gesture stick, pointer cancellation OK');
+
     for (const cancel of ['block','pointercancel','pause','rotate']) {
       await p.evaluate(()=>{setup();});
       const dash=await finger('dash');
@@ -131,7 +165,7 @@ const {chromium}=require('playwright');
       assert.equal(state.action,'idle',cancel);
     }
     await tap('pause');await tap('settings');
-    for (const key of ['padMirror','padStick','padGestures','padFloating']) await option(key).tap();
+    for (const key of ['padMirror','padGestures','padFloating']) await option(key).tap();
     await p.locator('.settings .bar.gold').tap();await p.locator('.pause .bar.gold').tap();
     const stick=await finger('joystick'),box=await pad('joystick').boundingBox();
     assert.ok(stick.x>844/2);
