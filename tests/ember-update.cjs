@@ -1,6 +1,7 @@
 'use strict';
 // Upgrade an installed build using the actual manifests of both releases.
-// Use FROM_GUIDE=1, FROM_KITCHEN=1, FROM_TOYBOX=1, FROM_NOCTURNE=1, FROM_STREET=1, FROM_NILE=1, FROM_OLYMPUS=1, FROM_WEST=1, FROM_DRAGON=1, FROM_ORBIT=1, FROM_DEPTHS=1, FROM_HUNT=1, FROM_FLEET=1, FROM_FOX=1, FROM_STEAM=1, FROM_CIRCUS=1, FROM_NEON=1, FROM_NORTH=1, FROM_SANDS=1 or FROM_EMBER=1 to exercise the next release in the same harness.
+// FROM_PRISM=1 upgrades the single recording to the three-slot release.
+// Use FROM_<ID>=1 for another entry below. The default starts with SKY.
 // Requires Git history. The server only serves resources listed by the game.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -10,6 +11,7 @@ const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),prefix='/eclipse-blades/';
 const upgrades=[
+  ['prism','bbeff3eeb20c7195365cb18281b55f38fa547504',55,{spark:2,spice:2,stir:2,heat:1,facet:2,tumble:2,gleam:1},'prism','ameta','geode'],
   ['guide','7c8d39766e8bdfd19f08fc79a1c2a19a9352c5f8',53,{spark:2,leap:2,spice:2,stir:2,heat:1},'prism','ameta','geode'],
   ['kitchen','9e545b7fd6f79fb8f26d85e3ff7464ecf144b011',53,{spark:2,leap:2,spice:2,stir:2,heat:1},'kitchen','rosa','bistro'],
   ['toybox','7d12ff502fdc637b39e70c144b34bce5bb9079dd',51,{spark:2,bigtop:2,aftershock:2,mural:2,boxing:2,followup:1,bats:2,ruins:2,drain:1,windup:2,punch:2,leap:1},'kitchen','rosa','bistro'],
@@ -35,6 +37,7 @@ const upgrades=[
 const [selected,previous,count,progress,next,hero,stage]=upgrades.find(([id])=>
   process.env['FROM_'+id.toUpperCase()]==='1') || upgrades.at(-1);
 const priorRoute=selected==='guide'?'kitchen':selected;
+const slots=selected==='prism';
 const before=file=>execFileSync('git',['show',previous+':'+file],{cwd:root,maxBuffer:16*1024*1024});
 const after=file=>fs.readFileSync(path.join(root,file));
 const previousPack=JSON.parse(before('offline.json')),currentPack=JSON.parse(after('offline.json'));
@@ -63,6 +66,15 @@ const server=http.createServer((req,res)=>{
     const errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     const tap=id=>p.locator('[data-do="'+id+'"]').first().tap();
+    // Both builds have 55 heroes. Check which script the worker served.
+    const reloadPack=async pack=>{
+      if (!slots) return p.reload();
+      const [app]=await Promise.all([
+        p.waitForResponse(r=>new URL(r.url()).pathname===prefix+'app.js'),p.reload()
+      ]);
+      assert.ok(app.fromServiceWorker());
+      assert.equal(app.headers()['x-eclipse-hash'],pack.files.find(f=>f.url==='app.js').hash);
+    };
     const install=async label=>{
       await tap('offline');
       const button=p.locator('[data-do="offline:save"]');
@@ -78,17 +90,26 @@ const server=http.createServer((req,res)=>{
       save.padStick=true;
       save.padSlide=true;
       if (selected==='olympus') save.jumpBuffer=true;
+      if (selected==='prism') {
+        save.started=true;
+        save.chapter=2;
+        save.resume={chapter:2,chapterId:chapters[2].id,line:2,battle:false};
+        save.records=[3,6,4];
+      }
       persist();
     },{selected:priorRoute,progress});
     // The previous release can already record a take. Make it with touch
     // before installing, then compare every step after the offline upgrade.
     let original;
-    if (selected==='guide') {
+    const story=()=>p.evaluate(()=>[save.started,save.chapterId,save.resume,save.records]);
+    const checkpoint=slots && await story();
+    if (selected==='guide' || slots) {
       await p.evaluate(()=>{location.hash='#training/record';});
       await tap('newRecord');
       await p.locator('.pad0 .light').tap();
       await p.waitForFunction(()=>save.recordTape?.length===480);
       original=await p.evaluate(()=>[save.recordTape,save.lastTraining]);
+      assert.equal(await p.evaluate(()=>recordingInput(save.recordTape[0]).light),true);
       await tap('pause');await tap('home');
     }
     await install('сохранить');
@@ -96,7 +117,7 @@ const server=http.createServer((req,res)=>{
     assert.equal(downloads.length,previousPack.files.length);
     downloads.length=0;
     revision=currentPack;
-    await p.reload();
+    await reloadPack(previousPack);
     await p.waitForSelector('html.packUpdate');
     assert.equal(await p.evaluate(()=>heroes.length),count);
     assert.deepEqual(downloads,[]);
@@ -105,9 +126,10 @@ const server=http.createServer((req,res)=>{
     await Promise.all([p.waitForEvent('load'),p.locator('.packBody [data-do="close"]').tap()]);
     online=false;
     await p.context().setOffline(true);
-    await p.reload();
+    await reloadPack(currentPack);
     await tap('storm');
     assert.deepEqual(await p.evaluate(()=>[route.id,save.storm,save.padStick,save.padSlide]),[priorRoute,progress,true,true]);
+    if (slots) assert.match(await p.locator('.starCount').innerText(),/2\s*\/\s*3/);
     if (selected==='olympus') {
       assert.equal(await p.evaluate(()=>save.jumpBuffer),true);
       await tap('home');
@@ -126,7 +148,7 @@ const server=http.createServer((req,res)=>{
     await p.waitForFunction(()=>view==='fight' && match.clock>0);
     assert.deepEqual(await p.evaluate(()=>[match.f[0].hero.id,arenas[match.arena].id,ready(art[match.f[0].hero.sheet]),ready(art[arenas[match.arena].art])]),
       [hero,stage,true,true]);
-    if (priorRoute==='kitchen') {
+    if (priorRoute==='kitchen' || slots) {
       await tap('pause');await tap('home');
       if (original) {
         assert.deepEqual(await p.evaluate(()=>[save.recordTape,save.lastTraining]),original);
@@ -136,11 +158,35 @@ const server=http.createServer((req,res)=>{
         await p.locator('.pad0 .light').tap();
         await p.waitForFunction(()=>save.recordTape?.length===480);
       }
-      await p.reload();
+      await reloadPack(currentPack);
       await tap('training');await tap('trainingReplay');
       await p.waitForFunction(()=>match?.recordPhase==='play' && match.f[0].hp<100);
       assert.deepEqual(await p.evaluate(()=>[match.f[1].hero.id,save.storm,save.padStick,save.padSlide]),['shen',progress,true,true]);
       console.log(original?'Pre-upgrade recording preserved and replayed offline':'Recorded and replayed after an offline reload');
+      if (slots) {
+        const [first,{player,enemy,stage}]=original;
+        const setup=()=>p.evaluate(()=>[match.f[0].hero.id,match.f[1].hero.id,arenas[match.arena].id]);
+        assert.deepEqual(await setup(),[player,enemy,stage]);
+        assert.deepEqual(await p.evaluate(()=>[match.recordSlot,match.recordTape,!!save.recordTape2]),[0,first,false]);
+        await tap('recording');
+        await tap('recordSlot:1');
+        await tap('newRecord');
+        await p.waitForFunction(()=>match.recordPhase==='wait' && !dialog);
+        await p.locator('.pad0 .heavy').tap();
+        await p.waitForFunction(()=>save.recordTape2?.length===480);
+        const second=await p.evaluate(()=>save.recordTape2);
+        assert.notDeepEqual(second,first);
+        assert.equal(await p.evaluate(()=>recordingInput(save.recordTape2[0]).heavy),true);
+        assert.deepEqual(await p.evaluate(()=>[save.recordSlot,save.lastTraining.recordSlot,save.recordTape]),[1,1,first]);
+        await reloadPack(currentPack);
+        await tap('training');await tap('trainingReplay');
+        await p.waitForFunction(()=>match?.recordPhase==='play' && match.f[0].hp<100);
+        assert.deepEqual(await setup(),[player,enemy,stage]);
+        assert.deepEqual(await p.evaluate(()=>[navigator.onLine,save.recordSlot,match.recordSlot,save.recordTape,
+          save.recordTape2,match.recordTape,save.storm,save.trialRoute]),[false,1,1,first,second,second,progress,priorRoute]);
+        assert.deepEqual(await story(),checkpoint);
+        console.log('Offline second take replayed with the original fighters. First take, stars and campaign intact.');
+      }
     }
     assert.deepEqual(errors,[]);
     console.log(selected+' → current, old stars, joystick and offline fight OK.',
