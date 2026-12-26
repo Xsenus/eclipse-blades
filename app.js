@@ -296,17 +296,18 @@ function settings() {
     ${btn('layout','Раскладка',false,'controls')}
     </div></div><div class="settingsFooter">
       <button class="bufferSetting" data-do="attackBuffer">
-        <span>Буфер удара<small>${bufferLabel(save.attackBuffer)}</small></span>${icon('arrow')}
+        <span>Атаки и блок<small>Свайп и буфер</small></span>${icon('arrow')}
       </button>
       ${btn('close','Готово',true)}
     </div>`);
 }
-function bufferLabel(ms) {
-  return bufferChoices.get(ms)+(ms?' · '+ms+' мс':'');
-}
 function bufferSettings() {
-  panel('attackBuffer','Буфер удара',`
-    <p>Выбери, насколько заранее можно нажать кнопку следующего удара или спецприёма.</p>
+  panel('attackBuffer','Атаки и блок',`
+    <label class="slideOption">
+      <span>Скольжение<small>Для смены атаки или блока доведи палец до центра другой кнопки.</small></span>
+      <input type="checkbox" data-option="padSlide" ${save.padSlide===true?'checked':''}>
+    </label>
+    <p><strong>Буфер удара</strong> позволяет нажать кнопку следующего удара или спецприёма заранее.</p>
     <div class="bufferChoices" role="group" aria-label="Насколько рано можно нажать">
       ${[...bufferChoices].map(([ms,label])=>
         `<button data-do="buffer:${ms}" aria-pressed="${ms===save.attackBuffer}">
@@ -506,8 +507,14 @@ function stormMenu() {
       <span class="bonus ${grade(t)===2?'earned':''}">${icon('star')}${t.goal}</span>
     </button>`;
   }).join('');
-  const tabs=trialRoutes.map(r=>`<button data-do="route:${r.id}" aria-pressed="${route===r}" aria-label="${r.title}">
-    <span>${r.title}</span><span class="compactRoute">${r.short}</span></button>`).join('');
+  const tabs=trialRoutes.map(r=>{
+    const earned=r.stages.filter(t=>grade(t)===2).length;
+    const marks=r.stages.map(t=>`<i class="${grade(t)===2?'earned':grade(t)?'won':''}">${icon('star')}</i>`).join('');
+    return `<button data-do="route:${r.id}" aria-pressed="${route===r}"
+      aria-label="${r.title}, звёзд ${earned} из ${r.stages.length}">
+      <span>${r.title}</span><span class="compactRoute">${r.short}</span>
+      <span class="routeProgress" aria-hidden="true">${marks}</span></button>`;
+  }).join('');
   change('storm',`<header>${roundBtn('home','Главное меню','back')}
     <div role="group" aria-label="Испытания" class="routeTabs">${tabs}</div>
     </header>
@@ -569,7 +576,14 @@ function select() {
   const profile=$('.profile img');
   portraitTimer=setTimeout(()=>{profile.src='assets/'+hero.portrait+'.webp';},150);
 }
-const portraitSizes=new Map();
+// Direct starts (campaign, trials, survival) may never open the roster.
+// Widths of the shipped previews are checked against the files by direct-fight.
+// An unknown portrait uses its full image until the roster supplies its size.
+const portraitSizes=new Map([
+  ...['p0','p1','p2','p3','p4','p5','p6','p7','p8','p9','p10'].map(key=>[key,216]),
+  ...['p11','p12','p13','p14','p15','p16'].map(key=>[key,184]),
+  ...['p17','p18','p19','p20','p21','p22'].map(key=>[key,208])
+]);
 function fighterArtKeys() {
   // Allow for a rotation, the 16px canvas grid and the 500/504 portrait crop.
   // The 189-unit special banner needs more detail than either player's HUD.
@@ -578,7 +592,10 @@ function fighterArtKeys() {
   const required=Math.max(landscape,720*1.25)*189/1280*504/500;
   return ids.flatMap(id=>{
     const {sheet,portrait}=heroes[id];
-    const small=smallDisplay.matches && portraitSizes.get(portrait)>=required;
+    // Reuse an existing full portrait, e.g. a rival on a trial card, instead
+    // of downloading its thumbnail as well. Rematches keep the same choice.
+    const full=art[portrait] || document.querySelector('img[src="assets/'+portrait+'.webp"]');
+    const small=!full && smallDisplay.matches && portraitSizes.get(portrait)>=required;
     return [sheet,small?'thumbs/'+portrait:portrait];
   });
 }
@@ -774,9 +791,9 @@ function nextOpponent() {
   launch();
 }
 async function launch() {
+  const sprites=new Set([arenas[arena].art,...fighterArtKeys()]);
   change('loading',`<div class="loadingText">${emblem}<h2>${arenas[arena].name}</h2><p>Подготовка арены…</p></div>`);
   const token=loadToken;
-  const sprites=new Set([arenas[arena].art,...fighterArtKeys()]);
   // Release old atlases before loading the next opponent in a long session.
   // A rematch reuses every image. The browser manages its own HTTP cache.
   keepArt(sprites);
@@ -1029,7 +1046,7 @@ game.addEventListener('input',event=>{
   if (['padSize','padMirror','padStick','padGestures'].includes(key)) {
     applyPadOptions();
     persist();
-  } else if (['eco','shake','vibration'].includes(key)) persist();
+  } else if (['eco','shake','vibration','padSlide'].includes(key)) persist();
   else refreshSound();
 });
 function keyState(side,action,down) {
@@ -1220,10 +1237,39 @@ game.addEventListener('pointerdown',event=>{
   fingers.set(event.pointerId,pair);
   keyState(...pair,true);
 });
+function canSlide(action) {
+  return action==='block' || strikeKeys.includes(action);
+}
+function slideAttack(event,pair) {
+  const {clientX:x,clientY:y}=event;
+  const target=document.elementFromPoint(x,y)?.closest('#pads [data-control]');
+  if (!target || Number(target.dataset.side)!==pair[0]) return;
+  const action=target.dataset.control;
+  if (action===pair[1] || !canSlide(action)) return;
+
+  // Stay on the old control across gaps and along the rim. Use the actual
+  // on-screen circle after resizing, mirroring or moving a thumb group.
+  const r=target.getBoundingClientRect();
+  const dx=x-r.left-r.width/2,dy=y-r.top-r.height/2;
+  if (Math.hypot(dx,dy)>Math.min(r.width,r.height)*.34) return;
+
+  switchFinger(event.pointerId,pair,action);
+}
+function switchFinger(id,pair,action) {
+  // Keep capture on the original element. Move just this finger's ownership
+  // before releasing, so another finger or the keyboard can keep holding.
+  fingers.set(id,[pair[0],action]);
+  releaseControl(pair,true);
+  keyState(pair[0],action,true);
+}
 game.addEventListener('pointermove',event=>{
   if (stick?.id===event.pointerId) return moveStick(event);
   const pair=fingers.get(event.pointerId);
-  if (!pair || !['left','right'].includes(pair[1])) return;
+  if (!pair) return;
+  if (save.padSlide===true && event.pointerType==='touch' && canSlide(pair[1])) {
+    return slideAttack(event,pair);
+  }
+  if (!['left','right'].includes(pair[1])) return;
   const el=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-control]');
   if (!el || Number(el.dataset.side)!==pair[0]) return;
   const action=el.dataset.control;
@@ -1238,9 +1284,7 @@ game.addEventListener('pointermove',event=>{
   if (action!=='left' && action!=='right') return;
   if (pair[2]) releaseControl([pair[0],pair.pop()],true);
   if (action===pair[1]) return;
-  fingers.set(event.pointerId,[pair[0],action]);
-  releaseControl(pair,true);
-  keyState(pair[0],action,true);
+  switchFinger(event.pointerId,pair,action);
 });
 function releaseControl([side,...keys],discardTap) {
   // keyState keeps an action held if another finger or a keyboard key owns it.
@@ -1318,7 +1362,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    const powers={tempo:'Нажми ещё раз на ×2',harpoon:'Подтяни соперника гарпуном',icebreaker:'Попади Ледоколом'};
+    const powers={tempo:'Нажми ещё раз на ×2',harpoon:'Подтяни соперника гарпуном',icebreaker:'Попади Ледоколом',
+      slide:'Попади подкатом',mine:'Подорви мину под соперником'};
     const text=step.goal==='power' ? powers[match.f[0].hero.ability]||step.text:step.text;
     lesson.innerHTML=`<b>${index+1}/${lessons.length}</b>${keys}<span>${text}</span>`;
     if (lesson.dataset.goal==='parry' && step.goal==='power') {

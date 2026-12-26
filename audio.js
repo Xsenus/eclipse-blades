@@ -120,6 +120,61 @@ function sound(name) {
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
       break;
+    case 'slideWind':
+      // Engage the clutch, then spin the motor up before the low dash.
+      tone('noise',4750,670,.063,.27,0,0,.003);
+      tone('triangle',86,721,.186,.221,.005,0,.056);
+      tone('sine',316,2200,.145,.086,.043,.18,.076);
+      break;
+    case 'slideRush':
+      tone('triangle',513,93,.304,.206,0,0,.016);
+      tone('noise',3940,268,.338,.364,0,-.28,.035);
+      tone('noise',1740,5340,.186,.212,.061,.29,.067);
+      for (const t of [.103,.157,.194]) tone('noise',5310,1560,.06,.197,t,0,.003);
+      break;
+    case 'slideSlip':
+      // A thin passing whistle, distinct from both a hit and a parry.
+      tone('noise',4410,1390,.176,.248,0,.52,.029);
+      tone('sine',2800,770,.129,.136,.006,-.41,.035);
+      tone('sine',2280,590,.115,.107,.042,.41,.027);
+      break;
+    case 'slideHit':
+      // The bright cutting edge trails the normal impact.
+      tone('triangle',2050,138,.183,.19,0,0,.004);
+      tone('noise',6810,1700,.162,.345,.012,.21,.006);
+      tone('sine',3620,2250,.208,.087,.024,-.28,.003);
+      tone('sine',1620,410,.227,.148,.035,0,.009);
+      break;
+    case 'mineWind':
+      // Rising charge with a pair of relay clicks.
+      tone('noise',2550,880,.086,.205,0,0,.004);
+      tone('noise',2880,980,.066,.19,.054,0,.003);
+      tone('triangle',126,375,.293,.168,.006,0,.103);
+      tone('sine',810,2730,.218,.091,.078,0,.122);
+      break;
+    case 'mineDrop':
+      tone('sine',232,68,.204,.242,0,0,.004);
+      tone('noise',1960,275,.131,.292,.004,0,.003);
+      for (const [t,pan] of [[.044,-.22],[.083,.22]]) {
+        tone('triangle',963,516,.088,.141,t,pan,.003);
+        tone('noise',3530,1210,.079,.221,t,pan,.004);
+      }
+      break;
+    case 'mineArmed':
+      // A short, high double pulse also cuts through an immediate discharge.
+      for (const t of [0,.067]) {
+        tone('sine',1710,1560,.056,.194,t,0,.005);
+        tone('sine',3420,3120,.051,.068,t,0,.004);
+      }
+      break;
+    case 'mineBurst':
+      tone('triangle',157,31,.398,.266,0,0,.009);
+      tone('noise',2140,183,.318,.32,0,0,.013);
+      for (const [t,pan] of [[.013,-.36],[.058,.39],[.089,-.18],[.163,.27]]) {
+        tone('noise',7100,760,.122,.297,t,pan,.002);
+        tone('triangle',2790,132,.053,.116,t,pan,.002);
+      }
+      break;
     case 'harpoonWind':
       // The catch clicks shut, then a short creak as the line tightens.
       tone('noise',5600,920,.069,.28,0,0,.003);

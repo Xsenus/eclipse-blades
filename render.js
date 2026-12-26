@@ -124,6 +124,8 @@ const sheetImage=hero=>battleImage(hero.sheet);
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  kira:[[107,82],[106,84],[118,81],[104,56],[75,57],[129,65],[130,124],[106,28],[76,25],[88,145],[131,89],[99,89],[59,104],[93,145],[44,105],[24,68],[51,91],[82,120],[140,123],[132,34]],
+  volt:[[114,79],[110,81],[129,80],[108,52],[73,50],[136,63],[132,126],[106,24],[79,22],[88,142],[132,84],[107,84],[59,93],[97,140],[55,96],[35,64],[84,58],[26,50],[138,74],[77,57]],
   siv:[[109,79],[107,81],[122,79],[112,52],[82,50],[138,62],[136,123],[111,23],[80,21],[96,144],[132,85],[106,84],[119,69],[97,144],[49,103],[34,61]],
   ulf:[[113,79],[111,79],[131,79],[109,49],[82,43],[134,61],[134,125],[109,16],[78,10],[102,141],[132,89],[104,82],[113,70],[112,141],[133,56],[133,61]],
   zar:[[114,78],[111,77],[129,78],[109,49],[79,47],[136,60],[135,124],[111,21],[80,15],[108,139],[133,83],[105,83],[116,68],[123,140],[133,53],[131,57]],
@@ -164,6 +166,22 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if (p.hero.ability==='slide') {
+        if (n<.10) return [4,-2.44];
+        if (n+1e-9<slideSpec.start) return [16,-1.75];
+        if (n<.39) return [17,-.32];
+        if (n+1e-9<slideSpec.wind) return [18,-.12];
+        if (n+1e-9<slideSpec.lowEnd) return [18,-.1-(n-slideSpec.wind)*5.4];
+        if (n<.89) return [19,-.76-(n-slideSpec.lowEnd)*4];
+        return [1,-1.5+(n-.89)*5];
+      }
+      if (p.hero.ability==='mine') {
+        if (n<.09) return [16,-.54];
+        if (n<.18) return [17,-2];
+        if (n<.41) return [18,-.44];
+        if (n<.62) return [19,-1.05];
+        return [0,-.8];
+      }
       if (p.hero.ability==='harpoon') {
         if (n<.16) return [4,-2.65];
         if (n<harpoonSpec.wind) return [7,-1.2+8*(n-.16)];
@@ -1160,6 +1178,159 @@ function polarImpact(effect,u,color) {
     if (!wind) glow(0,0,86,color+'ba');
   }
 }
+// Weapons and cues use combat coordinates. The mine keeps its owner's tint
+// and stays on the deck even when Volt crosses over the opponent.
+const skateBlade=new Path2D('M5 -5 L71 -6 94 -12 81 1 17 7 2 3 Z');
+const runnerEdge=new Path2D('M8 3 L75 -1 94 -12 81 2 16 8 Z');
+const coilCase=new Path2D('M5 -6 L29 -12 51 -8 43 0 51 8 29 12 5 6 Z');
+const mineCase=new Path2D('M-30 0 L-20 -11 -8 -15 8 -15 20 -11 30 0 24 6 -24 6 Z');
+function neonWeapon(p,color,frame) {
+  const skate=p.hero.ability==='slide';
+  line(-14,0,12,0,8,'#101428');
+  line(-14,-2,12,-2,2,'#b0cced');
+  line(-15,-3,-15,3,4,color);
+  if (skate) {
+    ctx.fillStyle='#0f2d44';ctx.fill(skateBlade);
+    ctx.strokeStyle='#071122';ctx.lineWidth=3;ctx.stroke(skateBlade);
+    ctx.fillStyle=color;ctx.fill(runnerEdge);
+    line(15,6,76,1,2,'#f5ffff');
+    line(11,-4,64,-5,2,color);
+    for (let i=0;i<3;i++) line(20+i*8,-4,16+i*8,1,2,'#c0fdff');
+    line(5,-10,11,9,5,'#f7b736');
+    if (isSliding(p)) glow(74,0,33,color+'bb');
+  } else if (frame>=16) {
+    if (frame<18) {
+      ctx.scale(.62,.62);glow(1,0,40,color+'cc');drawNode(color,false);
+    }
+  } else {
+    ctx.lineWidth=3;ctx.strokeStyle='#150925';ctx.stroke(coilCase);
+    ctx.fillStyle='#3f3257';ctx.fill(coilCase);
+    for(const side of [-1,1]) {
+      line(18,side*8,43,side*7,3,'#f9eaff');
+      line(42,side*7,71,side*12,5,'#28213a');
+      line(45,side*7,73,side*12,3,color);
+      line(73,side*12,80,side*9,2,'#fff');
+    }
+    line(20,0,57,0,5,color);
+    const shift=Math.sin(75*p.time)*5;
+    line(73,-11,63+shift,0,2,'#fff');
+    line(63+shift,0,73,11,2,'#fff');
+    glow(69,0,24,color+'a6');
+  }
+}
+function drawNode(color,armed) {
+  ctx.fillStyle='#16192e';ctx.strokeStyle=color;ctx.lineWidth=3;
+  ctx.fill(mineCase);ctx.stroke(mineCase);
+  line(-20,-2,20,-2,3,color);
+  for (const side of [-1,1]) {
+    line(side*25,4,side*33,9,5,'#11152a');
+    line(side*25,2,side*33,7,2,'#ffdeff');
+    if (armed) line(side*18,-10,side*23,-21,4,color);
+  }
+  ctx.fillStyle=armed?'#fff6c4':color;
+  ctx.beginPath();ctx.arc(0,-11,6,0,TAU);ctx.fill();
+}
+function mineArt(p,color) {
+  const r=p.mine;
+  const x=r?r.x:mineX(p.x,p.dir);
+  const radius=mineSpec.radius;
+  ctx.save();ctx.translate(x,floorY);
+  const armed=r?.armed;
+  const fill=!r?0:armed?1-(r.elapsed-mineSpec.delay)/mineSpec.life:r.elapsed/mineSpec.delay;
+  // Floor projection shows the real trigger width. The outer clock fills
+  // to arming and unwinds until expiry, including at 30 Hz and on pause.
+  ctx.beginPath();ctx.ellipse(0,0,radius,25,0,0,TAU);
+  ctx.fillStyle=color+(armed?'60':'2b');ctx.fill();
+  ctx.strokeStyle=color;ctx.lineWidth=3;ctx.stroke();
+  if (r) {
+    ctx.beginPath();ctx.ellipse(0,0,radius,25,0,-Math.PI/2,-Math.PI/2+TAU*clamp(fill,0,1));
+    ctx.strokeStyle='#fff8df';ctx.lineWidth=5;ctx.stroke();
+    glow(0,-6,60,color+'a8');
+    if (armed) {
+      const h=mineSpec.height;
+      for (const side of [-1,1]) {
+        const end=side*radius;
+        line(end,0,end,-h,3,color);
+        line(end,-h,end-side*10,-h+10,4,'#fff0bf');
+        line(end,-h,end+side*10,-h+10,4,'#fff0bf');
+        for(let i=0;i<5;i++) {
+          const y=Math.cos(i*3+r.elapsed*19)*7;
+          line(side*(20+i*17),-14+y,side*(37+i*17),-14-y,2,'#ffdcfa');
+        }
+      }
+    }
+    drawNode(color,armed);
+  } else if (p.time>=.18) {
+    // Project a short underhand throw, arriving on the simulation's drop tick.
+    const u=clamp((p.time-.18)/(mineSpec.wind-.18),0,1);
+    ctx.translate((p.x+p.dir*92-x)*(1-u),-(1-u)*(100+p.y)-42*Math.sin(u*Math.PI));
+    ctx.rotate(2*TAU*u*p.dir);
+    drawNode(color,false);
+  }
+  ctx.restore();
+}
+function slideTrail(p,color) {
+  const left=Math.max(0,slideSpec.wind-Math.max(p.time,slideSpec.start));
+  const reach=left*slideSpeed+slideSpec.range;
+  ctx.save();ctx.translate(p.x,floorY);ctx.scale(p.dir,1);
+  if (!p.struck) {
+    line(0,0,reach,0,3,color+'b6');
+    for (let i=0;i<5;i++) {
+      const x=(i+1)*reach/5;
+      line(x-12,-24,x,-14,4,color);
+      line(x-12,-4,x,-14,4,color);
+    }
+    line(reach,-slideSpec.height,reach,-2,3,color+'95');
+    line(reach-12,-slideSpec.height,reach+4,-slideSpec.height,4,'#f5ffff');
+  }
+  if (isSliding(p)) {
+    for (let i=0;i<7;i++) {
+      const length=80+(i*29+p.time*452)%140;
+      const y=-5-i*8;
+      line(-length,y,-41,y,3,i%2?color+'9a':'#eaffff80');
+    }
+    for(const x of [-56,65]) {
+      glow(x,-6,46,color+'99');
+      line(x-68,-4,x+20,-4,5,color);
+      line(x-38,-4,x+15,-4,2,'#fff');
+    }
+  }
+  ctx.restore();
+}
+function neonEffect(effect,u,color) {
+  const {type,dir,seed}=effect;
+  ctx.scale(dir,1);
+  if (type==='slideHit') {
+    const r=slideSpec.range;
+    const a=-.24-u*1.12;
+    ctx.beginPath();ctx.arc(0,0,r-12,a,.01);
+    ctx.lineWidth=19*(1-u);ctx.strokeStyle=color+'c0';ctx.stroke();
+    ctx.lineWidth=3;ctx.strokeStyle='#fbfff4';ctx.stroke();
+    for(let i=0;i<4;i++) line(50+i*35,-2,105+i*22,-12-u*(128+i*24),3,color);
+  } else if (type==='mineBurst') {
+    const height=100+190*u;
+    for(let i=-2;i<=2;i++) {
+      ctx.beginPath();ctx.moveTo(0,0);
+      for(let j=1;j<=6;j++) ctx.lineTo(i*j*10+Math.sin(seed+i*2+j*4+u*8)*22,-height*j/6);
+      ctx.lineWidth=10;ctx.strokeStyle=color;ctx.stroke();
+      ctx.lineWidth=3;ctx.strokeStyle='#fffadd';ctx.stroke();
+    }
+    glow(0,-25,120,color+'ca');
+  } else if (type==='mineDrop' || type==='mineArmed') {
+    ctx.beginPath();ctx.ellipse(0,0,30+u*120,8+u*25,0,0,TAU);
+    ctx.lineWidth=4;ctx.strokeStyle=type==='mineDrop'?color:'#fff';ctx.stroke();
+  } else if (type==='slideRush' || type==='slideSlip') {
+    for(let i=0;i<9;i++) {
+      const x=-u*(84+13*i),y=-u*(i%4+1)*31;
+      line(x,y,x-21,y-6,4,i%2?'#ffe28e':color);
+    }
+  } else {
+    for (let i=0;i<6;i++) {
+      const a=TAU*i/6+u*2,r=17+103*(1-u);
+      line(r*Math.cos(a),r*Math.sin(a),(r+25)*Math.cos(a),(r+25)*Math.sin(a),4,color);
+    }
+  }
+}
 function blade(p,frame,angle,color) {
   const [x,y]=hands[p.hero.id][frame];
   ctx.save();
@@ -1177,6 +1348,11 @@ function blade(p,frame,angle,color) {
     ctx.restore();
   }
   ctx.lineCap='round';
+  if (p.hero.ability==='slide' || p.hero.ability==='mine') {
+    neonWeapon(p,color,frame);
+    ctx.restore();
+    return;
+  }
   if (p.hero.ability==='icebreaker' || p.hero.ability==='harpoon') {
     polarWeapon(p,color);
     ctx.restore();
@@ -1278,7 +1454,7 @@ function fighterArt(p,t,mirror) {
     ctx.transform(1,0,-.08*reach,1,0,0);
   }
   if (p.action==='hurt') ctx.rotate(-.12*Math.sin(Math.min(1,p.time/.24)*Math.PI));
-  if (p.action==='dash' || p.action==='special') {
+  if (p.action==='dash' || (p.action==='special' && p.hero.ability!=='mine')) {
     glow(0,-78,123,color+'77');
     for (let i=1;i<=3;i++) {
       ctx.globalAlpha=.21/i;
@@ -1409,6 +1585,8 @@ function particles(effect) {
   ctx.globalAlpha=1-u;
   if (type.startsWith('tempo') || type.startsWith('sand')) {
     sandsEffect(effect,u,color);
+  } else if (type.startsWith('slide') || type.startsWith('mine')) {
+    neonEffect(effect,u,color);
   } else if (type.startsWith('axe') || type.startsWith('harpoon')) {
     polarImpact(effect,u,color);
   } else if (type.startsWith('hammer') || type.startsWith('thorn')) {
@@ -1955,7 +2133,50 @@ function northWeather(stage,t,dx) {
   }
   ctx.restore();
 }
+function neonWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  ctx.save();
+  ctx.translate(-dx,0);
+  if (stage==='neon') {
+    // Two depths of rain, batched as two paths instead of individual strokes.
+    for (let layer=0;layer<2;layer++) {
+      ctx.beginPath();
+      const drift=105+75*layer,fall=390+290*layer;
+      for(let i=0;i<66;i++) {
+        const x=(i*397+t*drift)%1920-320;
+        const y=(i*151+t*fall)%595-16;
+        ctx.moveTo(x,y);ctx.lineTo(x+3+2*layer,y+11+7*layer);
+      }
+      ctx.strokeStyle=layer?'#c0eeff67':'#92d9fe45';ctx.lineWidth=layer?2:1.5;ctx.stroke();
+    }
+    ctx.beginPath();
+    for(let i=0;i<22;i++) {
+      const phase=i*.675+t*1.6;
+      const u=phase%1,x=(i*853+Math.floor(phase)*151)%1920-320;
+      const y=580+(i*547)%138;
+      ctx.moveTo(x+u*25,y);ctx.ellipse(x,y,u*25,u*4,0,0,TAU);
+    }
+    ctx.strokeStyle='#aeeaff92';ctx.lineWidth=1.8;ctx.stroke();
+  } else {
+    ctx.translate(640,283);ctx.scale(1,1.36);
+    ctx.globalAlpha=.76+.24*Math.cos(t*3.5);
+    glow(0,0,107,'#ff4f988d');
+    for(let ring=0;ring<2;ring++) {
+      const base=t*(ring?-.42:.83),radius=ring?141:88;
+      ctx.beginPath();
+      for(let k=0;k<6;k++) {
+        const a=base+k*TAU/6;
+        ctx.moveTo(radius*Math.cos(a),radius*Math.sin(a));
+        ctx.arc(0,0,radius,a,a+.21);
+      }
+      ctx.strokeStyle=ring?'#ff6da674':'#ffe5fa9e';
+      ctx.lineWidth=ring?5:3;ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
 function weather(stage,t,dx) {
+  if (stage==='neon' || stage==='reactor') return neonWeather(stage,t,dx);
   if (stage==='fjord' || stage==='wolfhall') return northWeather(stage,t,dx);
   if (stage==='sungate' || stage==='clocktower') return sandsWeather(stage,t,dx);
   if (stage==='caldera' || stage==='grove') return emberWeather(stage,t,dx);
@@ -2164,6 +2385,9 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
     include(p.phantomX,121);
     include(p.phantom?.x,121);
     include(p.thorn?.x,105);
+    if (p.mine) include(p.mine.x,mineSpec.radius);
+    else if (p.action==='special' && p.hero.ability==='mine' && !p.struck)
+      include(mineX(p.x,p.dir),mineSpec.radius);
     include(p.harpoon?.x,72);
   }
   for (const bolt of match.bolts||[]) {
@@ -2214,6 +2438,11 @@ function drawMatch(match,shake,portrait=false) {
   const bg=battleImage(stage.art);
   const dx=portrait && reduceWharfMotion.matches ? 0:(match.focus-640)*.21;
   if (stage.id==='wharf') wharfBackdrop(bg,match,dx,portrait);
+  else if (stage.id==='neon' || stage.id==='reactor') {
+    const edge=stage.id==='neon'?433:414;
+    ctx.drawImage(bg,0,0,bg.width,edge,-299-dx,-8,1878,584);
+    ctx.drawImage(bg,0,edge,bg.width,bg.height-edge,-299-dx,576,1878,152);
+  }
   else if (stage.id==='fjord' || stage.id==='wolfhall') {
     const edge=stage.id==='fjord'?428:464;
     ctx.drawImage(bg,0,0,bg.width,edge,-299-dx,-8,1878,584);
@@ -2256,6 +2485,8 @@ function drawMatch(match,shake,portrait=false) {
   ctx.restore();
   for (const p of match.f) {
     const tint=p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color;
+    if (p.action==='special' && p.hero.ability==='slide') slideTrail(p,tint);
+    if (p.mine || (p.action==='special' && p.hero.ability==='mine' && !p.struck)) mineArt(p,tint);
     if (p.action==='special' && p.hero.ability==='forgeHammer' && !p.struck) hammerZone(p,tint);
     if (p.action==='special' && (p.hero.ability==='tempo' || p.hero.ability==='hourglass')) sandsTell(p,tint);
     if (p.action==='special' && !p.struck && (p.hero.ability==='harpoon' || p.hero.ability==='icebreaker'))

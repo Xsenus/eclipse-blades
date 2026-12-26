@@ -15,7 +15,8 @@ const {chromium}=require('playwright');
       'diveLift','diveTurn','diveLand','phantomStep','phantomSplit','phantomStrike','dodge',
       'hammerWind','hammerHeat','hammerSlam','hammerBurst','thornDraw','thornLoose','thornBind',
       'tempoWind','tempoCut','tempoCue','tempoFinish','sandWind','sandCast','sandMark','sandBurst','sandCleanse',
-      'harpoonWind','harpoonThrow','harpoonHook','harpoonReel','axeWind','axeArmor','axeSlam'];
+      'harpoonWind','harpoonThrow','harpoonHook','harpoonReel','axeWind','axeArmor','axeSlam',
+      'slideWind','slideRush','slideHit','slideSlip','mineWind','mineDrop','mineArmed','mineBurst'];
     const result=await page.evaluate(async names=>{
       const rate=48000;
       const bytes=await (await fetch('assets/battle.mp3')).arrayBuffer();
@@ -92,18 +93,22 @@ const {chromium}=require('playwright');
       const zero=await render([[0,names]],{fx:0});
       const fights=[];
       for (const [hero,reply,hold=0] of [['neri',{}],['bast',{}],['bast',{heavy:true}],['rin',{}],['golem',{}],['astra',{}],['echo',{}],['magn',{}],['magn',{},36],['iva',{}],['zar',{}],['veya',{}],['veya',{light:true}],
-        ['siv',{}],['ulf',{light:true}]]) {
+        ['siv',{}],['ulf',{light:true}],['kira',{special:true}],['volt',{}]]) {
         const timeline=new Map();
         let tick=0;
-        const m=new Match('versus',[heroIndex(hero),0],0,1,name=>{
+        // Kira slides through Tai's volley. Volt drops the mine under a
+        // stationary opponent so arming, discharge and KO overlap in the mix.
+        const opponent=hero==='kira'?heroIndex('tai'):0;
+        const m=new Match('versus',[heroIndex(hero),opponent],0,1,name=>{
           if (!timeline.has(tick)) timeline.set(tick,[]);
           timeline.get(tick).push(name);
         });
         timeline.clear();
         m.intro=0;
         m.f[0].energy=60;
-        m.f[1].x=m.f[0].x+(hero==='siv'?600:170);
-        m.f[1].hp=({rin:25,zar:30,veya:28,siv:22,ulf:25})[hero]||10;
+        if (hero==='kira') m.f[1].energy=60;
+        m.f[1].x=m.f[0].x+(({siv:600,kira:640,volt:240})[hero]||170);
+        m.f[1].hp=({rin:25,zar:30,veya:28,siv:22,ulf:25,kira:23,volt:22})[hero]||10;
         const cleanse=hero==='veya' && reply.light;
         if (cleanse) m.f[0].hp=6;
         for (;tick<240 && !m.outro;tick++) {
@@ -111,6 +116,8 @@ const {chromium}=require('playwright');
           const input=press?{special:true}:hero==='siv' && tick>=100?{light:true}:{};
           m.step(1/120,[input,cleanse?(tick>=80?reply:{}):tick?{}:reply]);
         }
+        if (hero==='volt' && ![...timeline.values()].some(group=>group.includes('mineArmed') && group.includes('mineBurst')))
+          throw Error('Expected immediate discharge at arming');
         const web=await render(timeline,{music:true});
         const local=await render(timeline,{music:true,local:true});
         fights.push({events:Array.from(timeline.values()).flat(),web:web.peak,local:local.peak});

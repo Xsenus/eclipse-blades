@@ -1,6 +1,6 @@
 'use strict';
 // node tests/phone-perf.cjs [pairs=3] [report.json]
-// PHONE_BASELINE=1fd1d46 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
+// PHONE_BASELINE=91af89d STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
 // PHONE_CONTROL=844 or 390 repeats just the paired arena at that screen width.
 // PHONE_SLOW=1 limits the network for the fight launch only, after browsing the menus.
 // Without PHONE_BASELINE, compare 98a8a4f to the working tree as before.
@@ -60,7 +60,9 @@ const scenes={
   sungate:{pair:'zar/veya',gap:250,damage:30},
   clocktower:{pair:'veya/zar',gap:400,damage:28},
   fjord:{pair:'siv/ulf',gap:600,damage:14},
-  wolfhall:{pair:'ulf/siv',gap:170,damage:25,counter:true}
+  wolfhall:{pair:'ulf/siv',gap:170,damage:25,counter:true},
+  neon:{pair:'kira/tai',gap:640,damage:23,volley:true},
+  reactor:{pair:'volt/kira',gap:240,damage:22}
 };
 async function measure(browser,key,viewport,stage='roofs') {
   const page=await browser.newPage({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:2});
@@ -76,7 +78,7 @@ async function measure(browser,key,viewport,stage='roofs') {
         offline:false,latency:140,downloadThroughput:900000,uploadThroughput:300000,connectionType:'cellular3g'
       }));
     }
-    const sample=await page.evaluate(async ({stage,dwell,pair,gap,counter,hold,slow})=>{
+    const sample=await page.evaluate(async ({stage,dwell,pair,gap,counter,volley,hold,slow})=>{
       const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
       const ready=async()=>{
         await document.fonts.ready;
@@ -122,6 +124,7 @@ async function measure(browser,key,viewport,stage='roofs') {
       if (stage==='roofs') inputs[0].light=true;
       else {
         if (counter) taps[1].light=true;
+        if (volley) {match.f[1].energy=60;taps[1].special=true;}
         match.f[0].energy=100;
         if (hold) inputs[0].special=true;
         else taps[0].special=true;
@@ -142,6 +145,7 @@ async function measure(browser,key,viewport,stage='roofs') {
         if (dialog || performance.now()-start>12000) throw Error('Match interrupted');
         await frame();
       }
+      if (volley && (match.stats[0].slips!==1 || match.f[0].hp!==100)) throw Error('Missed slide under the volley');
       drawFight=draw;
       writes+=observer.takeRecords().length;
       observer.disconnect();
