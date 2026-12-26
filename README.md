@@ -685,3 +685,9 @@
 «Битва поваров». Следуй промту. Реализуй одну задачу из моего сообщения, проверь её
 и опубликуй изменения в рабочей ветке и PR на GitHub.
 ```
+
+## Выпуск
+
+[Паспорт версии XsenPlay, Яндекса, ВК, ОК и Android](PUBLISHING.md) · [Видео для компьютера](docs/publishing/desktop.mp4) · [Видео для телефона](docs/publishing/phone.mp4)
+
+[![Бой на арене «Мост над бездной»](docs/publishing/screens/desktop-nocturne-hit.jpg)](https://eclipse.xsenplay.ru/#trials/nocturne)
