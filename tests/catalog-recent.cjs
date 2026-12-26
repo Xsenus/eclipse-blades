@@ -24,9 +24,10 @@ const wk=process.env.WEBKIT==='1',engine=wk?'webkit':'chromium';
       save.favorites={hero:older(heroes,hero),stage:older(arenas,stage)};
       save.muted=true;save.trialRoute='storm';save.storm={spark:2,facet:1};persist();
       return {hero:hero.map(heroIndex),stage:stage.map(arenaIndex),title:latest.title,
-        series:trialRoutes.map(r=>r.id).reverse(),counts:[heroes.length,arenas.length,trialRoutes.length]};
+        series:trialRoutes.map(r=>r.id).reverse(),counts:[heroes.length,arenas.length,trialRoutes.length],
+        trials:trialRoutes.flatMap(r=>r.stages).length};
     });
-    assert.ok(last.counts[0]>=57 && last.counts[1]>=57 && last.counts[2]>=25);
+    assert.ok(last.counts[0]>=58 && last.counts[1]>=59 && last.counts[2]>=26 && last.trials>=78);
     const original=await p.evaluate(()=>[save.favorites,save.storm]);
     await p.reload();
     const key=id=>p.locator('[data-do="'+id+'"]');
@@ -110,6 +111,10 @@ const wk=process.env.WEBKIT==='1',engine=wk?'webkit':'chromium';
       if (!i) await tap('player:1');
       await recent(kind,last.counts[i]);
       await tap('pick:'+last[kind][1]);
+      assert.equal(await key(kind+':'+last[kind][1]).getAttribute('aria-pressed'),'true');
+      // A returning fighter (Kira in Signal) lives on an earlier page.
+      // Return to player one to verify the newest fighter's page after rotation.
+      if (kind==='hero') await tap('player:0');
       await p.waitForFunction(()=>[...$('#catalog').lastElementChild.children].every(c=>c.querySelector('img')?.naturalWidth));
       for (const size of sizes.slice(0,-1)) await layout(size,kind+'-last');
       await layout(sizes[0]);

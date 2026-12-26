@@ -519,13 +519,13 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 /* A 200 ms menu transition would hide almost the entire timing window in PvP. */
 #pads .special{transition:none}
 #pads .special.repeat{background:#ffe08b;color:#321a08;box-shadow:0 0 1.2em #ffae2a;border-color:white}
-#pads .special.repeat.pollenWait{background:#17364d;color:#b4fff8;box-shadow:none;border-color:#72e5db}
-#pads .special.repeat.pollenNear{background:#78ffeb;color:#0a2938;box-shadow:0 0 .85em #64ffe899}
-#pads .special.repeat.pollenCore{
+#pads .special.repeat:is(.pollenWait,.lensWait){background:#17364d;color:#b4fff8;box-shadow:none;border-color:#72e5db}
+#pads .special.repeat:is(.pollenNear,.lensNear){background:#78ffeb;color:#0a2938;box-shadow:0 0 .85em #64ffe899}
+#pads .special.repeat:is(.pollenCore,.lensCore){
   color:#351707;background:#ffca35;border-color:#fff7c7;
   box-shadow:0 0 0 .09em #6d3212,0 0 0 .16em #ffed85,0 0 1.3em #ff942b;
 }
-#pads .special.repeat.pollenWait:not(.pollenCore)::before{content:'···'}
+#pads .special.repeat:is(.pollenWait,.lensWait):not(.pollenCore)::before{content:'···'}
 #pads .special.confirmed{background:#8affe1;color:#072838;border-color:white}
 #pads .special:is(.repeat,.confirmed) svg{display:none}
 #pads .special:is(.repeat,.confirmed)::before{content:'×2';font:1.12em Russo,Arial,sans-serif}

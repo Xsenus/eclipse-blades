@@ -99,6 +99,8 @@ const scenes={
   chapel:{pair:'grim/shen',gap:600,damage:14},
   workshop:{pair:'nina/atlas',gap:650,damage:26},
   railway:{pair:'otto/shen',gap:600,damage:27},
+  lighthouse:{pair:'finn/atlas',gap:825,damage:29},
+  lantern:{pair:'finn/golem',gap:510,damage:29},
   lotus:{pair:'mira/ruby',gap:440,damage:29},
   hive:{pair:'ruby/golem',gap:175,damage:24},
   geode:{pair:'ameta/atlas',gap:480,damage:30},
@@ -205,6 +207,8 @@ async function measure(browser,key,viewport,stage='roofs') {
       };
       const end=match.clock+2;
       while (match.clock+1e-6<end) {
+        if (stage==='lantern' && match.f[0].lensReady &&
+            lensZone(match.f[0],match.f[1])===2) taps[0].special=true;
         if (stage==='lotus' && match.f[0].pollenReady &&
             Math.abs(match.f[0].pollen.x-match.f[1].x)<=pollenSpec.core) taps[0].special=true;
         if (stage==='geode' && match.f[0].prismReady) taps[0].special=true;
@@ -225,6 +229,8 @@ async function measure(browser,key,viewport,stage='roofs') {
       if (stage==='cenote' && (match.stats[0].pounces!==1 || match.stats[0].swats!==1 || match.f[0].hp!==100)) throw Error('Missed intercept');
       if (stage==='reef' && match.stats[0].autoPearls!==1) throw Error('Missed distant pearl');
       if (stage==='abyss' && match.stats[0].surges!==1) throw Error('Missed advancing thrust or wave');
+      if ((stage==='lantern' || stage==='lighthouse') && match.stats[0].lensCores!==1)
+        throw Error('Missed lighthouse core');
       if (stage==='lotus' && match.stats[0].manualPollens!==1) throw Error('Missed pollen burst');
       if (stage==='hive' && match.stats[0].antlers!==1) throw Error('Missed antler throw');
       if (stage==='geode' && match.stats[0].doublePrisms!==1) throw Error('Missed return of the prism');

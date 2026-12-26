@@ -1,5 +1,6 @@
 'use strict';
 // Upgrade an installed build using the actual manifests of both releases.
+// FROM_BLOOM=1 checks the update from the defense counter to Finn and the lighthouse.
 // FROM_TAPES=1 carries all three recordings and the playback order into Bloom.
 // FROM_PRISM=1 upgrades the single recording to the three-slot release.
 // Use FROM_<ID>=1 for another entry below. The default starts with SKY.
@@ -12,6 +13,7 @@ const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),prefix='/eclipse-blades/';
 const upgrades=[
+  ['bloom','923fd9dd08ad7d422c322b5a7c386ee7b0184852',57,{spark:2,quick:2,charge:1,facet:2,gleam:1,bud:2,horn:2,blossom:1},'signal','finn','lighthouse'],
   ['tapes','39dd39792d4a5f5d1c9244662cf7f4b3b9bae4fc',55,{spark:2,spice:2,stir:2,heat:1,facet:2,tumble:2,gleam:1},'bloom','mira','lotus'],
   ['prism','bbeff3eeb20c7195365cb18281b55f38fa547504',55,{spark:2,spice:2,stir:2,heat:1,facet:2,tumble:2,gleam:1},'prism','ameta','geode'],
   ['guide','7c8d39766e8bdfd19f08fc79a1c2a19a9352c5f8',53,{spark:2,leap:2,spice:2,stir:2,heat:1},'prism','ameta','geode'],
@@ -38,8 +40,8 @@ const upgrades=[
 ];
 const [selected,previous,count,progress,next,hero,stage]=upgrades.find(([id])=>
   process.env['FROM_'+id.toUpperCase()]==='1') || upgrades.at(-1);
-const cycle=selected==='tapes';
-const priorRoute=cycle?'prism':selected==='guide'?'kitchen':selected;
+const cycle=selected==='tapes' || selected==='bloom';
+const priorRoute=selected==='tapes'?'prism':selected==='guide'?'kitchen':selected;
 const slots=cycle || selected==='prism';
 const before=file=>execFileSync('git',['show',previous+':'+file],{cwd:root,maxBuffer:16*1024*1024});
 const after=file=>fs.readFileSync(path.join(root,file));
