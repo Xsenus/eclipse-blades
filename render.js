@@ -24,12 +24,13 @@ function fitBattleCanvas() {
   }
 }
 function adjustResolution(elapsed) {
-  // Start at native density. The hard fallback still protects very slow devices.
+  // Light graphics starts at the existing 960×540 fallback. Automatic
+  // mode retains the original native, balanced and reduced tiers.
   slowFrames=elapsed>.05 ? slowFrames+1:0;
   if (!elapsed || slowFrames===5) {
     balanced=false;
     lateBudget=0;
-    game.classList.toggle('reduced',slowFrames===5);
+    game.classList.toggle('reduced',save.lightGraphics===true || slowFrames===5);
     fitBattleCanvas();
     return true;
   }
@@ -124,6 +125,8 @@ const sheetImage=hero=>battleImage(hero.sheet);
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  jess:[[110,86],[109,87],[111,85],[116,61],[114,82],[130,70],[128,132],[116,32],[73,19],[91,144],[123,90],[105,89],[117,81],[97,144],[131,66],[134,71],[55,99],[113,44],[143,55],[119,37]],
+  hank:[[112,90],[115,86],[121,85],[116,58],[111,73],[126,62],[125,134],[109,25],[69,26],[74,142],[124,86],[103,84],[110,69],[76,141],[125,49],[137,61],[124,138],[41,83],[121,121],[128,31]],
   lin:[[112,83],[111,82],[119,83],[115,58],[80,61],[128,67],[127,130],[113,27],[78,20],[90,141],[126,87],[106,87],[57,101],[95,141],[127,64],[19,69],[106,64],[107,18],[100,142],[126,53]],
   shen:[[108,85],[110,84],[117,83],[109,57],[75,48],[129,55],[125,132],[102,16],[63,15],[79,141],[130,83],[96,80],[51,97],[78,140],[128,60],[15,65],[122,79],[84,40],[125,85],[134,52]],
   vega:[[108,82],[108,84],[116,85],[114,57],[77,61],[131,67],[130,128],[113,28],[78,20],[89,142],[125,89],[107,88],[56,101],[97,141],[51,107],[21,72],[109,60],[121,62],[132,49],[111,17]],
@@ -182,6 +185,14 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if (p.hero.ability==='draw') {
+        const wind=p.draw?.wind??drawSpec.wind;
+        return [n<.1?16:n<.2?17:n<wind+.06?18:19,0];
+      }
+      if (p.hero.ability==='ram') {
+        if (p.struck) return [19,0];
+        return [n+1e-9<ramSpec.start?16:17+(Math.floor((n-ramSpec.start+1e-9)/.09)%2),0];
+      }
       if (p.hero.ability==='wyrm') {
         if (n+1e-9<.15) return [16,-1.1-n*3];
         if (n+1e-9<wyrmSpec.wind) return [17,-1.8+(n-.15)*3.2];
@@ -1759,6 +1770,115 @@ function templeImpact({type,dir,seed},u,c) {
     line(dx*radius,dy*radius,dx*(radius+18),dy*(radius+18),4,i%2?c:'#ffffd0');
   }
 }
+// The ring above Jess stays visible when the thumb covers the lightning key.
+// The gold sector and progress marker use the same clock as releaseDraw.
+const badgeStar=new Path2D('M0 -25L7 -9L24 -8L11 4L15 21L0 12L-15 21L-11 4L-24 -8L-7 -9Z');
+function drawSight(p,o,c) {
+  const gold=drawReady(p);
+  const color=gold?'#ffe264':c;
+  const d=(o.x-p.x)*p.dir;
+  ctx.save();ctx.translate(p.x,floorY-drawSpec.y);
+  if (d>130) {
+    ctx.setLineDash([12,11]);
+    const stop=p.dir*Math.min(d,drawSpec.range);
+    line(p.dir*108,-19,stop,0,4,'#271531');
+    line(p.dir*108,-19,stop,0,2,color);
+    ctx.setLineDash([]);
+    if (d<=drawSpec.range && o.y<=drawSpec.height) {
+      ctx.save();ctx.translate(stop,0);
+      const r=gold?25:40-p.time*13;
+      ctx.lineWidth=4;ctx.strokeStyle=color;
+      ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.stroke();
+      for (let i=0;i<4;i++) {line(r-9,0,r+13,0,4,'#fff7cb');ctx.rotate(TAU/4);}
+      ctx.restore();
+    }
+  }
+  if (!p.draw.released) {
+    ctx.translate(clamp(p.x,52,1228)-p.x,-154);
+    const phi=t=>-TAU/4+TAU*t/drawSpec.auto;
+    const arc=(r,a,b,w,col)=>{
+      ctx.beginPath();ctx.arc(0,0,r,a,b);ctx.strokeStyle=col;ctx.lineWidth=w;ctx.stroke();
+    };
+    if (gold) glow(0,0,80,'#ffd636cf');
+    ctx.beginPath();ctx.arc(0,0,43,0,TAU);ctx.fillStyle='#171222e6';ctx.fill();
+    arc(34,0,TAU,7,'#695044');
+    arc(34,phi(drawSpec.open),phi(drawSpec.close),10,'#ffd428');
+    ctx.fillStyle=gold?'#ffed8c':'#cc9f67';ctx.fill(badgeStar);
+    ctx.save();ctx.rotate(phi(p.time));
+    line(24,0,45,0,10,'#311c14');line(24,0,45,0,6,'#fff');
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function ramTrack(p,c) {
+  const r=p.ram;
+  const end=ramSpec.advance+ramSpec.range,mark=ramSpec.boostAt+ramSpec.range;
+  const edge=Math.min(end,p.dir>0?1210-r.startX:r.startX-70);
+  const surge=r.boosted?'#ffe271':c;
+  ctx.save();ctx.translate(r.startX,floorY+8);ctx.scale(p.dir,1);
+  ctx.lineCap='round';
+  line(0,0,edge,0,18,'#071c31c7');
+  line(0,0,Math.min(edge,mark),0,5,c);
+  if (edge>=mark) {
+    line(mark,0,edge,0,6,'#ffce60');
+    for (let x=mark;x<edge-15;x+=48) {
+      line(x,-12,x+12,0,5,'#ffe4a2');line(x,12,x+12,0,5,'#ffe4a2');
+    }
+  }
+  const front=Math.min(edge,r.travel+ramSpec.range);
+  line(front,6,front,-ramSpec.height,4,surge);
+  ctx.translate(r.travel,0);
+  if (p.time>=ramSpec.start) {
+    for(let i=0;i<9;i++) {
+      const y=-15-i*20,dx=(r.travel+i*29)%125;
+      line(-36-dx,y,-90-dx-i%4*23,y+3,3+i%4,surge+'b4');
+    }
+    ctx.beginPath();ctx.ellipse(18,-88,107,90,-.19,-1.12,1.37);
+    ctx.lineWidth=r.boosted?13:5;ctx.strokeStyle=surge;ctx.stroke();
+    ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke();
+  }
+  ctx.restore();
+}
+function westImpact(effect,u,c) {
+  const {type,dir,seed}=effect;
+  ctx.scale(dir,1);
+  if (type==='drawShot' || type==='drawGold') {
+    const gold=type==='drawGold',tip=drawSpec.range;
+    const tint=gold?'#ffcf35':c;
+    ctx.globalAlpha*=Math.max(0,1-u*1.9);
+    line(105,-22,tip,6,gold?26:14,tint+'7c');
+    line(105,-22,tip,6,gold?10:5,'#fff9db');
+    ctx.translate(108,-22);glow(0,0,95,'#ffab27');
+    ctx.beginPath();ctx.moveTo(-8,0);ctx.lineTo(51,-36);ctx.lineTo(40,-10);
+    ctx.lineTo(167,0);ctx.lineTo(40,10);ctx.lineTo(51,36);ctx.closePath();
+    ctx.fillStyle='#fff4bb';ctx.fill();
+    if (gold) for (let i=0;i<4;i++) {
+      ctx.translate(68,0);ctx.strokeStyle='#fff092';ctx.lineWidth=4;
+      ctx.beginPath();ctx.ellipse(0,0,13,29+i*8,0,0,TAU);ctx.stroke();
+    }
+    return;
+  }
+  const sand=type==='ramRush' || type==='ramReady';
+  const heavy=type==='ramBreak' || type==='ramReady';
+  const start=type.endsWith('Wind') || type==='drawReady';
+  if (start) {
+    if(type==='drawReady') ctx.translate(105,-22);
+    ctx.globalAlpha*=Math.max(0,1-u*2.5);
+  }
+  const col=heavy?'#ffec83':c;
+  glow(0,0,heavy?138:74,col+'cd');
+  for(let i=0;i<(heavy?18:10);i++) {
+    const a=seed+i*2.4,x=Math.cos(a),y=Math.sin(a);
+    const size=(start?28:61)+14*(i%6);
+    const r=start?size*(1-u*2):20+size*u;
+    const h=sand?-Math.abs(y):y;
+    line(x*r,h*r,x*(r+26),h*(r+26),i%4+2,i%2?col:'#fff6d2');
+  }
+  if (type==='drawHit' || type==='ramBreak') {
+    ctx.rotate(u*1.2);ctx.scale(1+u*2,1+u*2);
+    ctx.strokeStyle='#ffffca';ctx.lineWidth=3;ctx.stroke(badgeStar);
+  }
+}
 // Vega folds the bayonet under the rail while sighting. Local origin is the trigger.
 const railBody=new Path2D('M-32 -7L-37 -14H-11L-7 -19H23L27 -13H53L60 -8H74V-2H55L50 4H22L16 0H-12L-20 -5L-31 1Z');
 const railBlade=new Path2D('M35 4L64 3L93 -3L77 7L47 12Z');
@@ -2530,6 +2650,12 @@ function blade(p,frame,angle,color) {
     ctx.restore();
   }
   ctx.lineCap='round';
+  if (p.hero.ability==='draw' || p.hero.ability==='ram') {
+    if (frame===18 && drawReady(p)) glow(0,0,36,'#ffeb81eb');
+    if (frame<16 && attackFor(p)) glow(0,0,24,color+'c9');
+    ctx.restore();
+    return;
+  }
   if (p.hero.ability==='wyrm' || p.hero.ability==='roar') {
     templeWeapon(p,frame,color);
     ctx.restore();
@@ -2665,8 +2791,41 @@ function clipHitFlash() {
   ctx.clip(box);
   ctx.setTransform(m);
 }
-const mirrorTint=p=>['recall','grapple','roar'].includes(p.hero.ability)?'#77d9ff':'#ff6845';
+const mirrorTint=p=>['recall','grapple','roar','draw'].includes(p.hero.ability)?'#77d9ff':'#ff6845';
 const matchTint=(p,match)=>p.side && match.ids[0]===match.ids[1]?mirrorTint(p):p.hero.color;
+// A slow device may simulate the entire 200 ms dash between two paints.
+// Preserve its actual path until the next paint without delaying the match.
+const unseenDashes=new WeakMap();
+function rememberDash(p) {
+  if (p.time===0) unseenDashes.set(p,{x:p.x,y:p.y,end:p.x,top:p.y,dir:p.heading});
+  else {
+    const trace=unseenDashes.get(p);
+    if (trace) {trace.end=p.x;trace.top=p.y;}
+  }
+}
+function showMissedDash(p,clock,color) {
+  const trace=unseenDashes.get(p);
+  if (!trace) return;
+  if (p.action==='dash' || reduceWharfMotion.matches || (trace.end-trace.x)*trace.dir<32) {
+    unseenDashes.delete(p);
+    return;
+  }
+  trace.shown??=clock;
+  const fade=1-(clock-trace.shown)/.14;
+  if (fade<=0) {
+    unseenDashes.delete(p);
+    return;
+  }
+  ctx.save();
+  ctx.globalAlpha=.66*fade;
+  ctx.lineCap='round';
+  for (let n=0;n<5;n++) {
+    const y=floorY-40-n*26;
+    const inset=(n-2)**2*9;
+    line(trace.x+trace.dir*inset,y-trace.y,trace.end-trace.dir*(30+inset),y-trace.top,6-n%2*3,n===2?'#fff':color);
+  }
+  ctx.restore();
+}
 function fighterArt(p,t,mirror) {
   const color=mirror ? mirrorTint(p):p.hero.color;
   const sheet=sheetImage(p.hero);
@@ -2704,7 +2863,7 @@ function fighterArt(p,t,mirror) {
   } else if (p.action==='hurt') ctx.rotate(-.12*Math.sin(Math.min(1,p.time/.24)*Math.PI));
   if (p.wheel && frame>=17) wheelFlight(p,color);
   else if (p.piston || p.action==='dash' ||
-      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar'].includes(p.hero.ability))) {
+      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram'].includes(p.hero.ability))) {
     glow(0,-78,123,color+'77');
     for (let i=1;i<=3;i++) {
       ctx.globalAlpha=.21/i;
@@ -2839,6 +2998,8 @@ function particles(effect) {
   ctx.globalAlpha=1-u;
   if (type.startsWith('tempo') || type.startsWith('sand')) {
     sandsEffect(effect,u,color);
+  } else if (type.startsWith('draw') || type.startsWith('ram')) {
+    westImpact(effect,u,color);
   } else if (type.startsWith('wyrm') || type.startsWith('roar')) {
     templeImpact(effect,u,color);
   } else if (type.startsWith('rail') || type.startsWith('grapple')) {
@@ -3007,6 +3168,12 @@ function skyLantern(x,y,scale,tilt,alpha) {
   glow(0,6,10,'#fff8c0ee');
   ctx.restore();
 }
+// Sample two of every five decorative particles. Alternating the stride
+// preserves both sides and the three colour bands in patterned effects.
+// Never thin out combat warnings, attacks or the interactive HUD.
+function sceneryStep(i=0) {
+  return save.lightGraphics===true ? (i%5===0 ? 3:2):1;
+}
 function wharfBackdrop(bg,match,dx,portrait=false) {
   bg=bg.image || bg;
   const still=reduceWharfMotion.matches;
@@ -3026,7 +3193,7 @@ function wharfBackdrop(bg,match,dx,portrait=false) {
   glow(1227,461,188,'#a0ceff40');
   cabin(143,225,.19,open);
   cabin(1138,253,-.21,open);
-  for (let i=0;i<84;i++) {
+  for (let i=0;i<84;i+=sceneryStep(i)) {
     const wave=t*(1.1+i%6*.13)+i*7.17;
     const x=202+(i*263)%899+9*Math.cos(wave);
     ctx.fillStyle=i%4 ? '#76dcfc':'#ffb461';
@@ -3034,7 +3201,7 @@ function wharfBackdrop(bg,match,dx,portrait=false) {
     ctx.fillRect(x,362+(i*137)%151,6+4*Math.sin(wave),1.4);
   }
   ctx.globalAlpha=1;
-  if (age>0) for (let i=0;i<18;i++) {
+  if (age>0) for (let i=0;i<18;i+=sceneryStep(i)) {
     const side=i%2 ? -1:1;
     const start=age-.46-i*.58;
     if (start<0) break;
@@ -3112,7 +3279,7 @@ function mountainWeather(stage,time) {
     const phase=t%6.4;
     for (const x of [130,1120]) {
       stageLight(x,490,247,'#ff5b183e');
-      for (let i=0;i<24;i++) {
+      for (let i=0;i<24;i+=sceneryStep(i)) {
         const u=(t*(.18+.01*(i%4))+i*.618)%1;
         ctx.globalAlpha=(1-u)*.85;
         const px=x+(i*113%270)-135+18*Math.sin(t*1.6+i+u*7);
@@ -3134,7 +3301,7 @@ function mountainWeather(stage,time) {
     }
   } else {
     // Petals at three depths follow the same crosswind.
-    for(let i=0;i<45;i++) {
+    for(let i=0;i<45;i+=sceneryStep(i)) {
       const layer=i%3,phase=t*(.95+layer*.2)+i;
       const x=(i*407+(51+layer*35)*t+24*Math.sin(phase))%1370-40;
       const y=20+(i*113+t*(16+6*layer))%485+16*Math.sin(phase);
@@ -3165,7 +3332,7 @@ function tideWeather(stage,t,dx) {
     // A shoal passes behind the plaza. Tails move independently.
     ctx.fillStyle='#011d34b5';
     ctx.beginPath();
-    for (let i=0;i<18;i++) {
+    for (let i=0;i<18;i+=sceneryStep(i)) {
       const x=(t*65+103*i%273)%1720-360-dx*.5;
       const y=260+Math.sin(t*.82+i)*31+Math.cos(i*5.1)*40;
       const tail=Math.sin(9*t+i)*3;
@@ -3176,13 +3343,13 @@ function tideWeather(stage,t,dx) {
     }
     ctx.fill();
     ctx.beginPath();
-    for (let i=0;i<28;i++) {
+    for (let i=0;i<28;i+=sceneryStep(i)) {
       const x=(i*417)%1280+9*Math.sin(t*1.4+i),y=550-(i*307+t*(32+i%20))%570;
       const r=1.5+i%4;
       ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,TAU);
     }
     ctx.strokeStyle='#abfff88c';ctx.lineWidth=1.3;ctx.stroke();
-    for(let i=0;i<23;i++){
+    for(let i=0;i<23;i+=sceneryStep(i)){
       const x=(i*271)%1140+80+Math.sin(t+i*2)*36;
       const y=535+i*79%39;
       line(x,y,x+10+8*Math.sin(t*3+i),y,1.5,'#a7fffa87');
@@ -3202,7 +3369,7 @@ function tideWeather(stage,t,dx) {
     ctx.lineWidth=2;ctx.strokeStyle='#fff2a4';ctx.stroke();
     ctx.rotate(-t*.13);ctx.translate(-cx,-cy);
     ctx.globalAlpha=.78;
-    for (let i=0;i<54;i++) {
+    for (let i=0;i<54;i+=sceneryStep(i)) {
       const x=(i*179+t*(45+i%17))%1350-25;
       const y=556-(i*113+t*(16+i%25))%551+12*Math.sin(t+i);
       ctx.fillStyle=i%3?'#ffd995':'#f48c4e';
@@ -3226,7 +3393,7 @@ function maskWeather(stage,t,dx) {
       const r=111*(1-Math.exp(-u*2));
       ctx.globalAlpha=.86*Math.sin(Math.PI*u/1.45);
       ctx.beginPath();
-      for(let i=0;i<32;i++){
+      for(let i=0;i<32;i+=sceneryStep(i)){
         const a=i*TAU/32,cs=Math.cos(a),sn=Math.sin(a);
         const reach=r*(i%2?.72:1);
         ctx.moveTo(x+reach*cs,y+reach*sn+31*u*u);
@@ -3242,7 +3409,7 @@ function maskWeather(stage,t,dx) {
     glow(1053-dx,195,55,'#36ffae');
     // Sunlit spray drifting off the waterfall.
     ctx.beginPath();
-    for(let i=0;i<40;i++){
+    for(let i=0;i<40;i+=sceneryStep(i)){
       const x=(i*79%202)-14-dx;
       const y=185+(i*219+t*(185+i%8))%321;
       ctx.moveTo(x,y);ctx.lineTo(x-1,y+9+i%21);
@@ -3250,7 +3417,7 @@ function maskWeather(stage,t,dx) {
     ctx.strokeStyle='#d3fffecd';ctx.lineWidth=1.6;ctx.stroke();
   }
   ctx.globalAlpha=.72;
-  for(let i=0;i<24;i++) {
+  for(let i=0;i<24;i+=sceneryStep(i)) {
     const y=(i*351+t*(39+i%17))%610-30;
     const x=(i*223+t*(43+i%13))%1510-85-dx*1.34+25*Math.sin(i+t);
     ctx.fillStyle=night?(i%2?'#ff9b9b':'#ff4760'):(i%2?'#c9ee64':'#236649');
@@ -3270,7 +3437,7 @@ function skyWeather(stage,t,dx) {
     stageLight(961,114,121,'#fffba9c9',dx);
     ctx.globalAlpha=.65;
     ctx.beginPath();
-    for(let i=0;i<9;i++) {
+    for(let i=0;i<9;i+=sceneryStep(i)) {
       const u=(t*24+i*971)%1610-214;
       const v=284+42*Math.sin(t*.6+i)+Math.sin(3*i)*59;
       const span=5+3*Math.cos(i),flap=span*Math.sin(t*5+i);
@@ -3280,7 +3447,7 @@ function skyWeather(stage,t,dx) {
     }
     ctx.lineWidth=2;ctx.strokeStyle='#26354c';ctx.stroke();
     ctx.beginPath();
-    for(let i=0;i<23;i++) {
+    for(let i=0;i<23;i+=sceneryStep(i)) {
       const x=(i*601+t*(91+11*(i%6)))%1512-110-dx*.7;
       const y=234+i*103%346+Math.sin(i+t*.91)*9;
       ctx.moveTo(x,y);ctx.lineTo(x+14+i%7*3,y-2);
@@ -3290,7 +3457,7 @@ function skyWeather(stage,t,dx) {
     const x=1075;
     ctx.globalAlpha=.47+.2*Math.sin(2*t);
     stageLight(x,247,154,'#d79affb8',dx);
-    for(let i=0;i<28;i++) {
+    for(let i=0;i<28;i+=sceneryStep(i)) {
       const y=586-(t*(19+i%11)+163*i)%584;
       const cx=(i*2053%1320)-dx*.6+Math.sin(i+t*.61)*17;
       const r=2+i%5;
@@ -3302,7 +3469,7 @@ function skyWeather(stage,t,dx) {
     ctx.globalAlpha=.78;
     ctx.strokeStyle='#f7dfffbd';ctx.lineWidth=1.6;
     ctx.beginPath();
-    for(let i=0;i<17;i++) {
+    for(let i=0;i<17;i+=sceneryStep(i)) {
       const cx=x-dx+62*Math.sin(i*9+t*.95),y=488+i*5;
       ctx.moveTo(cx-8,y);
       ctx.lineTo(cx+10+7*Math.sin(t+i),y);
@@ -3320,7 +3487,7 @@ function emberWeather(stage,t,dx) {
     ctx.globalAlpha=.69+.15*Math.cos(t*8)+.07*Math.sin(t*19);
     ctx.translate(source,568);
     glow(0,0,104,'#ff7d28dd');
-    for (let i=0;i<22;i++) {
+    for (let i=0;i<22;i+=sceneryStep(i)) {
       const age=(t*.57+i*.31)%1;
       const speed=63+(i*97)%172;
       const side=i%2 ? -1:1;
@@ -3329,14 +3496,14 @@ function emberWeather(stage,t,dx) {
       ctx.globalAlpha=.95-age*.91;
       line(x,y,x+side*3,y+10*(age-.5),2+i%3,i%3?'#ff9e32':'#ffee9c');
     }
-    for(let i=0;i<12;i++) {
+    for(let i=0;i<12;i+=sceneryStep(i)) {
       const x=Math.sin(t*2.2+i*11)*36;
       const r=16+11*Math.sin(t+i*7);
       ctx.globalAlpha=.4-i*.026;
       line(x-r,11+i*8,x+r,11+i*8,2,'#ffac39');
     }
     ctx.translate(-source,-568);
-    for (let i=0;i<26;i++) {
+    for (let i=0;i<26;i+=sceneryStep(i)) {
       const u=(.12*t+i*.27)%1;
       const x=i*383%1450-120+154*u+21*Math.sin(t+i)-dx*.45;
       const y=560-454*u;
@@ -3345,7 +3512,7 @@ function emberWeather(stage,t,dx) {
     }
   } else {
     // Drifting petals turn on their long axis. Fireflies pulse independently.
-    for (let i=0;i<15;i++) {
+    for (let i=0;i<15;i+=sceneryStep(i)) {
       const age=(i*.33+t*(.07+.006*(i%7)))%1;
       const x=(i*941+age*250)%1460-110-dx*.58+Math.sin(t*1.7+i)*28;
       ctx.globalAlpha=.91*Math.sin(age*Math.PI);
@@ -3354,7 +3521,7 @@ function emberWeather(stage,t,dx) {
       ctx.fillStyle=i%2?'#ffceb1':'#e8ffa8';
       ctx.fill();
     }
-    for (let i=0;i<23;i++) {
+    for (let i=0;i<23;i+=sceneryStep(i)) {
       ctx.globalAlpha=.28+.7*Math.abs(Math.sin(t*1.4+i));
       ctx.save();
       ctx.translate(i*329%1370-25-dx*.7+32*Math.sin(i+t),540-i*67%379+19*Math.cos(t*1.6+i));
@@ -3392,7 +3559,7 @@ function sandsWeather(stage,t,dx) {
     ctx.fillStyle='#7a29a6';ctx.fill();
     ctx.strokeStyle='#ffd884';ctx.lineWidth=4;ctx.stroke();
     glow(0,0,39+6*Math.sin(t*4),'#fff0ff');
-    for(let i=0;i<11;i++) {
+    for(let i=0;i<11;i+=sceneryStep(i)) {
       const a=t*.14+TAU*i/11;
       const r=151+i%3*23;
       ctx.globalAlpha=.5+.4*Math.sin(t*2+i);
@@ -3404,7 +3571,7 @@ function sandsWeather(stage,t,dx) {
     stageLight(646,99,202,'#ffe183',dx);
     ctx.strokeStyle='#ffe196';
     ctx.beginPath();
-    for(let i=0;i<43;i++) {
+    for(let i=0;i<43;i+=sceneryStep(i)) {
       const x=(t*(93+i*7%100)+i*437)%1640-180-dx;
       const y=537-(i*59%265)+17*Math.sin(t*2+i);
       ctx.moveTo(x,y);
@@ -3430,14 +3597,14 @@ function northWeather(stage,t,dx) {
   if (stage==='fjord') {
     ctx.globalAlpha=.48+.14*Math.sin(t*1.55);
     ctx.beginPath();
-    for (let i=0;i<62;i++) {
+    for (let i=0;i<62;i+=sceneryStep(i)) {
       const x=(i*317+53*t)%1712-210;
       const y=(i*193+t*(41+i%5*13))%600;
       const r=i%3+1;
       ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,TAU);
     }
     ctx.fillStyle='#e0ffff';ctx.fill();
-    for (let i=0;i<12;i++) {
+    for (let i=0;i<12;i+=sceneryStep(i)) {
       const x=612+Math.sin(t*.36+i*43)*74;
       line(x,527+i*4,x+38+Math.cos(t*3+i)*21,527+i*4,2,'#baf5ff');
     }
@@ -3446,7 +3613,7 @@ function northWeather(stage,t,dx) {
       ctx.globalAlpha=.86+.12*Math.cos(t*9+x);
       stageLight(x,432,112,'#ff84049d');
       stageLight(x,442,46,'#ffec79e3');
-      for (let i=0;i<21;i++) {
+      for (let i=0;i<21;i+=sceneryStep(i)) {
         const a=(t*(.45+.05*(i%5))+i*.381)%1;
         const pos=x+32*Math.cos(7*a+i*9);
         ctx.globalAlpha=1-a;
@@ -3465,6 +3632,40 @@ const orbitShip=new Path2D('M-42 -4 L-51 -16 L-40 -16 L-17 -5 L1 -8 L30 -4 L49 2
 const moonRock=new Path2D('M-9 -14 L4 -15 L14 -5 L11 8 L-4 13 L-12 6 L-14 -4Z');
 // Wind carries bamboo leaves over the water and lanterns above the palace.
 const bambooLeaf=new Path2D('M-22 0Q-2 -11 22 0Q-4 8 -22 0Z');
+// Keep dust, cards and lamp light behind the combat layer.
+const tumble=new Path2D('M-24 -7Q15 -29 21 4Q-6 36 -23 -1Q-14 -29 16 -18Q29 -5 6 20Q-32 19 -16 -13L15 12M-18 6L14 -10M-10 19L3 -22M-8 -14L23 5M-20 -15Q-32 31 16 13L-17 -8M9 24L-7 -22');
+function westWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  ctx.save();ctx.translate(-dx,0);
+  if (stage==='canyon') {
+    ctx.globalAlpha=.58+.08*Math.sin(t);
+    stageLight(196,175,126,'#ffc475b4');
+    ctx.globalAlpha=.68;
+    for (let i=0;i<30;i+=sceneryStep(i)) {
+      const x=(i*379+t*(88+i%4*43))%1580-152;
+      const y=343+i*127%248+Math.sin(i+t)*21;
+      line(x,y,x+6+i%5*3,y-1,1+i%3,'#ffe8a3ba');
+    }
+    const x=(t*184+410)%2310-223;
+    const h=Math.abs(Math.sin(t*4.1));
+    ctx.translate(x,559-h*33);ctx.rotate(t*6.3);
+    ctx.strokeStyle='#6d3418';ctx.lineWidth=3;ctx.stroke(tumble);
+  } else {
+    ctx.globalAlpha=.53+.09*Math.cos(t*4);
+    for (const x of [44,312,969,1228]) stageLight(x,x<100||x>1130?78:123,90,'#ffad4ab3');
+    ctx.globalAlpha=.78;
+    for (let i=0;i<8;i+=sceneryStep(i)) {
+      const x=125+i*389%1020+24*Math.sin(t+i);
+      const y=(i*261+t*(65+i%3*21))%850-267;
+      ctx.save();ctx.translate(x,y);ctx.rotate(.8*Math.sin(t*2+i));
+      ctx.scale(.43*Math.cos(3*t+i),.43);
+      ctx.fillStyle='#f8dfb1';ctx.fillRect(-15,-21,30,42);
+      ctx.rotate(Math.PI/4);ctx.fillStyle=i%2?'#cf2727':'#231833';ctx.fillRect(-7,-7,14,14);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
 function templeWeather(stage,t,dx) {
   if (reduceWharfMotion.matches) return;
   ctx.save();ctx.translate(-dx,0);
@@ -3472,14 +3673,14 @@ function templeWeather(stage,t,dx) {
     ctx.globalAlpha=.55+.19*Math.cos(1.5*t);
     stageLight(162,116,161,'#fff1a483');
     ctx.globalAlpha=1;
-    for(let i=0;i<21;i++) {
+    for(let i=0;i<21;i+=sceneryStep(i)) {
       const x=(i*227+t*(78+i%4*21))%1870-287;
       const y=(i*397+t*43)%644-36+15*Math.sin(t*2+i);
       ctx.save();ctx.translate(x,y);ctx.rotate(.8*Math.sin(i+t*1.6)-.4);
       ctx.scale(.6+.08*(i%5),.82*Math.sin(3*t+i));
       ctx.fillStyle=['#a5df47','#f0ef7c','#266735'][i%3];ctx.fill(bambooLeaf);ctx.restore();
     }
-    for (let i=0;i<20;i++) {
+    for (let i=0;i<20;i+=sceneryStep(i)) {
       const x=i*179%1320+Math.sin(i+t)*11;
       line(x,535+i*7%32,x+14+i%9,535+i*7%32,1.8,'#d3ffec70');
     }
@@ -3488,7 +3689,7 @@ function templeWeather(stage,t,dx) {
     stageLight(150,212,158,'#ffca588e');
     stageLight(1148,117,47,'#ffdf56bd');
     ctx.globalAlpha=1;
-    for(let i=0;i<9;i++) {
+    for(let i=0;i<9;i+=sceneryStep(i)) {
       const x=i*407%1650-134+Math.sin(i+t*.67)*38;
       const y=535-(i*193+t*(19+i%3*6))%630;
       const k=i%3*.27+.56;
@@ -3527,7 +3728,7 @@ function orbitWeather(stage,t,dx) {
     stageLight(623,210,92,'#87edffa8');
     stageLight(1241,379,51,'#ce83ffcd');
     ctx.globalAlpha=1;
-    for (let i=0;i<7;i++) {
+    for (let i=0;i<7;i+=sceneryStep(i)) {
       const x=1450-(t*(16+i%3*6)+i*217)%1590;
       ctx.save();
       ctx.translate(x,43+i*53+13*Math.sin(i+.65*t));
@@ -3552,7 +3753,7 @@ function depthsWeather(stage,t,dx) {
   const reef=stage==='reef';
   if (reef) {
     ctx.fillStyle='#0b4262';
-    for(let i=0;i<10;i++) {
+    for(let i=0;i<10;i+=sceneryStep(i)) {
       const x=(47*t+i*41)%1860-250, y=230+Math.sin(8*i)*45+Math.cos(1.8*t+i)*11;
       ctx.save();
       ctx.translate(x,y);ctx.globalAlpha=.63;
@@ -3576,7 +3777,7 @@ function depthsWeather(stage,t,dx) {
   ctx.lineWidth=1.8;
   ctx.strokeStyle=reef?'#f3ffffa6':'#bea7ffb8';
   ctx.beginPath();
-  for(let i=0;i<26;i++) {
+  for(let i=0;i<26;i+=sceneryStep(i)) {
     const y=578-(t*(25+(i%4)*9)+i*149)%608;
     const x=(i*293)%1470-105+Math.sin(2.4*i+t)*11;
     const r=2+(i%4);
@@ -3592,12 +3793,12 @@ function huntWeather(stage,t,dx) {
     ctx.globalAlpha=.52+.22*Math.sin(t*1.6);
     stageLight(699,112,133,'#ffc362b3');
     // A distant flock rises out of the valley.
-    for (let i=0;i<7;i++) {
+    for (let i=0;i<7;i+=sceneryStep(i)) {
       const x=1450-(t*34+i*29)%1700,y=155+19*Math.sin(i*6+t*.9)+i*6;
       const wing=6*Math.sin(i*1.4+t*5);
       line(x-9,y-wing,x,y,2.5,'#39151f');line(x,y,x+9,y-wing,2.5,'#39151f');
     }
-    for(let i=0;i<23;i++) {
+    for(let i=0;i<23;i+=sceneryStep(i)) {
       const x=(i*317+t*(28+i*2))%1370-50,y=(i*83+t*(31+i%4*15))%612-24;
       ctx.beginPath();ctx.ellipse(x,y,7,2.3,i+t*2,0,TAU);
       ctx.fillStyle=i%2?'#ffce5c':'#ff773b';ctx.fill();
@@ -3606,12 +3807,12 @@ function huntWeather(stage,t,dx) {
     ctx.globalAlpha=.63+.15*Math.sin(t*2);
     stageLight(678,133,146,'#a0eeffbb');
     // Moonlight breaks into little bands on the rippling water.
-    for (let i=0;i<34;i++) {
+    for (let i=0;i<34;i+=sceneryStep(i)) {
       const y=434+i*73%136,x=677+Math.sin(11*i)*151+Math.sin(t*2+i)*10;
       ctx.globalAlpha=.36+.33*Math.sin(4*t+i);
       line(x-13,y,x+12+8*Math.cos(t+i),y,2.4,i%3?'#7ffaff':'#cdefff');
     }
-    for (let i=0;i<31;i++) {
+    for (let i=0;i<31;i+=sceneryStep(i)) {
       const x=i*461%1370-50+17*Math.cos(i+t),y=566-(i*33+t*23)%414;
       ctx.globalAlpha=.54+.4*Math.cos(i+t*3);
       ctx.fillStyle=i%2?'#a3ffd0':'#76ebff';ctx.fillRect(x,y,4,4);
@@ -3624,7 +3825,7 @@ function fleetWeather(stage,t,dx) {
   ctx.save();ctx.translate(-dx,0);
   if (stage==='flagship') {
     // Wind across the deck. Bright embers pass the ships in the distance.
-    for (let i=0;i<32;i++) {
+    for (let i=0;i<32;i+=sceneryStep(i)) {
       const x=1520-(t*(118+i%7*22)+413*i)%1850;
       const y=142+367*i%385+13*Math.sin(i+t*2);
       ctx.globalAlpha=.54+.3*Math.sin(i+t*2.1);
@@ -3640,7 +3841,7 @@ function fleetWeather(stage,t,dx) {
     ctx.fillStyle='#fffab928';ctx.fill();ctx.restore();
     ctx.globalAlpha=.67+.29*Math.cos(1.55*t);
     glow(709,80,64,'#fff9acda');
-    for (let i=0;i<40;i++) {
+    for (let i=0;i<40;i+=sceneryStep(i)) {
       const x=i*337%1570-160+8*Math.cos(i+t*2),y=452+i*79%116;
       ctx.globalAlpha=.38+.3*Math.cos(t*3+i);
       line(x,y,x+16+8*Math.sin(t+i),y,2,i%4?'#75f2ff':'#ffdf8d');
@@ -3659,7 +3860,7 @@ function forestWeather(stage,t,dx) {
     const m=ctx.getTransform();
     const left=-m.e/m.a-16,right=(canvas.width-m.e)/m.a+16;
     const top=-m.f/m.d-16,bottom=(canvas.height-m.f)/m.d+16;
-    for (let i=0;i<24;i++) {
+    for (let i=0;i<24;i+=sceneryStep(i)) {
       const y=(i*179+t*(49+i%8*7))%652-58;
       if (y<top || y>bottom) continue;
       const v=i*2.64+t*(.97+i%3*.35),c=Math.cos(v);
@@ -3679,7 +3880,7 @@ function forestWeather(stage,t,dx) {
     for(const side of [-1,1]) {
       const base=640+side*490;
       ctx.beginPath();
-      for(let i=0;i<16;i++) {
+      for(let i=0;i<16;i+=sceneryStep(i)) {
         const y=122+(i*211+t*(328+17*i))%333;
         const x=base+((i*41)%105-49)+6*Math.sin(t+i);
         ctx.moveTo(x,y);ctx.lineTo(x-2,y+13+2*(i%9));
@@ -3693,7 +3894,7 @@ function forestWeather(stage,t,dx) {
       ctx.globalAlpha=1;
     }
     light(640,303,86,'#7fffff3d');
-    for(let i=0;i<26;i++) {
+    for(let i=0;i<26;i+=sceneryStep(i)) {
       const x=i*547%1530-125+21*Math.sin(i+t);
       const y=565-(i*389+t*(22+i%6*4))%456;
       ctx.fillStyle=i%2?'#d7ffdc':'#52fce4';
@@ -3712,7 +3913,7 @@ function railwayWeather(stage,t,dx) {
     ctx.globalAlpha=.7+.18*Math.sin(4*t)+.07*Math.sin(9*t);
     glow(640,361,123,'#ffbf57ad');
     for (const x of [521,761]) glow(x,452,54,'#ffc144ab');
-    for (let i=0;i<14;i++) {
+    for (let i=0;i<14;i+=sceneryStep(i)) {
       const u=(i/14+t*.24)%1;
       ctx.globalAlpha=Math.sin(u*Math.PI)*.21;
       ctx.save();
@@ -3731,7 +3932,7 @@ function railwayWeather(stage,t,dx) {
       ctx.fillStyle='#c9ecff';ctx.fillRect(x,509,16,10);
       glow(Math.round(x)+8,514,36,'#57ddffbc');
     }
-    for(let i=0;i<12;i++) {
+    for(let i=0;i<12;i+=sceneryStep(i)) {
       const x=1490-(i*651+t*(336+i*21))%1878;
       line(x,257+i*26,x-24-i*3,257+i*26,2,'#fff9d337');
     }
@@ -3752,7 +3953,7 @@ function circusWeather(stage,t,dx) {
       ctx.fillStyle='#ffd57717';ctx.beginPath();ctx.ellipse(x,616,173,22,0,0,TAU);ctx.fill();
     }
     ctx.fillStyle='#ffe1a8bb';
-    for(let i=0;i<43;i++) {
+    for(let i=0;i<43;i+=sceneryStep(i)) {
       const x=(i*587)%1550-135+28*Math.sin(i+1.05*t);
       ctx.fillRect(x,(i*113+(25+i%17)*t)%575,2+i%3,3);
     }
@@ -3771,7 +3972,7 @@ function circusWeather(stage,t,dx) {
       const phase=t*.42+(side<0 ? .6:0),u=phase%1;
       const x=side*(386+Math.sin(Math.floor(phase)*37)*120),y=-124+65*Math.cos(Math.floor(phase)*19);
       ctx.beginPath();
-      for(let i=0;i<21;i++) {
+      for(let i=0;i<21;i+=sceneryStep(i)) {
         const a=TAU*i/21,r=126*(1-(1-u)**3),tail=r*(.66+.31*u);
         ctx.moveTo(x+Math.sin(a)*r,y+Math.cos(a)*r+106*u*u);
         ctx.lineTo(x+Math.sin(a)*tail,y+Math.cos(a)*tail+79*u*u);
@@ -3791,7 +3992,7 @@ function neonWeather(stage,t,dx) {
     for (let layer=0;layer<2;layer++) {
       ctx.beginPath();
       const drift=105+75*layer,fall=390+290*layer;
-      for(let i=0;i<66;i++) {
+      for(let i=0;i<66;i+=sceneryStep(i)) {
         const x=(i*397+t*drift)%1920-320;
         const y=(i*151+t*fall)%595-16;
         ctx.moveTo(x,y);ctx.lineTo(x+3+2*layer,y+11+7*layer);
@@ -3799,7 +4000,7 @@ function neonWeather(stage,t,dx) {
       ctx.strokeStyle=layer?'#c0eeff67':'#92d9fe45';ctx.lineWidth=layer?2:1.5;ctx.stroke();
     }
     ctx.beginPath();
-    for(let i=0;i<22;i++) {
+    for(let i=0;i<22;i+=sceneryStep(i)) {
       const phase=i*.675+t*1.6;
       const u=phase%1,x=(i*853+Math.floor(phase)*151)%1920-320;
       const y=580+(i*547)%138;
@@ -3825,6 +4026,7 @@ function neonWeather(stage,t,dx) {
   ctx.restore();
 }
 function weather(stage,t,dx) {
+  if (stage==='canyon' || stage==='saloon') return westWeather(stage,t,dx);
   if (stage==='bamboo' || stage==='palace') return templeWeather(stage,t,dx);
   if (stage==='launch' || stage==='lunar') return orbitWeather(stage,t,dx);
   if (stage==='reef' || stage==='abyss') return depthsWeather(stage,t,dx);
@@ -3850,7 +4052,7 @@ function weather(stage,t,dx) {
     return;
   }
   if (rain) ctx.beginPath();
-  for (let i=0;i<95;i++) {
+  for (let i=0;i<95;i+=sceneryStep(i)) {
     const x=(i*1973+(stage==='archive' ? 33:77)*t)%1280;
     const y=((i*337+(rain ? 860:stage==='archive' ? 42:-68)*t)%720+720)%720;
     if (rain) {
@@ -4151,7 +4353,7 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
   return {left,zoom:1280/width};
 }
 // Source Y where the far edge of the playable floor begins in each panorama.
-const boardEdges={bamboo:450,palace:446,launch:476,lunar:476,reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
+const boardEdges={canyon:386,saloon:353,bamboo:450,palace:446,launch:476,lunar:476,reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
 function paintPanorama(g,stage,bg,dx) {
   if (boardEdges[stage.id]) {
     const edge=boardEdges[stage.id];
@@ -4292,6 +4494,9 @@ function drawMatch(match,shake,portrait=false) {
   ctx.restore();
   for (const p of match.f) {
     const tint=matchTint(p,match);
+    showMissedDash(p,match.clock,tint);
+    if (p.draw && !p.struck) drawSight(p,match.f[1-p.side],tint);
+    if (p.ram && !p.struck) ramTrack(p,tint);
     if (p.wyrm) pillarTell(p.wyrm,tint);
     if (p.action==='special' && p.hero.ability==='roar' && !p.struck) lionTell(p,tint);
     if (targeting(p)) railSight(p,match.f[1-p.side],tint);

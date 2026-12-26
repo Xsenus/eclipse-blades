@@ -425,7 +425,10 @@ function settings() {
     ${[['music','Музыка'],['fx','Эффекты']].map(([key,text])=>`<label>${text}<input type="range" data-option="${key}" value="${save[key]}" min="0" max="100"><output>${save[key]}</output></label>`).join('')}
     <label>Звук<input type="checkbox" data-option="muted" ${!save.muted?'checked':''}></label>
     <label>Тряска камеры<input type="checkbox" data-option="shake" ${save.shake?'checked':''}></label>
-    <label>Энергосбережение · 30 FPS<input type="checkbox" data-option="eco" ${save.eco===true?'checked':''}></label>
+    <div class="graphicsOptions">
+      <label>Лёгкая графика<input type="checkbox" data-option="lightGraphics" ${save.lightGraphics===true?'checked':''}></label>
+      <label title="Энергосбережение">30 FPS<input type="checkbox" data-option="eco" aria-label="Энергосбережение · 30 FPS" ${save.eco===true?'checked':''}></label>
+    </div>
     ${typeof navigator.vibrate==='function' ? `<label>Вибрация в бою<input type="checkbox" data-option="vibration" ${save.vibration===true?'checked':''}></label>`:''}
     </div><div class="preferences padOptions">
     <h3>Кнопки · 1 игрок</h3>
@@ -950,7 +953,7 @@ function select() {
 const portraitSizes=new Map([
   ...['p0','p1','p2','p3','p4','p5','p6','p7','p8','p9','p10'].map(key=>[key,216]),
   ...['p11','p12','p13','p14','p15','p16'].map(key=>[key,184]),
-  ...Array.from({length:22},(_,i)=>['p'+(17+i),208]) // p17–p38
+  ...Array.from({length:24},(_,i)=>['p'+(17+i),208]) // p17–p40
 ]);
 function fighterArtKeys() {
   // Allow for a rotation, the 16px canvas grid and the 500/504 portrait crop.
@@ -1121,12 +1124,14 @@ function updatePadCues(pad,i) {
     pad.follow=follow;
   }
   const ability=p.hero.ability;
-  if (ability==='rail' || ability==='grapple' || ability==='wyrm' || ability==='roar') {
+  if (ability==='rail' || ability==='grapple' || ability==='wyrm' || ability==='roar' || ability==='ram') {
     // These hints use the current positions. The enemy can still dodge or defend.
     const o=match.f[1-i],gap=Math.abs(o.x-p.x);
     let cue='';
     if (!match.outro && p.energy>=60 && !p.y && !p.stun &&
         (p.action==='idle' || p.action==='walk')) {
+      if (ability==='ram' && o.y<=ramSpec.height && gap<=ramSpec.advance+ramSpec.range)
+        cue=gap>=ramSpec.range+ramSpec.boostAt ? ' · с разгоном':' · вблизи';
       if (ability==='rail' && o.y<=railSpec.height && gap>=railSpec.near && gap<=railSpec.far)
         cue=' · в прицеле';
       if (ability==='grapple' && o.y<=grappleSpec.height && gap<=grappleSpec.range)
@@ -1164,7 +1169,15 @@ function updatePadCues(pad,i) {
     pad.special.classList.toggle('confirmed',beat===2);
     pad.beat=beat;
   }
-  const charge=p.hammerCharged && !p.struck ? 12:
+  const gold=drawReady(p);
+  if (ability==='draw' && pad.gold!==gold) {
+    pad.gold=gold;
+    pad.special.setAttribute('aria-label',gold?'Отпусти для точного выстрела':'Дуэль');
+    pad.special.classList.toggle('goldShot',gold);
+  }
+  const charge=p.draw && !p.draw.released ? (gold ? 12:
+    p.time<drawSpec.open ? Math.floor(12*p.time/drawSpec.open):0):
+    p.hammerCharged && !p.struck ? 12:
     p.hammerHold ? Math.min(11,Math.floor(12*p.time/hammerSpec.hold)):0;
   if (rooted!==pad.rooted) {
     pad.el.classList.toggle('bound',rooted);
@@ -1479,6 +1492,13 @@ game.addEventListener('input',event=>{
     applyPadOptions();
     if (key==='padStick') $('.padTools').innerHTML=padTools();
     persist();
+  } else if (key==='lightGraphics') {
+    persist();
+    // Repaint the paused arena at the new resolution without stepping the match.
+    if (view==='fight') {
+      adjustResolution(0);
+      drawFight();
+    }
   } else if (key==='padRepeat') {
     $('.stickDemo .joystick').onresize();
     persist();
@@ -1505,6 +1525,7 @@ function keyState(side,action,down,pointerId) {
   // A release and the next press can fall between two simulation ticks.
   // Only release the latch after the last finger or key has let go.
   if (!down && action==='special') {
+    match.f[side].drawLatched=false;
     match.f[side].tempoDown=false;
     match.f[side].pearlDown=false;
     if (!side) cancelledOpening=false;
@@ -2008,7 +2029,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    const powers={wyrm:'Наведи одну из трёх печатей',roar:'Подойди ближе и прими удар',
+    const powers={draw:'Отпусти молнию на золотой вспышке',ram:'Начни разбег издалека',
+      wyrm:'Наведи одну из трёх печатей',roar:'Подойди ближе и прими удар',
       rail:'Поймай цель в прицел',grapple:'Схвати соперника вблизи',
       pearl:'Вблизи нажми молнию дважды',surge:'Начни Прибой с близкой дистанции',
       tempo:'Нажми ещё раз на ×2',harpoon:'Подтяни соперника гарпуном',icebreaker:'Попади Ледоколом',
@@ -2123,7 +2145,7 @@ function playerControls(side,attack,withTaps) {
       if (ready) p.nextDash=0;
       // Magn, Mari and Zar wait for a real release after a cast. Sending a fake
       // release here could let a held special fire again after the dash.
-      const special=input.special && (p.hammerLatched || p.tempoDown || p.pearlDown || !!p.pearl);
+      const special=input.special && (p.hammerLatched || p.drawLatched || p.tempoDown || p.pearlDown || !!p.pearl);
       return {...input,light:false,heavy:false,special,jump:false,dash:ready,dashDirection:heading};
     }
     // Holding the button cannot renew a rejected, cancelled or spent tap.
@@ -2141,13 +2163,13 @@ function playerControls(side,attack,withTaps) {
   const repeat=!defend && !p.buffer && elapsed+1/120>=attack.end;
   // Keep a held, buffered pearl latched until the physical release. A
   // filtered frame here would turn the hold into a second tap at launch.
-  const cast=p.pearlDown || !!p.pearl || (p.action==='special' &&
+  const cast=p.drawLatched || p.pearlDown || !!p.pearl || (p.action==='special' &&
     (p.hero.ability==='tempo' || p.hero.ability==='pearl' || p.hammerLatched));
   // On normal timing Siv can also call the quick cut during a successful reel.
   const reel=save.attackBuffer===190 && p.harpoon?.hooked && !defend && fresh.light;
   const out=fresh ? input:{...held};
   for (const key of strikeKeys) {
-    // Zar and Mari read the second edge themselves. Magn needs the entire hold.
+    // Zar and Mari read the second edge. Jess and Magn need the entire hold.
     if ((key==='special' && cast) || (key==='light' && reel)) continue;
     if (input[key] && !(opening && fresh[key]) && !(repeat && held[key])) out[key]=false;
   }
@@ -2163,6 +2185,8 @@ function fightStep() {
     stepInputs[0]=playerControls(0,first,withTaps);
     stepInputs[1]=mode==='versus' ? playerControls(1,second,withTaps):inputs[1];
     match.step(1/120,stepInputs);
+    if (a.action==='dash') rememberDash(a);
+    if (b.action==='dash') rememberDash(b);
   }
   if (a.nextDash && !dashWindow(a)) a.nextDash=0;
   // A hit, clash or a change of phase (Zar ×2) invalidates the old recovery.
@@ -2188,11 +2212,12 @@ function animate(now) {
     last=now;
     const resized=elapsed>0 && adjustResolution(elapsed);
     acc+=elapsed;
-    while (acc>=1/120 && !match.done) {
+    // A 350 ms frame spans exactly 42 steps, even after repeated subtraction.
+    while (acc+1e-9>=1/120 && !match.done) {
       const round=match.round;
       fightStep();
       if (round!==match.round) syncMusic();
-      acc-=1/120;
+      acc=Math.max(0,acc-1/120);
     }
     // The victory banner is already actionable. Save before showing its first frame.
     if (mode==='storm' && match.winner===0) {
