@@ -137,13 +137,29 @@ function exercises() {
   panel('exercises','Упражнения',btn('parry','Парирование · 3 из 5',true)+
     btn('series','Два быстрых удара')+btn('free','Свободный бой')+btn('retry','Все уроки'));
 }
+function wharfUnlocked() {
+  const required=chapters.findIndex(c=>c.id===wharfChapter.after);
+  return (required>=0 && save.chapter>required) || save.choiceReady || save.finals.length>0;
+}
+function journal() {
+  if (!save.wharfLog) return;
+  change('journal',`<header>${roundBtn('campaign','К главам','back')}<h2>Журнал экипажа</h2></header>
+    <article><div><h3>Сайра · Верфь фонарей</h3><p>${wharfChapter.log}</p></div>
+    <aside>${btn('campaign','К главам',true)}</aside></article>`,wharfChapter.cover);
+}
 function campaign() {
   mode='story';
+  chapterIndex=save.chapter;
+  const episode=wharfUnlocked() ? `<div class="episode">
+    <button data-do="sideStory"><img src="assets/${wharfChapter.cover}.webp" alt="">
+      <span>${save.wharfLog?'Пройдено':'Эпизод'}</span><strong>${wharfChapter.title}</strong>${icon('arrow')}</button>
+    ${save.wharfLog?btn('journal','Журнал'):''}</div>` : '';
   change('campaign',`<header>${roundBtn('home','Главное меню','back')}<h2>Кампания</h2>${toolset()}</header>
-    <div class="chapters" style="--count:${chapters.length}">
+    <div class="chapters${episode?' extra':''}" style="--count:${chapters.length}">
     ${chapters.map((chapter,i)=>`<button class="chapter ${i===save.chapter?'current':''}" data-do="chapter:${i}" ${i>save.chapter?'disabled':''}>
       <img src="assets/${chapter.cover}.webp" style="object-position:${chapter.focus}% center"><span>Глава ${i+1}</span><strong>${chapter.title}</strong>
       <small>${i>save.chapter?'Закрыто':i<save.chapter || save.choiceReady?'Пройдено':save.started?'Продолжить':'Начать'}</small></button>`).join('')}</div>
+    ${episode}
     <footer>${difficulty()}<div class="endings">Открыто финалов <b>${save.finals.length} / ${endings.length}</b></div>${btn('continue','К финалу',true)}</footer>`, 's0');
   const next=$('[data-do="continue"]');
   if (!save.finals.length && !save.choiceReady) {
@@ -151,29 +167,32 @@ function campaign() {
   }
 }
 let chapterIndex=0;
+const currentChapter=()=>chapterIndex===null ? wharfChapter : chapters[chapterIndex];
 function startChapter(i,resume=false) {
   chapterIndex=i;
-  save.started=true;
+  const chapter=currentChapter();
+  if (i!==null) save.started=true;
   const checkpoint=resume && save.resume?.chapter===i ? save.resume:null;
   sceneLine=checkpoint?.line??0;
   ending=-1;
-  ids=[heroIndex('reina'),heroIndex(chapters[i].enemy)];
-  arena=arenaIndex(chapters[i].stage);
+  ids=[heroIndex('reina'),heroIndex(chapter.enemy)];
+  arena=arenaIndex(chapter.stage);
   if (checkpoint?.battle) launch();
   else scene();
 }
 function saveChapter(battle) {
-  if (mode!=='story' || chapterIndex!==save.chapter || save.choiceReady) return;
+  if (mode!=='story' || chapterIndex===null || chapterIndex!==save.chapter || save.choiceReady) return;
   save.resume={chapter:chapterIndex,chapterId:chapters[chapterIndex].id,line:sceneLine,battle};
   persist();
 }
 function scene() {
   if (ending===-1) saveChapter(false);
-  const chapter=chapters[chapterIndex];
+  const chapter=currentChapter();
   const choice=ending===-2;
   const current=choice ? endingIntro:ending>=0 ? endings[ending][sceneLine]:chapter.lines[sceneLine];
   const [pic,speaker,text]=current;
-  const title=choice ? 'Последний выбор':ending>=0 ? 'Эпилог':`Глава ${chapterIndex+1} · ${chapter.title}`;
+  const title=choice ? 'Последний выбор':ending>=0 ? 'Эпилог':
+    chapterIndex===null ? chapter.title : `Глава ${chapterIndex+1} · ${chapter.title}`;
   const last=ending>=0 && sceneLine===endings[ending].length-1;
   const count=choice?0:ending>=0?endings[ending].length:chapter.lines.length;
   const previous=sceneLine>0 && !choice ? roundBtn('previous','Предыдущая реплика','left'):'';
@@ -200,7 +219,7 @@ function nextScene() {
   if (ending===-2) return;
   sceneLine++;
   if (ending>=0 && sceneLine>=endings[ending].length) campaign();
-  else if (ending===-1 && sceneLine>=chapters[chapterIndex].lines.length) launch();
+  else if (ending===-1 && sceneLine>=currentChapter().lines.length) launch();
   else scene();
 }
 function difficulty() {
@@ -330,7 +349,11 @@ function results() {
   const win=match.winner===0;
   const story=mode==='story';
   const title=mode==='versus'?'Победа игрока '+(match.winner+1):win?'Победа':'Поражение';
-  if (story && win) {
+  const wharfWin=story && win && chapterIndex===null;
+  if (wharfWin) {
+    save.wharfLog=true;
+    persist();
+  } else if (story && win) {
     if (chapterIndex===save.chapter) delete save.resume;
     save.chapter=Math.max(save.chapter,Math.min(chapterIndex+1,chapters.length-1));
     if (chapterIndex===chapters.length-1) save.choiceReady=true;
@@ -354,8 +377,10 @@ function results() {
       ${btn('home','Главное меню')}`,false);
     return;
   }
+  const primary=wharfWin ? btn('journal','Журнал экипажа',true) :
+    story && win ? btn('after',chapterIndex===chapters.length-1?'Финал':'Следующая глава',true) : btn('retry','Реванш',true);
   panel('result',title,`${summary}
-    ${story && win?btn('after',chapterIndex===chapters.length-1?'Финал':'Следующая глава',true):btn('retry','Реванш',true)}
+    ${primary}
     ${story ? btn('campaign','К главам'):btn('select','Выбрать бойцов')}${btn('home','Главное меню')}`,false);
 }
 function dismiss() {
@@ -367,7 +392,7 @@ function back() {
   if (dialog) dismiss();
   else if (view==='fight') pause();
   else if (view==='stages') select();
-  else if (view==='scene') campaign();
+  else if (view==='scene' || view==='journal') campaign();
   else if (view!=='home') home();
 }
 function refreshSound() {
@@ -397,6 +422,8 @@ function activate(command) {
     case 'story':
     case 'campaign': campaign(); break;
     case 'chapter': startChapter(n); break;
+    case 'sideStory': if (wharfUnlocked()) startChapter(null); break;
+    case 'journal': journal(); break;
     case 'continue':
       if (save.choiceReady || save.finals.length) finalChoice();
       else startChapter(save.chapter,true);
