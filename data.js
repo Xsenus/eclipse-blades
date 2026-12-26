@@ -9,6 +9,9 @@ const fansSpec={wind:.3, second:.625, end:.99, advance:300, range:210, finishRan
 const ridgeSpec={wind:.45, end:.95, offset:50, speed:720, reach:850, radius:46, height:82, damage:22, chip:5, push:410, launch:330};
 const diveSpec={wind:.65, end:1.05, apex:.35, peak:216, reach:620, radius:90, height:110, damage:25, push:420, launch:420};
 const phantomSpec={wind:.3, end:.56, retreat:165, delay:.4, range:540, height:132, damage:23, push:375};
+const hammerSpec={wind:.4, end:.86, hold:.3, radius:260, height:100, damage:18, push:340, launch:250};
+const hotHammerSpec={wind:.7, end:1.16, radius:335, height:125, damage:29, push:580, launch:480, breaker:true};
+const thornSpec={wind:.275, end:.68, offset:84, speed:1200, reach:900, radius:36, y:94, height:106, damage:16, push:0, stun:0, root:1.05};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -54,7 +57,13 @@ const heroes = [
     special:'Звездопад', skill:'Взмывает на крыльях и бьёт копьём по метке. Выйди из круга, прыгни или поставь блок.' },
   { id:'echo', portrait:'p14', sheet:'f14', ability:'phantom', aiRange:phantomSpec.range,
     name:'Эхо', title:'Хранитель призм', color:'#cb8aff', speed:338, power:.98,
-    special:'Двойник', skill:'Отступает и оставляет двойника. Иллюзия бьёт один раз, даже если ранить Эхо. Прыгни или парируй.' }
+    special:'Двойник', skill:'Отступает и оставляет двойника. Иллюзия бьёт один раз, даже если ранить Эхо. Прыгни или парируй.' },
+  { id:'magn', portrait:'p15', sheet:'f15', ability:'forgeHammer', aiRange:hotHammerSpec.radius,
+    name:'Магн', title:'Меха-кузнец', color:'#ff7531', speed:290, power:1.1,
+    special:'Горн', skill:'Касание — удар вокруг себя. Удерживай 0,3 с, чтобы пробить блок. От раскалённого молота спасут прыжок или парирование.' },
+  { id:'iva', portrait:'p16', sheet:'f16', ability:'thorn', aiRange:thornSpec.reach+thornSpec.radius,
+    name:'Ива', title:'Лесная лучница', color:'#83ff9c', speed:363, power:.94,
+    special:'Шиповник', skill:'Перепрыгни стрелу или поставь блок. При попадании лозы удержат на месте, но можно бить и защищаться.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},

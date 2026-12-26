@@ -12,7 +12,8 @@ const {chromium}=require('playwright');
     await page.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
     const events=['geyserWind','geyserBurst','aegisWind','aegisCatch','aegisWave','sunburst',
       'fanWind','fanOpen','fanFinish','ridgeWind','ridgeLaunch','ridgeBreak',
-      'diveLift','diveTurn','diveLand','phantomStep','phantomSplit','phantomStrike','dodge'];
+      'diveLift','diveTurn','diveLand','phantomStep','phantomSplit','phantomStrike','dodge',
+      'hammerWind','hammerHeat','hammerSlam','hammerBurst','thornDraw','thornLoose','thornBind'];
     const result=await page.evaluate(async names=>{
       const rate=48000;
       const bytes=await (await fetch('assets/battle.mp3')).arrayBuffer();
@@ -88,7 +89,7 @@ const {chromium}=require('playwright');
       const muted=await render([[0,names]],{mute:true});
       const zero=await render([[0,names]],{fx:0});
       const fights=[];
-      for (const [hero,reply] of [['neri',{}],['bast',{}],['bast',{heavy:true}],['rin',{}],['golem',{}],['astra',{}],['echo',{}]]) {
+      for (const [hero,reply,hold=0] of [['neri',{}],['bast',{}],['bast',{heavy:true}],['rin',{}],['golem',{}],['astra',{}],['echo',{}],['magn',{}],['magn',{},36],['iva',{}]]) {
         const timeline=new Map();
         let tick=0;
         const m=new Match('versus',[heroIndex(hero),0],0,1,name=>{
@@ -100,7 +101,7 @@ const {chromium}=require('playwright');
         m.f[0].energy=60;
         m.f[1].x=m.f[0].x+170;
         m.f[1].hp=hero==='rin'?25:10;
-        for (;tick<120 && !m.outro;tick++) m.step(1/120,tick?[{},{}]:[{special:true},reply]);
+        for (;tick<120 && !m.outro;tick++) m.step(1/120,[tick<=hold?{special:true}:{},tick?{}:reply]);
         const web=await render(timeline,{music:true});
         const local=await render(timeline,{music:true,local:true});
         fights.push({events:Array.from(timeline.values()).flat(),web:web.peak,local:local.peak});

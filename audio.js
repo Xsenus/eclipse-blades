@@ -120,6 +120,39 @@ function sound(name) {
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
       break;
+    case 'hammerWind':
+      tone('noise',240,1100,.31,.27,0,0,.06);
+      tone('triangle',78,143,.29,.16);
+      break;
+    case 'hammerHeat':
+      tone('noise',990,4280,.3,.31,0,0,.05);
+      tone('sine',580,750,.23,.11);
+      tone('sine',1709,1931,.16,.065,.02);
+      break;
+    case 'hammerSlam':
+    case 'hammerBurst':
+      tone('triangle',156,39,.26,.26);
+      tone('noise',1310,120,.27,.29,0,0,.005);
+      tone('sine',842,782,.2,.08,.017);
+      if (name==='hammerBurst') {
+        tone('noise',1850,220,.41,.26,.068,0,.09);
+        tone('sine',80,41,.4,.13,.075);
+      }
+      break;
+    case 'thornDraw':
+      tone('noise',390,1930,.23,.21,0,-.14,.072);
+      tone('triangle',238,742,.245,.105,0,0,.115);
+      break;
+    case 'thornLoose':
+      tone('triangle',1260,321,.12,.14);
+      tone('noise',7100,580,.22,.33,0,.12);
+      break;
+    case 'thornBind':
+      for (let i=0;i<4;i++) {
+        tone('noise',1030+i*520,350,.122,.225,.051*i,i%2?.3:-.3);
+        tone('sine',370+i*159,160,.081,.085,.051*i);
+      }
+      break;
     case 'dodge':
       tone('noise',630,3600,.18,.27,0,0,.044);
       tone('sine',790,1310,.14,.15);
