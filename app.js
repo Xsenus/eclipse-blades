@@ -79,7 +79,8 @@ function clearInput() {
   document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'));
 }
 let portraitTimer,fighterTimer;
-function change(next,html,bg='cover') {
+const smallDisplay=matchMedia('(max-width:950px)');
+function change(next,html,bg=smallDisplay.matches?'cover-phone':'cover') {
   clearTimeout(portraitTimer);
   if (next!=='stages') clearTimeout(fighterTimer);
   if (view==='scene' && next!=='scene') backdrop.getAnimations().forEach(animation=>animation.cancel());
@@ -96,6 +97,7 @@ function change(next,html,bg='cover') {
 function closeDialog() {
   dialog='';
   last=null;
+  nextPaint=null;
   acc=0;
   overlay.hidden=true;
   overlay.innerHTML='';
@@ -138,7 +140,7 @@ function controls() {
     <p>Держи блок для защиты. Тяжёлый удар пробивает её. Нажми блок при золотой вспышке, чтобы парировать.</p>
     <p>Рывок даёт краткую неуязвимость. Три стрелки под здоровьем показывают его готовность.</p>
     <p>Спецприём стоит 60 энергии. Полоса под здоровьем станет золотой, когда он готов.</p>
-    <p>На телефоне веди палец со стрелки на прыжок или рывок. Пауза на клавиатуре — Esc.</p></div></div>`);
+    <p>Веди палец со стрелки или джойстика на прыжок или рывок. Положение кнопок меняется в настройках. Пауза — Esc.</p></div></div>`);
 }
 function applyPadOptions() {
   save.padSize=clamp(Number(save.padSize)||100,85,115);
@@ -147,19 +149,120 @@ function applyPadOptions() {
   game.toggleAttribute('data-stick',save.padStick===true);
 }
 applyPadOptions();
+// Coordinates are fractions of each safe zone, so resizing never pushes a pad offscreen.
+const tallScreen=matchMedia('(orientation:portrait)');
+const layoutKey=()=>tallScreen.matches?'portrait':'landscape';
+let padDraft=null,padDrag=null;
+function layoutProfile(source={}) {
+  const unit=n=>clamp(Number(n)||0,0,1);
+  return {moveX:unit(source?.moveX),moveY:unit(source?.moveY),
+    attackX:unit(source?.attackX),attackY:unit(source?.attackY),
+    opacity:clamp(Number(source?.opacity)||100,40,100)};
+}
+function positionPads(profile) {
+  for (const name of ['moveX','moveY','attackX','attackY']) game.style.setProperty('--'+name,profile[name]);
+}
+function displayLayout() {
+  const key=layoutKey();
+  const profile=padDraft?.[key] || layoutProfile(save.padLayout?.[key]);
+  positionPads(profile);
+  game.style.setProperty('--pad-opacity',profile.opacity/100);
+  if (dialog==='layout') {
+    const slider=$('.layout input');
+    slider.value=profile.opacity;
+    slider.nextElementSibling.value=profile.opacity+'%';
+    $('.layout .orientation').textContent=tallScreen.matches?'Вертикальная':'Горизонтальная';
+  }
+}
+function editLayout() {
+  padDraft={portrait:layoutProfile(save.padLayout?.portrait),landscape:layoutProfile(save.padLayout?.landscape)};
+  panel('layout','Раскладка',`
+    <div class="layoutTools">
+      <strong class="orientation"></strong>
+      <p>Перетащи кнопки внутри рамок.</p>
+      <label>Видимость<input type="range" min="40" max="100" step="5"><output></output></label>
+      <div class="layoutActions">${btn('resetLayout','Сбросить')}${btn('saveLayout','Сохранить',true)}</div>
+      <p class="rotateTip">Поверни телефон, чтобы настроить вторую раскладку.</p>
+    </div>
+    <div class="layoutStage">
+      <div class="previewPad"><div class="boundary"></div><div class="boundary"></div>${pad(0,true)}</div>
+    </div>`);
+  // After captured drags Chromium may suppress the next synthetic click.
+  $('.layout').addEventListener('touchend',event=>{
+    const button=event.target.closest('[data-do]');
+    if (!button || event.touches.length) return;
+    event.preventDefault();
+    const {clientX,clientY}=event.changedTouches[0];
+    if (button.contains(document.elementFromPoint(clientX,clientY))) button.click();
+  },{passive:false});
+  $('.layout input').oninput=event=>{
+    padDraft[layoutKey()].opacity=Number(event.target.value);
+    displayLayout();
+  };
+  displayLayout();
+}
+function finishLayout(commit) {
+  if (commit) {
+    save.padLayout=padDraft;
+    persist();
+  }
+  padDraft=null;
+  padDrag=null;
+  settings();
+  displayLayout();
+}
+function endDrag(event) {
+  if (!padDrag || (event && event.pointerId!==padDrag.id)) return;
+  const {group,profile,name,x,y}=padDrag;
+  if (event?.type!=='pointerup') {
+    profile[name+'X']=x;
+    profile[name+'Y']=y;
+    displayLayout();
+  }
+  group.classList.remove('dragging');
+  padDrag=null;
+}
+tallScreen.addEventListener('change',()=>{
+  endDrag();
+  displayLayout();
+});
+game.addEventListener('pointerdown',event=>{
+  const group=event.target.closest('.previewPad [data-cluster]');
+  if (!group || padDrag) return;
+  event.preventDefault();
+  const name=group.dataset.cluster;
+  const profile=padDraft[layoutKey()];
+  const zone=$('.previewPad .boundary').getBoundingClientRect();
+  const bounds=group.getBoundingClientRect();
+  group.setPointerCapture(event.pointerId);
+  group.classList.add('dragging');
+  padDrag={group,id:event.pointerId,profile,name,startX:event.clientX,startY:event.clientY,
+    x:profile[name+'X'],y:profile[name+'Y'],sign:bounds.left<innerWidth/2?1:-1,
+    width:zone.width-bounds.width,height:zone.height-bounds.height};
+});
+game.addEventListener('pointermove',event=>{
+  if (!padDrag || event.pointerId!==padDrag.id) return;
+  const {profile,name,x,y,startX,startY,sign,width,height}=padDrag;
+  if (width>0) profile[name+'X']=clamp(x+sign*(event.clientX-startX)/width,0,1);
+  if (height>0) profile[name+'Y']=clamp(y+(startY-event.clientY)/height,0,1);
+  positionPads(profile);
+});
+for (const type of ['pointerup','pointercancel','lostpointercapture']) game.addEventListener(type,endDrag);
+window.addEventListener('blur',()=>endDrag());
+displayLayout();
 function settings() {
-  previousDialog=dialog;
+  if (dialog!=='layout') previousDialog=dialog;
   panel('settings','Настройки',`<div class="settingsGrid"><div class="preferences">
     ${[['music','Музыка'],['fx','Эффекты']].map(([key,text])=>`<label>${text}<input type="range" data-option="${key}" value="${save[key]}" min="0" max="100"><output>${save[key]}</output></label>`).join('')}
     <label>Звук<input type="checkbox" data-option="muted" ${!save.muted?'checked':''}></label>
     <label>Тряска камеры<input type="checkbox" data-option="shake" ${save.shake?'checked':''}></label>
+    <label>Энергосбережение · 30 FPS<input type="checkbox" data-option="eco" ${save.eco===true?'checked':''}></label>
     </div><div class="preferences padOptions">
     <h3>Кнопки · 1 игрок</h3>
     <label>Размер<input type="range" data-option="padSize" value="${save.padSize}" min="85" max="115" step="5"><output>${save.padSize}%</output></label>
     <label>Движение справа<input type="checkbox" data-option="padMirror" ${save.padMirror===true?'checked':''}></label>
     <label>Виртуальный джойстик<input type="checkbox" data-option="padStick" ${save.padStick===true?'checked':''}></label>
-    <p class="arrowTip">Веди палец от стрелки к прыжку или рывку, чтобы сохранить направление.</p>
-    <p class="stickTip">Сдвинь джойстик вбок, затем вверх к прыжку или рывку.</p>
+    ${btn('layout','Раскладка',false,'controls')}
     </div></div>${btn('close','Готово',true)}`);
 }
 function pause() {
@@ -263,9 +366,10 @@ function difficulty() {
 }
 let trialIndex=0;
 const grade=trial=>save.storm[trial.id]||0;
-// Existing players resume their unfinished path. Either route is open from the start.
-const initialRoute=stormLevels.some(grade) && !stormLevels.every(grade)?'storm':'tide';
-let route=trialRoutes.find(r=>r.id===save.trialRoute) || trialRoutes.find(r=>r.id===initialRoute);
+// Prefer an explicit choice, then unfinished levels from a legacy save.
+let route=trialRoutes.find(r=>r.id===save.trialRoute) ||
+  trialRoutes.find(r=>r.stages.some(grade) && !r.stages.every(grade)) ||
+  trialRoutes[trialRoutes.length-1];
 const canPlay=i=>!!route.stages[i] && (i===0 || grade(route.stages[i-1])>0);
 const arenaPreview=stage=>stage.thumb || stage.art;
 function stormMenu() {
@@ -288,8 +392,9 @@ function stormMenu() {
   const tabs=trialRoutes.map(r=>`<button data-do="route:${r.id}" aria-pressed="${route===r}">${r.title}</button>`).join('');
   change('storm',`<header>${roundBtn('home','Главное меню','back')}
     <div role="group" aria-label="Испытания" class="routeTabs">${tabs}</div>
-    <div class="starCount">${icon('star')}${route.stages.filter(t=>grade(t)===2).length} / ${route.stages.length}</div></header>
-    <div class="trialRules">Один раунд · ${stormRules.time} с · ${stormRules.energy} энергии на старте</div>
+    </header>
+    <div class="trialRules">1 раунд · ${stormRules.time} с · ${stormRules.energy} энергии
+    <div class="starCount">${icon('star')}${route.stages.filter(t=>grade(t)===2).length} / ${route.stages.length}</div></div>
     <div class="trials">${cards}</div>
     <footer>${difficulty()}${helpBtn}</footer>`,arenaPreview(arenas[arenaIndex(route.stages[0].stage)]));
 }
@@ -365,13 +470,17 @@ function stages() {
     <div class="maps" style="${gridStyle(arenas)}">${arenas.map(({name,art,thumb=art},i)=>`<button class="${i===arena?'picked':''}" data-do="stage:${i}"><img src="assets/${thumb}.webp"><span>${name}</span></button>`).join('')}${shuffleSlot(arenas,'stage')}</div>
     <footer><h3>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</h3>${btn('battle','Начать бой',true,'duel')}</footer>`, arenaPreview(arenas[arena]));
 }
-function pad(i) {
+function pad(i,preview=false) {
   const buttons=actions.map((action,k)=>`<button data-control="${action}" data-side="${i}" class="padkey ${action}" aria-label="${controlNames[k]}">${icon(action)}<small>${labels[i][k]}</small></button>`);
-  if (mode==='versus') return `<div class="pad pad${i}">${buttons.join('')}</div>`;
-  const [left,right,...moves]=buttons;
+  if (!preview && mode==='versus') return `<div class="pad pad${i}">${buttons.join('')}</div>`;
+  const [left,right,jump,block,light,heavy,dash,special]=buttons;
   return `<div class="pad pad${i} solo">
-    <div class="joystick" role="group" aria-label="Движение">${left}${right}<i aria-hidden="true"></i></div>
-    ${moves.join('')}</div>`;
+    <div data-cluster="move">
+      <div class="joystick" role="group" aria-label="Движение">${left}${right}<i aria-hidden="true"></i></div>
+      ${jump}${dash}
+    </div>
+    <div data-cluster="attack">${block}${light}${heavy}${special}</div>
+  </div>`;
 }
 const portraitFight=matchMedia('(max-aspect-ratio: 9/10)');
 function duelBanner() {
@@ -451,6 +560,9 @@ function updateBanner() {
 function drawFight() {
   const portrait=portraitFight.matches;
   if (portrait) updateBanner();
+  // Project the wave from its current position, including either direction.
+  const [player,enemy]=match.f;
+  game.classList.toggle('ridgeCue',mode!=='versus' && canParryRidge(player,enemy.ridge));
   drawMatch(match,save.shake,portrait);
 }
 portraitFight.addEventListener('change',()=>{
@@ -553,6 +665,7 @@ function results() {
     ${story ? btn('campaign','К главам'):btn('select','Выбрать бойцов')}${btn('home','Главное меню')}`,false);
 }
 function dismiss() {
+  if (dialog==='layout') return finishLayout(false);
   if (['error','result'].includes(dialog)) return;
   if (['controls','settings','exercises'].includes(dialog) && previousDialog==='pause') pause();
   else closeDialog();
@@ -586,6 +699,13 @@ function activate(command) {
     case 'sound': save.muted=!save.muted; refreshSound(); break;
     case 'controls': controls(); break;
     case 'settings': settings(); break;
+    case 'layout': editLayout(); break;
+    case 'saveLayout': finishLayout(true); break;
+    case 'resetLayout':
+      endDrag();
+      padDraft[layoutKey()]=layoutProfile();
+      displayLayout();
+      break;
     case 'close': dismiss(); break;
     case 'pause': pause(); break;
     case 'story':
@@ -696,7 +816,8 @@ game.addEventListener('input',event=>{
   if (key==='padSize' || key==='padMirror' || key==='padStick') {
     applyPadOptions();
     persist();
-  } else refreshSound();
+  } else if (key==='eco' || key==='shake') persist();
+  else refreshSound();
 });
 function keyState(side,action,down) {
   if (!down && (heldKeys.has(mappings[side][actions.indexOf(action)]) ||
@@ -894,6 +1015,7 @@ function resize() {
   if (effects.height!==h) effects.height=h;
   if (view==='fight') {
     fitBattleCanvas();
+    nextPaint=null;
     if (dialog) drawFight();
   }
 }
@@ -945,7 +1067,17 @@ function showLesson() {
           (match.drill==='parry' || ['stun','ready'].includes(match.seriesStage)))));
   });
 }
-let last=null,acc=0,pendingDraw=null;
+let last=null,acc=0,pendingDraw=null,nextPaint=null;
+// Limit painting only. Keep input, simulation and sound on every animation
+// tick. Anchor to the previous deadline for 60/90/120 Hz and uneven frames.
+function paintDue(now) {
+  if (save.eco!==true) return true;
+  const interval=1000/30;
+  if (nextPaint!==null && now+.5<nextPaint) return false;
+  if (nextPaint===null || now-nextPaint>=interval) nextPaint=now;
+  nextPaint+=interval;
+  return true;
+}
 function requestDraw() {
   if (document.hidden || pendingDraw!==null) return;
   if (!dialog && (view==='fight' || view==='home' || view==='scene')) {
@@ -983,10 +1115,10 @@ function animate(now) {
     }
     if (arenas[match.arena].id==='wharf' && !match.done && match.outro<=0 && match.intro<=0 &&
         !match.f.some(p=>moves[p.action])) wharfAmbience(previousClock,match.clock);
-    drawFight();
+    if (paintDue(now) || match.done) drawFight();
     if (mode==='training') showLesson();
     if (match.done) results();
-  } else if (!dialog && (view==='home' || view==='scene')) embers(now/1000);
+  } else if (!dialog && (view==='home' || view==='scene') && paintDue(now)) embers(now/1000);
   requestDraw();
 }
 resize();

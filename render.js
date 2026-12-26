@@ -40,6 +40,8 @@ const ready=image=>image.complete && image.naturalWidth>0;
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  rin:[[108,78],[109,82],[125,80],[112,59],[75,53],[125,66],[130,125],[111,30],[81,28],[96,142],[130,90],[103,86],[66,101],[92,141],[120,59],[44,66]],
+  golem:[[104,74],[107,74],[130,70],[114,47],[65,42],[134,59],[134,137],[112,18],[70,14],[82,140],[137,81],[102,78],[54,93],[85,139],[121,51],[23,63]],
   neri:[[106,75],[112,76],[128,73],[114,52],[76,44],[130,59],[132,118],[109,24],[83,23],[96,141],[133,83],[104,81],[62,97],[94,141],[130,52],[36,56]],
   bast:[[108,73],[110,76],[126,72],[111,47],[73,41],[133,57],[132,119],[105,19],[82,15],[94,141],[133,80],[101,78],[56,95],[93,140],[126,48],[32,54]],
   raik:[[109,72],[104,70],[123,69],[108,42],[63,28],[136,47],[136,116],[106,13],[86,18],[87,139],[138,68],[99,71],[41,88],[96,140],[126,41],[18,48]],
@@ -69,6 +71,21 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if (p.hero.ability==='fans') {
+        if(n<.10) return [4,-2.08];
+        if(n<.235) return [10,-1.2];
+        if(n<.39) return [5,clamp((n-fansSpec.wind)*15,-1.25,.71)];
+        if(n<.54) return [6,.18];
+        if(n<.70) return [5,clamp((fansSpec.second-n)*15,-1.12,.64)];
+        return n<.85 ? [7,-1.45]:[1,-.7];
+      }
+      if (p.hero.ability==='ridge') {
+        const u=n/ridgeSpec.wind;
+        if(u<.29) return [4,0];
+        if(u<.84) return [8,0];
+        if(u<1) return [6,0];
+        return u<1.68?[9,0]:[14,0];
+      }
       if (p.hero.ability==='geyser') {
         const u=n/geyserSpec.wind;
         if(u<.28) return [4,-1.1-u*3.6];
@@ -110,10 +127,22 @@ function line(x,y,x2,y2,width,color) {
   ctx.lineTo(x2,y2);
   ctx.stroke();
 }
+// Reuse local, unscaled gradients under the current camera transform. Keep
+// animated radii / positions out of the cache and bound it across new heroes.
+const glowFills=new Map();
 function glow(x,y,r,color) {
-  const g=ctx.createRadialGradient(x,y,0,x,y,r);
-  g.addColorStop(0,color);
-  g.addColorStop(1,color.slice(0,7)+'00');
+  const key=Number.isInteger(x) && Number.isInteger(y) && Number.isInteger(r)
+    ? x+','+y+','+r+color:null;
+  let g=glowFills.get(key);
+  if (!g) {
+    g=ctx.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0,color);
+    g.addColorStop(1,color.slice(0,7)+'00');
+    if (key) {
+      if (glowFills.size>=64) glowFills.clear();
+      glowFills.set(key,g);
+    }
+  }
   ctx.fillStyle=g;
   ctx.fillRect(x-r,y-r,2*r,2*r);
 }
@@ -324,6 +353,100 @@ function sunWave(u,color,type) {
     ctx.lineWidth=f===1?5:2;ctx.strokeStyle=f===1?color:'#fffadb';ctx.stroke();
   }
 }
+// Angle is relative to the grip stored with each of Rin's poses.
+function paperFan(p,color) {
+  const attacking=p.action==='special';
+  const open=attacking ? .2+.8*clamp(p.time/.22,0,1) :
+    p.action==='block' || p.action==='win' ? 1:moves[p.action]?.wind ? .7:.36;
+  const radius=attacking ? 79:66;
+  const half=open*1.08,steps=10;
+  for (let i=0;i<steps;i++) {
+    const a=half*(2*i/steps-1),b=a+2*half/steps;
+    const x=radius*Math.cos(a),y=radius*Math.sin(a);
+    const bx=radius*Math.cos(b),by=radius*Math.sin(b);
+    ctx.beginPath();
+    ctx.moveTo(0,0);ctx.lineTo(x,y);ctx.lineTo(bx,by);ctx.closePath();
+    ctx.fillStyle=i%2?'#8d0a2b':'#dc213e';ctx.fill();
+    line(0,0,x,y,i?1.5:3,i%2?'#601628':'#f5ab52');
+    if(i===steps-1) line(0,0,bx,by,3,'#ffd584');
+    line(x,y,bx,by,2.5,'#fff8cb');
+    line(x*.86,y*.86,bx*.86,by*.86,2,color);
+    if (i%2) line(x*.63,y*.63,bx*.63,by*.63,3,'#ffc479');
+  }
+  line(-7,0,13,0,5,'#39141c');
+  glow(9,0,17,color+'d0');
+}
+function fanSweep(u,dir,color,finish) {
+  const r=finish?fansSpec.finishRange:fansSpec.range;
+  ctx.scale(dir,finish ? -1:1);
+  const start=-1.2+u*.9,tip=Math.min(1.18,-.12+u*5.2);
+  ctx.scale(1,.61);
+  for(let i=0;i<4;i++){
+    const edge=r*(1-.061*i);
+    ctx.beginPath();
+    ctx.arc(0,0,edge,start,tip);
+    ctx.arc(0,0,edge-(i?5:13),tip,start,true);
+    ctx.fillStyle=i===0?'#fff7c2':i%2?color:'#ff9938';ctx.fill();
+  }
+  for(let i=0;i<14;i++){
+    const a=start+(tip-start)*i/14;
+    const dist=r*(.83+.09*Math.sin(11*i)+u*.42);
+    ctx.fillStyle=i%2?color:'#ffe5c0';
+    ctx.beginPath();
+    ctx.ellipse(Math.cos(a)*dist,Math.sin(a)*dist,3,9,a+i+5*u,0,TAU);ctx.fill();
+  }
+}
+function stoneShard(x,y,w,h,color) {
+  // Three facets share an incandescent seam.
+  ctx.beginPath();ctx.moveTo(x-w,y);ctx.lineTo(x-w*.6,y-h*.62);ctx.lineTo(x+w*.5,y-h);
+  ctx.lineTo(x+w,y-h*.48);ctx.lineTo(x+w*.76,y);ctx.closePath();
+  ctx.fillStyle='#0d3732';ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=3;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x-w*.6,y-h*.62);ctx.lineTo(x+w*.5,y-h);
+  ctx.lineTo(x+w*.2,y-h*.42);ctx.lineTo(x-1,y);ctx.closePath();
+  ctx.fillStyle='#36ab87';ctx.fill();
+  line(x+w*.2,y-h*.42,x+w*.5,y-h,3,'#d8fff2');
+}
+function jadeRidge(r,color,target) {
+  const {height,radius}=ridgeSpec;
+  ctx.save();
+  ctx.translate(r.x,floorY);ctx.scale(r.dir,1);
+  glow(0,-18,103,color+'99');
+  if (canParryRidge(target,r)) {
+    color='#ffda62';
+    glow(0,-48,104,'#ffcf50cb');
+    line(-24,-99,24,-99,3,'#fffde2');
+    line(0,-117,0,-81,3,'#fffde2');
+  }
+  const beat=r.elapsed*26;
+  line(-radius,1,radius,1,5,'#ffffff');
+  for (let i=0;i<4;i++) {
+    const x=radius*(.64-i*.46);
+    const h=height*(.63+.32*Math.sin(beat+i*1.72));
+    stoneShard(x,0,16,h,color);
+  }
+  for(let i=0;i<12;i++) {
+    const u=(beat*.24+i*.37)%1;
+    const y=-9-148*u*(1-u)-i%4*9;
+    ctx.fillStyle=i%3?color:'#ffffff';ctx.fillRect(31-u*120,y,3+i%4,4);
+  }
+  ctx.restore();
+}
+function rockSpray(u,color,impact) {
+  const width=impact?153:92;
+  glow(0,-14,width,color+'91');
+  for (let i=-5;i<=5;i++) {
+    const x=width*(i/5)*(.22+u);
+    const y=Math.min(0,(-510+Math.abs(i)*48)*u+508*u*u);
+    const w=(1-u)*(i%2?10:6);
+    stoneShard(x,y,w,w*1.7,color);
+  }
+}
+// Separate strokes preserve the brighter overlapping edges of each swing.
+const swingArcs=Array.from({length:15},(_,i)=>{
+  const path=new Path2D();
+  path.arc(-36,0,133-i*1.8,0,1.45-i*.063);
+  return path;
+});
 function blade(p,frame,angle,color) {
   const [x,y]=hands[p.hero.id][frame];
   ctx.save();
@@ -333,16 +456,29 @@ function blade(p,frame,angle,color) {
     const sign=['second','third'].includes(p.action) ? 1:-1;
     ctx.save();
     ctx.scale(1,sign);
-    for (let i=0;i<15;i++) {
-      ctx.beginPath();
-      ctx.arc(-36,0,133-i*1.8,0,1.45-i*.063);
-      ctx.strokeStyle=color+(i===0 ? 'be':'38');
-      ctx.lineWidth=2.5;
-      ctx.stroke();
-    }
+    ctx.lineWidth=2.5;
+    ctx.strokeStyle=color+'be';
+    ctx.stroke(swingArcs[0]);
+    ctx.strokeStyle=color+'38';
+    for (let i=1;i<swingArcs.length;i++) ctx.stroke(swingArcs[i]);
     ctx.restore();
   }
   ctx.lineCap='round';
+  if (p.hero.ability==='fans') {
+    paperFan(p,color);
+    ctx.restore();
+    return;
+  }
+  if (p.hero.ability==='ridge') {
+    const u=p.action==='special' && !p.struck ? clamp(p.time/ridgeSpec.wind,0,1):0;
+    if (u || moves[p.action]) {
+      glow(0,0,22+u*36,color+'9f');
+      ctx.beginPath();ctx.arc(0,0,14+12*u,0,TAU);
+      ctx.strokeStyle=color;ctx.lineWidth=1.7;ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
   line(-14,0,15,0,7,'#080c19');
   line(-13,0,14,0,3,'#9ba2ae');
   line(-8,0,5,0,5,'#20252e');
@@ -423,9 +559,10 @@ function fighterArt(p,t,mirror) {
     ctx.fill();
     ctx.stroke();
   }
-  if (p.flash>0 && p.action==='hurt') ctx.filter='brightness(2.8)';
+  const flashing=p.flash>0 && p.action==='hurt';
+  if (flashing) ctx.filter='brightness(2.8)';
   ctx.drawImage(sheet,frame%4*384,Math.floor(frame/4)*384,384,384,-75,-148,150,150);
-  ctx.filter='none';
+  if (flashing) ctx.filter='none';
   if (p.hero.ability==='beacon' && p.retreating && p.action==='walk') {
     const [x,y]=hands[p.hero.id][frame];
     ctx.beginPath();
@@ -531,7 +668,11 @@ function particles(effect) {
   ctx.save();
   ctx.translate(x,floorY-y);
   ctx.globalAlpha=1-u;
-  if (type==='geyser') {
+  if (type==='fanOpen' || type==='fanFinish') {
+    fanSweep(u,effect.dir,color,type==='fanFinish');
+  } else if (type==='ridgeBreak' || type==='ridgeLaunch') {
+    rockSpray(u,color,type==='ridgeBreak');
+  } else if (type==='geyser') {
     waterBurst(u,color);
   } else if (type==='aegis' || type==='sunburst' || type==='catch') {
     sunWave(u,color,type);
@@ -807,7 +948,57 @@ function tideWeather(stage,t,dx) {
   }
   ctx.restore();
 }
+// The panorama and the lights use the same camera offset. Only the nearer
+// leaves have parallax. Nothing here changes the simulation.
+function maskWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  const night=stage==='festival';
+  ctx.save();
+  if (night) {
+    // Two fireworks above the distant roofs, staggered to leave quiet gaps.
+    for(let k=0;k<2;k++){
+      const u=(t+1.8*k)%4.7;
+      if (u>1.45) continue;
+      const x=(k?897:508)-dx,y=k?204:160;
+      const r=111*(1-Math.exp(-u*2));
+      ctx.globalAlpha=.86*Math.sin(Math.PI*u/1.45);
+      ctx.beginPath();
+      for(let i=0;i<32;i++){
+        const a=i*TAU/32,cs=Math.cos(a),sn=Math.sin(a);
+        const reach=r*(i%2?.72:1);
+        ctx.moveTo(x+reach*cs,y+reach*sn+31*u*u);
+        ctx.lineTo(x+(reach-9)*cs,y+(reach-9)*sn+27*u*u);
+      }
+      ctx.strokeStyle=k?'#ffc6b9':'#ffdf7c';ctx.lineWidth=2;ctx.stroke();
+    }
+    ctx.globalAlpha=.42+.17*Math.sin(t*2);
+    glow(844-dx,96,85,'#ffd89e82');
+  } else {
+    ctx.globalAlpha=.53+.28*Math.sin(1.65*t);
+    glow(1118-dx,146,103,'#55ffbd');
+    glow(1053-dx,195,55,'#36ffae');
+    // Sunlit spray drifting off the waterfall.
+    ctx.beginPath();
+    for(let i=0;i<40;i++){
+      const x=(i*79%202)-14-dx;
+      const y=185+(i*219+t*(185+i%8))%321;
+      ctx.moveTo(x,y);ctx.lineTo(x-1,y+9+i%21);
+    }
+    ctx.strokeStyle='#d3fffecd';ctx.lineWidth=1.6;ctx.stroke();
+  }
+  ctx.globalAlpha=.72;
+  for(let i=0;i<24;i++) {
+    const y=(i*351+t*(39+i%17))%610-30;
+    const x=(i*223+t*(43+i%13))%1510-85-dx*1.34+25*Math.sin(i+t);
+    ctx.fillStyle=night?(i%2?'#ff9b9b':'#ff4760'):(i%2?'#c9ee64':'#236649');
+    ctx.beginPath();
+    ctx.ellipse(x,y,2.7,4+1.7*Math.sin(t*3+i),i+t,0,TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
 function weather(stage,t,dx) {
+  if (stage==='festival' || stage==='jade') return maskWeather(stage,t,dx);
   if (stage==='sun' || stage==='lagoon') return tideWeather(stage,t,dx);
   if (stage==='forge' || stage==='heights') return mountainWeather(stage,t);
   const rain=stage==='roofs';
@@ -887,6 +1078,13 @@ function powerBanner(p,compact) {
 function dashSegments(p) {
   return Math.floor(3*(1-p.cooldown/.86));
 }
+// Keep both halves of each arrow separate to preserve antialiasing.
+const dashMarks=Array.from({length:3},(_,n)=>{
+  const upper=new Path2D(),lower=new Path2D(),x=502+n*15;
+  upper.moveTo(x,91);upper.lineTo(x+6,96);
+  lower.moveTo(x+6,96);lower.lineTo(x,101);
+  return [upper,lower];
+});
 function drawMeters(match,p,i,digits) {
   const color=i ? '#ff754c':'#40eaff';
   const align=i ? 'right':'left';
@@ -913,11 +1111,12 @@ function drawMeters(match,p,i,digits) {
   ctx.fillRect(117,90,length*p.energy/100,9);
   ctx.fillStyle='#101522';
   ctx.fillRect(117+length*.6-2,90,3,9);
-  ctx.fillStyle=p.cooldown>0 ? '#f6f9ff6b':color;
-  for (let segment=0;segment<dashSegments(p);segment++) {
-    const x=502+segment*15;
-    line(x,91,x+6,96,3,ctx.fillStyle);
-    line(x+6,96,x,101,3,ctx.fillStyle);
+  ctx.strokeStyle=p.cooldown>0 ? '#f6f9ff6b':color;
+  ctx.lineWidth=3;
+  const count=dashSegments(p);
+  for (let n=0;n<count;n++) {
+    ctx.stroke(dashMarks[n][0]);
+    ctx.stroke(dashMarks[n][1]);
   }
   if (match.mode==='survival') {
     if (!i) caption('БОЙ '+match.round,540,45,18,'#ffd184','right');
@@ -941,13 +1140,13 @@ function drawMeters(match,p,i,digits) {
   caption(p.hp,i ? 1148:132,78+Math.max(0,digits-18)*.35,Math.max(18,digits),'#fff',align);
   caption(Math.floor(p.energy),i ? 1153-length:127+length,102+(digits-16)*.65,digits,p.energy>=60 ? '#ffd478':'#e4eeff',align);
 }
+const meterShade=ctx.createLinearGradient(0,0,0,160);
+meterShade.addColorStop(0,'#040914fb');
+meterShade.addColorStop(1,'#04091400');
 function hud(match,portrait,lens) {
   // On phones in portrait, the DOM above the arena has room for full-size meters.
   if (!portrait) {
-    const shade=ctx.createLinearGradient(0,0,0,160);
-    shade.addColorStop(0,'#040914fb');
-    shade.addColorStop(1,'#04091400');
-    ctx.fillStyle=shade;
+    ctx.fillStyle=meterShade;
     ctx.fillRect(0,0,1280,160);
   }
   const digits=portrait ? 0:clamp(Math.ceil(14/Math.min(innerWidth/1280,innerHeight/720)),16,32);
@@ -980,7 +1179,7 @@ function fightLens(match,portrait) {
   const [a,b]=match.f;
   let left=Math.min(a.x,b.x)-120,right=Math.max(a.x,b.x)+120;
   for (const p of match.f) {
-    const object=p.crescent||p.beacon;
+    const object=p.crescent||p.beacon||p.ridge;
     if (object) {
       left=Math.min(left,object.x-74);
       right=Math.max(right,object.x+74);
@@ -1005,6 +1204,11 @@ function drawMatch(match,shake,portrait=false) {
   const bg=art[stage.art];
   const dx=(match.focus-640)*.21;
   if (stage.id==='wharf') wharfBackdrop(bg,match,dx);
+  else if (stage.id==='festival' || stage.id==='jade') {
+    const left=(stage.id==='festival'?-156:-324)-dx;
+    ctx.drawImage(bg,0,0,bg.width,520,left,-8,1878,584);
+    ctx.drawImage(bg,0,520,bg.width,bg.height-520,left,576,1878,152);
+  }
   else if (stage.id==='sun') {
     // Keep both the observatory and the edge of the playable floor in frame.
     const edge=Math.round(bg.height*.835);
@@ -1018,6 +1222,18 @@ function drawMatch(match,shake,portrait=false) {
   ctx.fillRect(-10,-10,1300,740);
   if (stage.id!=='wharf') weather(stage.id,match.clock,dx);
   for (const p of match.f) {
+    if (p.hero.ability==='ridge' && p.action==='special' && !p.struck) {
+      const u=clamp(p.time/ridgeSpec.wind,0,1);
+      const color=p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color;
+      const start=p.x+p.dir*ridgeSpec.offset;
+      const end=clamp(p.x+p.dir*ridgeSpec.reach,0,1280);
+      line(start,floorY,end,floorY,3,color+'ac');
+      for(let i=0;i<5;i++) {
+        const x=start+(end-start)*((i+u)/5);
+        line(x-p.dir*10,floorY-17,x,floorY-10,3,color);
+        line(x-p.dir*10,floorY-3,x,floorY-10,3,color);
+      }
+    }
     if (p.geyserX!=null && !p.struck)
       waterTell(p,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
     if (p.hero.ability==='thunder' && p.action==='special' && !p.struck)
@@ -1029,6 +1245,7 @@ function drawMatch(match,shake,portrait=false) {
   for (const p of match.f) {
     if (p.hero.ability==='aegis' && p.action==='special' && !p.struck)
       sunShield(p,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
+    if (p.ridge) jadeRidge(p.ridge,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color,match.f[1-p.side]);
     if (p.crescent) flyingCrescent(p.crescent,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
     if (p.beacon) drawBeacon(p,p.side && match.ids[0]===match.ids[1]);
   }
