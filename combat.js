@@ -284,6 +284,42 @@ const lungeGap=112;
 const dashGuard=.15;
 const parryWindow=.21;
 const warningTime=.27;
+
+// One mask per active simulation tick. Keep the order stable for saved tapes.
+const recordingKeys=['left','right','jump','dash','block','light','heavy','special'];
+const recordingTicks=480,recordingDelay=120;
+const recordingDash=1<<recordingKeys.indexOf('dash'),dashLeftBit=256,dashRightBit=512;
+function recordingMask(input) {
+  let mask=0;
+  for (let i=0;i<recordingKeys.length;i++) if (input[recordingKeys[i]]) mask|=1<<i;
+  if (input.dash && input.dashDirection===-1) mask|=dashLeftBit;
+  if (input.dash && input.dashDirection===1) mask|=dashRightBit;
+  return mask;
+}
+function recordingInput(mask) {
+  const input={};
+  for (let i=0;i<recordingKeys.length;i++) {
+    if (mask & (1<<i)) input[recordingKeys[i]]=true;
+  }
+  if (mask & dashLeftBit) input.dashDirection=-1;
+  if (mask & dashRightBit) input.dashDirection=1;
+  return input;
+}
+function validRecording(tape) {
+  // The only own keys are the frame indices and the array's length.
+  if (!Array.isArray(tape) || tape.length!==recordingTicks || Reflect.ownKeys(tape).length!==recordingTicks+1) return false;
+  let active=false;
+  for (let i=0;i<recordingTicks;i++) {
+    // Reject holes, unknown bits, conflicting headings and a heading without a dash.
+    if (!Object.prototype.hasOwnProperty.call(tape,i)) return false;
+    const mask=tape[i];
+    if (!Number.isInteger(mask) || mask<0 || mask>=dashLeftBit+dashRightBit ||
+        (mask>=dashLeftBit && !(mask & recordingDash))) return false;
+    if (mask) active=true;
+  }
+  return active;
+}
+
 function fighter(id,side) {
   return {
     id, side, hero:heroes[id], x:side ? 940:340, y:0, dir:side ? -1:1, vx:0, vy:0,
@@ -441,14 +477,60 @@ class Match {
     trainer.dir=-player.dir;
   }
   startDrill(name,repeat=false) {
+    const recording=name==='recording';
+    const tape=recording && repeat && validRecording(this.recordTape) ? this.recordTape:null;
     this.reset(!repeat);
     this.lesson=lessons.length;
     this.drill=name;
     if (!repeat) this.tries=this.successes=0;
     this.feedback='';
     this.seriesStage=name==='series' ? 'wait':null;
+    this.recordTape=tape||[];
+    this.recordPhase=recording ? (tape?'ready':'wait'):null;
+    this.recordTick=this.recordLast=0;
+    if (recording) {
+      this.f[1].energy=100;
+      this.placeTraining(560,720);
+      return;
+    }
     const start=this.seriesStage ? 565:340;
     this.placeTraining(start,start+150);
+  }
+  startPlayback(tape) {
+    if (!this.practice || !validRecording(tape)) return false;
+    this.recordTape=tape.slice();
+    this.startDrill('recording',true);
+    return true;
+  }
+  recordedOpponent(input) {
+    if (this.recordPhase==='play') {
+      const mask=this.recordTape[this.recordTick];
+      if (mask) this.recordLast=mask;
+      const command=recordingInput(mask);
+      if (command.left || command.right) [command.left,command.right]=[command.right,command.left];
+      if (command.dashDirection) command.dashDirection*=-1;
+      return command;
+    }
+    if (this.recordPhase==='wait' || this.recordPhase==='capture') {
+      const mask=recordingMask(input);
+      if (this.recordPhase==='wait') {
+        if (!mask) return {};
+        this.recordPhase='capture';
+        this.recordTick=0;
+      }
+      if (mask) this.recordLast=mask;
+      this.recordTape.push(mask);
+    }
+    return {};
+  }
+  advanceRecording() {
+    if (this.recordPhase==='wait') return;
+    const running=this.recordPhase==='capture' || this.recordPhase==='play';
+    if (++this.recordTick<(running ? recordingTicks:recordingDelay)) return;
+    this.recordTick=0;
+    if (this.recordPhase==='ready') this.recordPhase='play';
+    else if (this.recordPhase==='play') this.recordPhase='tail';
+    else this.startDrill('recording',true);
   }
   seriesResult(message,success=false) {
     this.tries++;
@@ -3026,7 +3108,8 @@ class Match {
       return;
     }
     if (!this.practice) this.time=Math.max(0,this.time-dt);
-    const opponent=this.mode==='versus' ? inputs[1]:this.ai(b,a,dt);
+    const opponent=this.mode==='versus' ? inputs[1]:
+      this.drill==='recording' ? this.recordedOpponent(inputs[0]):this.ai(b,a,dt);
     // Both geysers lock the position at the start of this step, before either player moves.
     const ax=a.x,bx=b.x,ay=a.y,by=b.y;
     this.control(a,b,inputs[0],dt,bx,by);
@@ -3076,6 +3159,7 @@ class Match {
         this.parryResult(b.struck ? 'НУЖЕН БЛОК':'ДАЙ НАНЕСТИ УДАР',false);
       }
       if (this.drill==='series') this.updateSeries();
+      if (this.drill==='recording') this.advanceRecording();
       for (const p of this.f) {
         if (!p.hp) p.sandTime=p.paintTime=0;
         if (p.hp===0 || (p.action==='idle' && p.time>1.6)) p.hp=100;
