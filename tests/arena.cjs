@@ -50,6 +50,8 @@ const {chromium}=require('playwright');
     await home();
 
     // Resolve the same hits on the roofs and on both phases of the wharf.
+    // The survival opponent is random. Explicitly load Nox for the fixture.
+    await p.evaluate(()=>Promise.all(['sheet','portrait'].map(k=>loadArt(heroes[heroIndex('nox')][k]).decode())));
     const fights=await p.evaluate(id=>{
       const tryHit=(arena,round)=>{
         const m=new Match('versus',[heroIndex('reina'),heroIndex('nox')],arena,1,()=>{});

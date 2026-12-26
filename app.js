@@ -457,6 +457,9 @@ async function launch() {
   change('loading',`<div class="loadingText">${emblem}<h2>${arenas[arena].name}</h2><p>Подготовка арены…</p></div>`,arenas[arena].art);
   const token=loadToken;
   const sprites=new Set([arenas[arena].art,...ids.map(id=>heroes[id].sheet),...ids.map(id=>heroes[id].portrait)]);
+  // Release old atlases before loading the next opponent in a long session.
+  // A rematch reuses every image. The browser manages its own HTTP cache.
+  for (const key in art) if (!sprites.has(key)) delete art[key];
   try {
     await Promise.all(Array.from(sprites,key=>loadArt(key).decode()));
   } catch {

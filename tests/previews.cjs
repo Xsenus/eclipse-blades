@@ -59,6 +59,29 @@ const {chromium}=require('playwright');
     assert.equal(await page.evaluate(()=>match.clock),paused.clock);
     await page.keyboard.press('Escape');
     await page.waitForFunction(clock=>!dialog && match.clock>clock,paused.clock);
+    // Traverse the entire catalog without retaining every decoded atlas.
+    const cache=await page.evaluate(async()=>{
+      let peak=0;
+      const seen=new Set();
+      mode='versus';
+      for (let i=0;i<arenas.length;i++) {
+        ids=[i%heroes.length,(i+1)%heroes.length];
+        arena=i;
+        await launch();
+        if (view!=='fight') throw Error('Failed to load '+arenas[i].name);
+        const images=Object.entries(art);
+        for(const [key] of images) seen.add(key);
+        peak=Math.max(peak,images.length);
+        if(!images.every(([,image])=>ready(image))) throw Error('Incomplete image');
+      }
+      const current={...art};
+      await launch();
+      return {peak,seen:seen.size,reused:Object.keys(current).every(k=>current[k]===art[k])};
+    });
+    assert.equal(cache.peak,5);
+    assert.ok(cache.seen>cache.peak);
+    assert.equal(cache.reused,true);
+    console.log('Battle cache',cache);
     assert.deepEqual(errors,[]);
     console.log('Mobile font, fast selection, full fight art, background pause and resume OK');
   } finally {
