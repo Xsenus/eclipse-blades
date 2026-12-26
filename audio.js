@@ -241,6 +241,33 @@ function arenaIntro(stage) {
       tone('sine',f,f*2.19,.121,.069,t,.34,.008);
       tone('noise',3390,682,.092,.114,t+.012,.43,.006);
     }
+  } else if (stage==='lotus') {
+    // Water brushes a lily pad. Two crickets answer across the lake.
+    tone('noise',914,323,.914,.254,.018,-.42,.259);
+    tone('noise',368,1275,.874,.219,.341,.31,.243);
+    tone('noise',2670,809,.816,.136,.432,.41,.376);
+    for (const [t,pan,f] of [[.215,.53,3840],[.702,-.54,3510]]) {
+      for (const delay of [0,.052,.106])
+        tone('sine',f,f*.966,.086,.053,t+delay,pan,.014);
+    }
+    tone('noise',2280,358,.182,.218,.557,-.21,.009);
+    tone('sine',259,674,.143,.103,.572,-.26,.007);
+    tone('sine',635,1130,.089,.061,.628,-.24,.008);
+  } else if (stage==='hive') {
+    // A close flyby over a quieter swarm. The wingbeats drift apart as
+    // the insect passes. A strand of honey stretches and snaps below it.
+    tone('noise',490,1220,.951,.151,.026,.21,.287);
+    tone('triangle',197,222,.903,.049,.047,.32,.21);
+    tone('triangle',306,194,.73,.045,.197,0,.223);
+    for (const [t,pan,f,end] of [[.102,-.61,246,318],[.428,.61,285,190]]) {
+      tone('triangle',f,end,.699,.075,t,pan,.175);
+      tone('triangle',f*1.026,end*1.018,.687,.046,t+.008,pan,.197);
+      tone('noise',f*6,end*5,.607,.118,t+.051,pan,.168);
+    }
+    tone('sine',472,191,.193,.068,.746,-.18,.057);
+    tone('triangle',380,125,.102,.075,.878,-.22,.003);
+    tone('noise',2170,367,.132,.124,.885,-.26,.006);
+    tone('sine',286,644,.155,.069,.929,-.25,.004);
   }
 }
 function sound(name) {
@@ -249,6 +276,96 @@ function sound(name) {
     case 'success':
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
+      break;
+    case 'pollenWind':
+      // Two soft wing strokes sweep outwards and gather the glowing dust.
+      for (const [t,pan] of [[0,-.41],[.109,.41]]) {
+        tone('noise',2910,524,.141,.358,t,pan,.016);
+        tone('triangle',437,191,.129,.149,t+.004,pan,.009);
+        tone('noise',809,4270,.117,.226,t+.032,-pan,.038);
+      }
+      tone('sine',682,1340,.208,.131,.026,0,.103);
+      break;
+    case 'pollenLaunch':
+      // A breathy puff trails off into individual grains of pollen.
+      tone('sine',348,131,.169,.172,0,0,.007);
+      tone('noise',810,3275,.36,.342,.004,-.21,.043);
+      tone('noise',4820,926,.296,.122,.037,.42,.089);
+      for (const [t,pan,f] of [[.044,-.27,1091],[.103,.36,1547],[.175,-.36,1302],[.291,.2,2139]]) {
+        tone('sine',f,f*1.34,.137,.093,t,pan,.006);
+      }
+      break;
+    case 'pollenPrime':
+      // A short, high cue stays clear of the low pop on an immediate tap.
+      tone('triangle',1026,593,.122,.134,0,0,.004);
+      tone('sine',1962,2157,.197,.174,.007,-.15,.007);
+      tone('sine',3680,3790,.125,.072,.016,.23,.005);
+      break;
+    case 'pollenBurst':
+    case 'pollenPop':
+    case 'pollenGold':
+      // The cloud exhales on its own. A manual trigger splits the seed
+      // pod first, with a second wave of sparkling dust on a gold tap.
+      tone('sine',226,68,.271,.182,0,0,.009);
+      tone('noise',649,2473,.259,.337,.004,-.18,.031);
+      tone('noise',3927,648,.263,.244,.039,.29,.043);
+      if (name!=='pollenBurst') {
+        tone('triangle',835,187,.108,.179,0,0,.003);
+        tone('noise',5397,738,.156,.276,.007,.17,.004);
+      }
+      if (name==='pollenGold') {
+        tone('triangle',331,83,.267,.156,.081,0,.008);
+        tone('noise',1230,4960,.288,.266,.071,-.34,.054);
+        for (const [t,pan,f] of [[.089,-.29,1374],[.146,.4,2141],[.232,-.36,1690]])
+          tone('sine',f,f*1.48,.191,.131,t,pan,.005);
+      }
+      break;
+    case 'pollenHit':
+      // Contact only. Keep the leading edge free for the standard impact.
+      tone('triangle',643,245,.116,.149,.016,0,.004);
+      tone('noise',3584,787,.12,.257,.022,-.22,.003);
+      tone('sine',1087,482,.154,.139,.053,.19,.005);
+      break;
+    case 'antlerWind':
+      // Lacquered plates slide together, then the horn tips scrape past.
+      for (const [t,pan,f] of [[0,-.24,548],[.081,.21,392],[.134,0,301]]) {
+        tone('triangle',f,f*.47,.123,.164,t,pan,.004);
+        tone('noise',3074,622,.103,.269,t+.009,pan,.004);
+      }
+      tone('noise',766,3870,.199,.313,.161,.31,.064);
+      tone('sine',1417,1072,.18,.107,.191,-.22,.038);
+      break;
+    case 'antlerReach':
+      tone('triangle',288,103,.169,.169,0,0,.009);
+      tone('noise',4160,694,.173,.335,.003,-.27,.016);
+      tone('noise',688,2105,.137,.262,.028,.24,.047);
+      break;
+    case 'antlerCatch':
+      // A hard clack and the two short, inharmonic resonances of the horns.
+      tone('noise',4908,913,.097,.291,.011,.24,.003);
+      tone('triangle',879,317,.121,.173,.015,0,.003);
+      tone('sine',823,779,.247,.138,.039,-.23,.006);
+      tone('sine',1917,1839,.217,.09,.044,.19,.005);
+      tone('sine',266,79,.164,.157,.062,0,.007);
+      break;
+    case 'antlerLift':
+      // The rush crosses overhead and drops away on the other side.
+      tone('triangle',215,704,.191,.161,0,0,.014);
+      tone('noise',649,3718,.196,.362,.003,-.57,.044);
+      tone('sine',543,1154,.151,.092,.024,-.26,.056);
+      tone('noise',3164,358,.19,.318,.079,.58,.036);
+      tone('sine',772,209,.156,.129,.099,.27,.012);
+      break;
+    case 'antlerSlam':
+      // After the body hits, the helmet shudders and the plates settle.
+      tone('triangle',448,119,.198,.16,.014,0,.006);
+      tone('noise',2570,259,.259,.318,.024,.24,.007);
+      tone('sine',163,51,.351,.185,.046,0,.009);
+      tone('sine',836,731,.302,.132,.066,-.25,.006);
+      for (const [t,pan,f] of [[.103,-.29,1756],[.169,.33,1120],[.212,.21,784]]) {
+        tone('noise',3371,675,.094,.204,t,pan,.003);
+        tone('triangle',f,f*.62,.118,.113,t+.004,pan,.004);
+      }
       break;
     case 'prismWind':
       // The two crystal edges meet, then start to resonate as the arm draws back.
