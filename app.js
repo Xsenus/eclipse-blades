@@ -1269,12 +1269,18 @@ function updatePadCues(pad,i) {
   const ability=p.hero.ability;
   if (ability==='rail' || ability==='grapple' || ability==='wyrm' || ability==='roar' || ability==='ram' ||
       ability==='javelin' || ability==='stomp' || ability==='scarab' || ability==='jaws' ||
-      ability==='graffiti' || ability==='uppercut') {
+      ability==='graffiti' || ability==='uppercut' || ability==='flock' || ability==='vaultFall') {
     // These hints use the current positions. The enemy can still dodge or defend.
     const o=match.f[1-i],gap=Math.abs(o.x-p.x);
     let cue='';
     if (!match.outro && p.energy>=60 && !p.y && !p.stun &&
         (p.action==='idle' || p.action==='walk')) {
+      if (ability==='flock' && !p.flock && gap<=flockSpec.reach+flockSpec.radius && o.y<=flockSpec.height)
+        cue=p.hp<100 ? ' · лечение':' · в зоне роя';
+      if (ability==='vaultFall' && !p.rock) {
+        const aim=vaultForecast(vaultPath(p.x,Math.sign(o.x-p.x)||p.dir),o);
+        if (aim) cue=aim.direct ? ' · прямой удар':' · осколки';
+      }
       if (ability==='graffiti' && !p.paint && gap<=graffitiSpec.reach && o.y<=graffitiSpec.height)
         cue=' · в зоне краски';
       if (ability==='uppercut' && !p.rootTime && gap<=uppercutSpec.advance+uppercutSpec.range && o.y<=uppercutSpec.height)
@@ -2262,7 +2268,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    const powers={graffiti:'Накрой соперника краской',uppercut:'Подбрось соперника вблизи',
+    const powers={flock:'Попади роем летучих мышей',vaultFall:'Брось глыбу с расстояния',
+      graffiti:'Накрой соперника краской',uppercut:'Подбрось соперника вблизи',
       scarab:'Брось скарабея издали',jaws:'Подойди на дистанцию наскока',
       javelin:'Попади молнией по метке',stomp:'Нажми ещё раз на ×2',
       draw:'Отпусти молнию на золотой вспышке',ram:'Начни разбег издалека',
