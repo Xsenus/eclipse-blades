@@ -45,6 +45,19 @@ const arenas = [
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
+const stormRules={time:45,energy:60};
+const stormLevels=[
+  {id:'spark',title:'Первая искра',player:'raik',enemy:'orren',stage:'forge',
+    hint:'Сблизься и нажми молнию, чтобы пробить блок.',
+    goal:'Примени спецприём',report:m=>'Спецприёмы · '+m.stats[0].specials,earned:m=>m.stats[0].specials>0},
+  {id:'breeze',title:'Попутный ветер',player:'lumi',enemy:'tai',stage:'heights',
+    hint:'Брось серп издали и атакуй на его возврате.',
+    goal:'Сохрани 50 здоровья',report:m=>'Осталось здоровья · '+m.f[0].hp,earned:m=>m.f[0].hp>=50},
+  {id:'eye',title:'Глаз бури',player:'raik',enemy:'lumi',stage:'wharf',
+    hint:'Перепрыгни серп и сократи дистанцию рывком.',
+    goal:'Победи за 30 секунд',report:m=>'Время боя · '+Math.ceil(stormRules.time-m.time-1e-8)+' с',
+    earned:m=>stormRules.time-m.time<=30+1e-8}
+];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},
   {goal:'light', keys:['light'], text:'Попади быстрым ударом'},

@@ -38,13 +38,19 @@ class Match {
     this.checkpoint=run;
     this.clock=0;
     this.lesson=0;
-    this.targetWins=mode==='survival' ? 1:2;
-    this.stats=ids.map(()=>({hits:0, best:0, parries:0, specials:0}));
+    this.targetWins=mode==='survival' || mode==='storm' ? 1:2;
     this.reset();
   }
   reset(announce=true) {
     this.f=this.ids.map(fighter);
-    this.time=75;
+    this.time=this.mode==='storm' ? stormRules.time:75;
+    if (this.mode==='storm') {
+      for (const p of this.f) p.energy=stormRules.energy;
+    }
+    // A draw replays the trial. Only actions in the winning round count.
+    if (!this.stats || this.mode==='storm') {
+      this.stats=this.ids.map(()=>({hits:0, best:0, parries:0, specials:0}));
+    }
     this.freeze=0;
     this.shake=0;
     this.effects=[];

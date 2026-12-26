@@ -731,7 +731,7 @@ function drawMeters(match,p,i,digits) {
   if (match.mode==='survival') {
     if (!i) caption('БОЙ '+match.round,540,45,18,'#ffd184','right');
   } else if (!match.practice) {
-    for (let q=0;q<2;q++) {
+    for (let q=0;q<match.targetWins;q++) {
       ctx.save();
       ctx.translate(535-q*24,39);
       ctx.rotate(Math.PI/4);
@@ -770,7 +770,9 @@ function hud(match,portrait) {
   });
   if (!portrait) caption(match.practice ? '∞':Math.ceil(match.time),640,83,54,match.time<=10?'#ff8155':'#fff');
   if (match.intro>0 || match.outro>0) {
-    const msg=match.intro>0 ? (match.intro>.6 ? (match.mode==='survival'?'ВЫЖИВАНИЕ · ':'РАУНД ')+match.round:'БОЙ!'):
+    const intro=match.mode==='storm'?match.trial.title.toUpperCase():
+      (match.mode==='survival'?'ВЫЖИВАНИЕ · ':'РАУНД ')+match.round;
+    const msg=match.intro>0 ? (match.intro>.6 ? intro:'БОЙ!'):
       (match.winner===-1 ? 'НИЧЬЯ':match.f[match.winner].hero.name.toUpperCase()+' ПОБЕЖДАЕТ');
     ctx.fillStyle='#04091495';
     ctx.fillRect(0,243,1280,105);
