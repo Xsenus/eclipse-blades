@@ -11,6 +11,9 @@ function favoriteIds(kind,items,source=save) {
   return Array.isArray(saved) ? items.filter(item=>saved.includes(item.id)).map(item=>item.id) : [];
 }
 save.favorites={hero:favoriteIds('hero',heroes),stage:favoriteIds('stage',arenas)};
+const tapIntervals=new Map([[180,'Быстро'],[240,'Обычно'],[320,'Спокойно']]);
+if (!tapIntervals.has(save.tapInterval)) save.tapInterval=240;
+const maxArrowPress=170;
 const bufferChoices=new Map([[0,'Выкл.'],[120,'Короткий'],[190,'Обычный']]);
 if (!bufferChoices.has(save.attackBuffer)) save.attackBuffer=190;
 // Older eclipse-v1 slots used only chapter numbers. Keep writing both forms.
@@ -433,11 +436,14 @@ function padTools() {
   const layout=btn('layout','Раскладка',false,'controls');
   if (save.padStick===true) return layout+btn('stickOptions','Отклик');
   return `<label class="doubleTapOption"><span>Рывок двойным тапом<small>Дважды нажми одну стрелку</small></span>
-    <input type="checkbox" data-option="doubleTap" ${save.doubleTap===true?'checked':''}></label>`+layout;
+    <input type="checkbox" data-option="doubleTap" ${save.doubleTap===true?'checked':''}></label>
+    ${layout}<button class="bufferSetting" data-do="tapOptions">
+      <span>Темп тапа<small><span>${tapIntervals.get(save.tapInterval)} · </span>${save.tapInterval} мс</small></span>${icon('arrow')}
+    </button>`;
 }
 function settings() {
-  const returnFromAttacks=dialog==='attackBuffer';
-  if (!['layout','attackBuffer','stickOptions'].includes(dialog)) previousDialog=dialog;
+  const returnTo=['attackBuffer','stickOptions','tapOptions'].includes(dialog)?dialog:null;
+  if (!returnTo && dialog!=='layout') previousDialog=dialog;
   panel('settings','Настройки',`<div class="settingsGrid"><div class="preferences">
     ${[['music','Музыка'],['fx','Эффекты']].map(([key,text])=>`<label>${text}<input type="range" data-option="${key}" value="${save[key]}" min="0" max="100"><output>${save[key]}</output></label>`).join('')}
     <label>Звук<input type="checkbox" data-option="muted" ${!save.muted?'checked':''}></label>
@@ -463,7 +469,74 @@ function settings() {
       </button>
       ${btn('close','Готово',true)}
     </div>`);
-  if (returnFromAttacks) $('.settings .bufferSetting').focus({preventScroll:true});
+  if (returnTo) $('.settings [data-do="'+returnTo+'"]')?.focus({preventScroll:true});
+}
+function tapOptions() {
+  panel('tapOptions','Темп тапа',`
+    <p>Отпусти стрелку и нажми её снова за выбранное время. Каждое касание — до ${maxArrowPress} мс.</p>
+    <div class="bufferChoices" role="group" aria-label="Пауза между касаниями">
+      ${[...tapIntervals].map(([ms,label])=>`<button data-interval="${ms}" aria-pressed="${save.tapInterval===ms}">
+        ${label}<small>${ms} мс</small></button>`).join('')}
+    </div>
+    <button class="tapDemo" aria-label="Проверить двойной тап">
+      ${icon('right')}<span>Нажми дважды<output role="status"></output></span>
+    </button>
+    ${btn('close','Готово',true)}`);
+  const demo=$('.tapDemo'),status=demo.querySelector('output');
+  let sample;
+  const reset=()=>{
+    clearTapCue(sample);
+    sample=null;
+    status.textContent=save.doubleTap===true?'Проверь ритм рывка':'В бою двойной тап выключен';
+  };
+  const start=event=>{
+    const previous=sample;
+    reset();
+    if (previous?.id!=null) return;
+    sample={button:demo,id:event.pointerId,start:event.timeStamp,x:event.clientX,y:event.clientY,
+      gap:previous?.end==null?null:event.timeStamp-previous.end};
+    if (event.pointerId!=null) demo.setPointerCapture(event.pointerId);
+  };
+  const finish=event=>{
+    if (!sample || sample.id!==event.pointerId) return;
+    const tap=sample;
+    reset();
+    if (event.pointerId!=null && (arrowMoved(event,tap) ||
+      !demo.contains(document.elementFromPoint(event.clientX,event.clientY)))) return;
+    if (event.timeStamp-tap.start>maxArrowPress) {
+      status.textContent='Коснись короче';
+    } else if (tap.gap!=null && withinTapInterval(tap.gap)) {
+      status.textContent='Рывок! Пауза '+Math.round(tap.gap)+' мс';
+    } else {
+      sample=tap;
+      status.textContent='Ещё раз!';
+      showTapCue(tap,event.timeStamp,()=>{status.textContent='Чуть быстрее. Попробуй ещё';});
+    }
+  };
+  demo.onpointerdown=start;
+  demo.onpointerup=finish;
+  demo.onpointermove=event=>{
+    if (sample?.id===event.pointerId && arrowMoved(event,sample)) reset();
+  };
+  demo.onlostpointercapture=demo.onpointercancel=event=>{
+    if (sample?.id===event.pointerId) reset();
+  };
+  demo.onkeydown=demo.onkeyup=event=>{
+    if (!['Enter',' '].includes(event.key)) return;
+    event.preventDefault();
+    if (!event.repeat) (event.type==='keydown'?start:finish)(event);
+  };
+  demo.onblur=demo.onresize=reset;
+  $('.tapOptions .bufferChoices').onclick=event=>{
+    const button=event.target.closest('[data-interval]');
+    if (!button) return;
+    save.tapInterval=Number(button.dataset.interval);
+    persist();
+    for (const el of button.parentElement.children) el.setAttribute('aria-pressed',el===button);
+    reset();
+  };
+  reset();
+  $('.tapOptions [aria-pressed=true]').focus({preventScroll:true});
 }
 // The middle preset is the original scaled threshold, including both clamps.
 const stickZones=new Map([[.5,'Малая'],[1,'Обычная'],[1.6,'Широкая']]);
@@ -1554,7 +1627,7 @@ function dismiss() {
     $('header [data-do^="find:"]')?.focus({preventScroll:true});
     return;
   }
-  if (dialog==='attackBuffer' || dialog==='stickOptions') return settings();
+  if (['attackBuffer','stickOptions','tapOptions'].includes(dialog)) return settings();
   if (dialog==='sparring') {
     if (sparDraft.from==='exercises') return exercises();
     if (sparDraft.from==='pause') return pause();
@@ -1596,6 +1669,7 @@ function activate(command) {
     case 'settings': settings(); break;
     case 'attackBuffer': bufferSettings(); break;
     case 'stickOptions': stickOptions(); break;
+    case 'tapOptions': tapOptions(); break;
     case 'buffer':
       if (bufferChoices.has(n)) {
         save.attackBuffer=n;
@@ -2077,8 +2151,30 @@ function steerStick(keys,x) {
 }
 // Commit on the second release. Both presses must be deliberate short taps,
 // so holding an arrow to walk or sliding to another control never dashes.
+function withinTapInterval(gap) {
+  return gap>=0 && gap<=save.tapInterval;
+}
+function clearTapCue(tap) {
+  if (!tap) return;
+  clearTimeout(tap.timer);
+  tap.button.classList.remove('tapReady');
+}
+function showTapCue(tap,stamp,onExpire) {
+  tap.id=null;
+  tap.end=stamp;
+  // Even after a busy frame the cue ends at the original input deadline.
+  // Never let a UI timer reject a queued pointer event with a valid timestamp.
+  const ms=save.tapInterval,age=clamp(performance.now()-stamp,0,ms);
+  tap.button.style.setProperty('--tap-time',ms+'ms');
+  tap.button.style.setProperty('--tap-age',-age+'ms');
+  tap.button.classList.add('tapReady');
+  tap.timer=setTimeout(()=>{
+    tap.button.classList.remove('tapReady');
+    onExpire?.();
+  },onExpire ? ms-age:ms);
+}
 function clearArrowTap() {
-  arrowTap?.button.classList.remove('tapReady');
+  clearTapCue(arrowTap);
   arrowTap=null;
 }
 function arrowAvailable(p) {
@@ -2093,21 +2189,19 @@ function startArrowTap(event,button) {
   if (event.pointerType!=='touch' || inputs[0].left || inputs[0].right || !arrowAvailable(p) ||
       !button.contains(document.elementFromPoint(event.clientX,event.clientY))) return;
   const repeat=last?.end!=null && last.button===button && last.fighter===p &&
-    event.timeStamp>=last.end && event.timeStamp-last.end<=240;
+    withinTapInterval(event.timeStamp-last.end);
   arrowTap={button,fighter:p,repeat,id:event.pointerId,start:event.timeStamp,x:event.clientX,y:event.clientY};
 }
-function arrowMoved(event) {
-  return Math.hypot(arrowTap.x-event.clientX,arrowTap.y-event.clientY)>12;
+function arrowMoved(event,tap=arrowTap) {
+  return Math.hypot(tap.x-event.clientX,tap.y-event.clientY)>12;
 }
 function endArrowTap(event) {
   const tap=arrowTap;
-  if (event.type!=='pointerup' || event.timeStamp<tap.start || event.timeStamp-tap.start>170 || arrowMoved(event) ||
+  if (event.type!=='pointerup' || event.timeStamp<tap.start || event.timeStamp-tap.start>maxArrowPress || arrowMoved(event) ||
       tap.fighter!==match.f[0] || !arrowAvailable(tap.fighter) ||
       !tap.button.contains(document.elementFromPoint(event.clientX,event.clientY))) return clearArrowTap();
   if (!tap.repeat) {
-    tap.id=null;
-    tap.end=event.timeStamp;
-    tap.button.classList.add('tapReady');
+    showTapCue(tap,event.timeStamp);
     return;
   }
   clearArrowTap();
@@ -2293,6 +2387,7 @@ const effects=$('#effects'),fx=effects.getContext('2d');
 function resize() {
   if (view==='storm') centerTrialRoute();
   if (dialog==='stickOptions') $('.stickDemo .joystick').onresize();
+  if (dialog==='tapOptions') $('.tapDemo').onresize();
   const w=game.clientWidth,h=game.clientHeight;
   if (effects.width!==w) effects.width=w;
   if (effects.height!==h) effects.height=h;
@@ -2543,6 +2638,7 @@ function fightStep() {
     if (a.action==='dash') rememberDash(a);
     if (b.action==='dash') rememberDash(b);
   }
+  if (arrowTap && (arrowTap.fighter!==match.f[0] || !arrowAvailable(arrowTap.fighter))) clearArrowTap();
   if (a.nextDash && !dashWindow(a)) a.nextDash=0;
   if (a.nextJump && (!canQueueJump(a) || (attackFor(a) && attackFor(a)!==first))) a.nextJump=null;
   // A hit, clash or a change of phase (Zar ×2) invalidates the old recovery.
