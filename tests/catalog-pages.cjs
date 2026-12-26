@@ -61,6 +61,13 @@ const assert=require('node:assert/strict');
     const initial=await p.evaluate(()=>ids.slice());
     await swipe(true);await ready(1);await check(portrait);
     assert.deepEqual(await p.evaluate(()=>ids.slice()),initial);
+    const lastPage=await p.locator('#catalog .catalogPage').count()-1;
+    assert.ok(lastPage>=2);
+    const finalBatch=await p.evaluate(()=>[...$('#catalog').lastElementChild.children].map(el=>el.dataset.preview+'.webp'));
+    assert.ok(finalBatch.length>=6 && finalBatch.every(path=>!requests.has(path)));
+    for(let i=2;i<=lastPage;i++) {await swipe(true);await ready(i);await check(portrait);}
+    assert.ok(finalBatch.every(path=>requests.has(path)));
+    for(let i=lastPage-1;i>0;i--) {await swipe(false);await ready(i);}
     await swipe(false);await ready(0);
     await tap('page:1');await ready(1);
     await tap('page:-1');await ready(0);
@@ -70,17 +77,20 @@ const assert=require('node:assert/strict');
     await p.keyboard.press('PageUp');await ready(0);
     // Existing scripts and assistive technologies can reach cards by stable ID.
     await tap('hero:'+last);
-    await resize(568,320,wide);await ready(1);await check(wide);
-    for (const [direction,page,expected] of [[-1,0,0],[1,1,last]]) {
+    await resize(568,320,wide);await ready(lastPage);await check(wide);
+    for (const [direction,page,expected] of [[-1,0,0],[1,lastPage,last]]) {
       await p.locator('[data-do="page:'+direction+'"]').focus();
-      await p.keyboard.press('Enter');
-      await ready(page);
+      while (Number(await p.locator('#catalog').getAttribute('data-page'))!==page) {
+        const from=Number(await p.locator('#catalog').getAttribute('data-page'));
+        await p.keyboard.press('Enter');
+        await ready(from+direction);
+      }
       assert.equal(await p.evaluate(()=>document.activeElement.dataset.do),'hero:'+expected);
     }
     assert.equal(await p.locator('.faces .picked').getAttribute('aria-pressed'),'true');
     await tap('player:1');await ready(0);await check(wide);
-    await tap('hero:'+(last-1));await ready(1);
-    await tap('player:0');await ready(1);
+    await tap('hero:'+(last-1));await ready(lastPage);
+    await tap('player:0');await ready(lastPage);
     assert.deepEqual(await p.evaluate(()=>ids.slice()),[last,last-1]);
     await tap('arena');await ready(0);await check(wide);
     assert.ok(laterStages.length && laterStages.every(path=>!requests.has(path)));
@@ -88,20 +98,24 @@ const assert=require('node:assert/strict');
     assert.equal(await p.evaluate(()=>arena),0);
     // Enter on a page arrow should move focus into the grid. If it falls
     // back to the body, a second Enter activates the gold fight button.
-    for (const [direction,page,expected] of [[-1,0,0],[1,1,15]]) {
+    const endStage=await p.locator('#catalog .catalogPage').count()-1;
+    const firstOnLast=await p.evaluate(()=>Number($('#catalog').lastElementChild.firstElementChild.dataset.do.split(':')[1]));
+    for (const [direction,page,expected] of [[-1,0,0],[1,endStage,firstOnLast]]) {
       await p.locator('[data-do="page:'+direction+'"]').focus();
-      await p.keyboard.press('Enter');
-      await ready(page);
+      for(let i=direction<0?0:1; i<=page; i++) {
+        await p.keyboard.press('Enter');
+        await ready(i);
+      }
       assert.equal(await p.evaluate(()=>document.activeElement.dataset.do),'stage:'+expected);
       assert.equal(await p.evaluate(()=>arena),0);
     }
     await p.keyboard.press('Enter');
-    await ready(1);
-    assert.deepEqual(await p.evaluate(()=>[view,arena]),['stages',15]);
+    await ready(endStage);
+    assert.deepEqual(await p.evaluate(()=>[view,arena]),['stages',firstOnLast]);
     await tap('stage:'+stageLast);
-    await resize(320,568,portrait);await ready(1);await check(portrait);
+    await resize(320,568,portrait);await ready(endStage);await check(portrait);
     assert.equal(await p.locator('.chosenArena b').innerText(),await p.locator('.maps .picked').innerText());
-    await tap('select');await ready(1);await tap('arena');await ready(1);
+    await tap('select');await ready(lastPage);await tap('arena');await ready(endStage);
     await tap('battle');
     await p.waitForSelector('.battleTools');
     assert.deepEqual(await p.evaluate(()=>[match.practice,...match.ids,match.arena]),[true,last,last-1,stageLast]);

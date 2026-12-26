@@ -231,13 +231,13 @@ input{accent-color:var(--sun)}
   .routeTabs button{flex:1;padding:.22em .2em}
   .routeTabs button:nth-child(2){flex:1.35}
 }
-@media(min-width:521px) and (max-width:670px){
+@media(min-width:521px) and (max-width:760px){
   .storm header{gap:4px}
   .routeTabs{gap:2px}
   .routeTabs button{letter-spacing:-.025em;font-size:11px;padding-inline:0}
   .routeProgress{gap:1px}
 }
-@media(min-width:521px) and (max-width:1860px){
+@media(min-width:521px) and (max-width:2060px){
   .routeTabs button span:first-child{display:none}
   .routeTabs .compactRoute{display:block}
   .trialRules .compactRoute{display:inline;margin-right:1em;color:#fff}
@@ -358,7 +358,7 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
 .faces{flex:1}
 .maps{height:100%}
 .catalogPage{
-  display:grid;flex:0 0 100%;min-width:0;scroll-snap-align:start;
+  display:grid;flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;
   grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(var(--rows),minmax(0,1fr));
   gap:clamp(4px,.72vw,14px);
 }
