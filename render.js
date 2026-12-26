@@ -1214,7 +1214,63 @@ function skyWeather(stage,t,dx) {
   }
   ctx.restore();
 }
+// Link the firelight and reflected sparks to the lava stream in the panorama.
+function emberWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  ctx.save();
+  if (stage==='caldera') {
+    const source=136-dx;
+    ctx.globalAlpha=.69+.15*Math.cos(t*8)+.07*Math.sin(t*19);
+    ctx.translate(source,568);
+    glow(0,0,104,'#ff7d28dd');
+    for (let i=0;i<22;i++) {
+      const age=(t*.57+i*.31)%1;
+      const speed=63+(i*97)%172;
+      const side=i%2 ? -1:1;
+      const x=side*speed*age;
+      const y=-(i*73%130+40)*4*age*(1-age);
+      ctx.globalAlpha=.95-age*.91;
+      line(x,y,x+side*3,y+10*(age-.5),2+i%3,i%3?'#ff9e32':'#ffee9c');
+    }
+    for(let i=0;i<12;i++) {
+      const x=Math.sin(t*2.2+i*11)*36;
+      const r=16+11*Math.sin(t+i*7);
+      ctx.globalAlpha=.4-i*.026;
+      line(x-r,11+i*8,x+r,11+i*8,2,'#ffac39');
+    }
+    ctx.translate(-source,-568);
+    for (let i=0;i<26;i++) {
+      const u=(.12*t+i*.27)%1;
+      const x=i*383%1450-120+154*u+21*Math.sin(t+i)-dx*.45;
+      const y=560-454*u;
+      ctx.globalAlpha=.86*Math.sin(u*Math.PI);
+      line(x,y,x+3,y-7,1+i%3,'#ffb955');
+    }
+  } else {
+    // Drifting petals turn on their long axis. Fireflies pulse independently.
+    for (let i=0;i<15;i++) {
+      const age=(i*.33+t*(.07+.006*(i%7)))%1;
+      const x=(i*941+age*250)%1460-110-dx*.58+Math.sin(t*1.7+i)*28;
+      ctx.globalAlpha=.91*Math.sin(age*Math.PI);
+      ctx.beginPath();
+      ctx.ellipse(x,age*612,7,1+Math.abs(3*Math.sin(t*2+i)),Math.cos(t+i)*1.32,0,TAU);
+      ctx.fillStyle=i%2?'#ffceb1':'#e8ffa8';
+      ctx.fill();
+    }
+    for (let i=0;i<23;i++) {
+      ctx.globalAlpha=.28+.7*Math.abs(Math.sin(t*1.4+i));
+      ctx.save();
+      ctx.translate(i*329%1370-25-dx*.7+32*Math.sin(i+t),540-i*67%379+19*Math.cos(t*1.6+i));
+      glow(0,0,13,'#adff77dc');
+      ctx.fillStyle='#fcffb4';
+      ctx.fillRect(-1.6,-1.6,3.2,3.2);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
 function weather(stage,t,dx) {
+  if (stage==='caldera' || stage==='grove') return emberWeather(stage,t,dx);
   if (stage==='clouds' || stage==='prism') return skyWeather(stage,t,dx);
   if (stage==='festival' || stage==='jade') return maskWeather(stage,t,dx);
   if (stage==='sun' || stage==='lagoon') return tideWeather(stage,t,dx);
@@ -1467,6 +1523,12 @@ function drawMatch(match,shake,portrait=false) {
   const bg=art[stage.art];
   const dx=portrait && reduceWharfMotion.matches ? 0:(match.focus-640)*.21;
   if (stage.id==='wharf') wharfBackdrop(bg,match,dx,portrait);
+  else if (stage.id==='caldera' || stage.id==='grove') {
+    const left=(stage.id==='caldera'?-260:-266)-dx;
+    const edge=stage.id==='caldera'?479:501;
+    ctx.drawImage(bg,0,0,bg.width,edge,left,-8,1878,584);
+    ctx.drawImage(bg,0,edge,bg.width,bg.height-edge,left,576,1878,152);
+  }
   else if (stage.id==='clouds' || stage.id==='prism') {
     const left=(stage.id==='clouds'?-238:-383)-dx;
     const edge=stage.id==='clouds'?508:519;
