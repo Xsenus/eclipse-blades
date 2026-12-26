@@ -19,26 +19,32 @@ async function partial(response,header) {
     'Content-Range':'bytes '+first+'-'+last+'/'+size
   }});
 }
-async function saved(request,url) {
+// A saved installation starts from the same complete snapshot online and
+// offline. Only a user-confirmed, verified update changes the active cache.
+// Keep an open Cache handle for each document so another tab can update
+// without swapping files during this page's startup.
+const sessions=new Map();
+async function snapshot(event) {
+  const id=event.resultingClientId || event.clientId;
+  if (id && sessions.has(id)) return sessions.get(id);
   const state=await caches.match(scope+'offline.json',{cacheName:prefix+'state'});
   if (!state) return;
   const {name}=await state.json();
-  if (!name.startsWith(prefix+'files:')) return;
+  if (!name.startsWith(prefix+'files:') || !await caches.has(name)) return;
+  const cache=await caches.open(name);
+  if (id) sessions.set(id,cache);
+  return cache;
+}
+async function respond(event,url) {
+  const {request}=event;
+  const cache=await snapshot(event);
+  if (!cache) return fetch(request);
   const key=url.origin+url.pathname;
-  const response=await caches.match(key===scope ? scope+'index.html':key,{cacheName:name});
-  if (!response) return;
+  const response=await cache.match(key===scope ? scope+'index.html':key);
+  // Never patch a missing game file with one from a different build.
+  if (!response) return new Response('Файл отсутствует в сохранённой версии.',{status:404});
   const range=request.headers.get('Range');
   return range ? partial(response,range):response;
-}
-async function respond(request,url) {
-  // Revalidate the live code, never replace the user's snapshot piecemeal.
-  let response;
-  try {
-    response=await fetch(request,/\.(js|css|html|webmanifest)$/.test(url.pathname) ||
-      request.mode==='navigate' ? {cache:'no-cache'}:{});
-    if (response.status<500) return response;
-  } catch {}
-  return await saved(request,url) || response || Response.error();
 }
 self.addEventListener('fetch',event=>{
   const request=event.request;
@@ -46,5 +52,12 @@ self.addEventListener('fetch',event=>{
   const url=new URL(request.url);
   // An update must get verified server bytes, even with a worker active.
   if (url.searchParams.has('offline-pack') || url.pathname.endsWith('/offline.json')) return;
-  event.respondWith(respond(request,url));
+  if (request.mode==='navigate') {
+    const prior=[...sessions.keys()];
+    event.waitUntil(self.clients.matchAll().then(list=>{
+      const open=new Set(list.map(client=>client.id));
+      for (const id of prior) if (!open.has(id)) sessions.delete(id);
+    }));
+  }
+  event.respondWith(respond(event,url));
 });

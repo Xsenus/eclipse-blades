@@ -480,9 +480,10 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .guide{grid-template-columns:1fr;gap:1.2em}
   .tips p{margin-top:.55em}
   .fight,.layoutStage{
-    /* Leave room for the largest controls and the lesson, even while editing. */
+    /* Leave room for a lesson and vertical dragging even at 115% button size. */
     --arena-y:calc(env(safe-area-inset-top) + clamp(110px,16dvh,172px));
-    --reserved:calc(2*clamp(44px,min(18.86vw,10.58dvh),87px) + var(--pad-gap) + max(88px - min(18px,env(safe-area-inset-top)),min(20vw,10.5dvh)));
+    --lesson-space:max(72px,min(20vw,10.5dvh));
+    --reserved:calc(2*clamp(44px,min(18.86vw,10.58dvh),87px) + var(--pad-gap) + max(96px,var(--lesson-space) + 14px));
     --arena-h:max(1px,min(95vw,100dvh - var(--arena-y) - var(--pad-foot) - var(--reserved)));
     --key:clamp(44px,min(15vw,8.2dvh),80px);
     --pad-gap:min(2vw,1dvh);
@@ -692,7 +693,7 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .solo [data-cluster]{transform:translate(calc(var(--sign)*var(--travel-x)*var(--x)),calc(-1*var(--travel-y)*var(--y)))}
 }
 @media(max-aspect-ratio:9/10) {
-  .fight,.layoutStage{--ceiling:calc(var(--arena-y) + var(--arena-h) + max(78px,min(20vw,10.5dvh)))}
+  .fight,.layoutStage{--ceiling:calc(var(--arena-y) + var(--arena-h) + var(--lesson-space))}
 }
 .settings .padOptions .bar{padding:.3em .85em;color:var(--blue);font-size:.92em}
 .panel.layout{
@@ -776,4 +777,8 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 @media(max-height:370px){
   .panel.offline{padding:1em;gap:.35em}
   .packBody{gap:.4em}
+}
+.packUpdate [data-do="offline"]::after{
+  content:'';position:absolute;right:1px;top:1px;width:.68em;height:.68em;
+  background:#ffc647;border:2px solid #071022;border-radius:50%;
 }

@@ -23,7 +23,9 @@ for (const protocol of ['file:','https:']) {
 const original=JSON.parse(read('offline.json'));
 for (const file of original.files) assert.equal(hash(read(file.url)),file.hash,'Regenerate offline.json for '+file.url);
 const updated=JSON.parse(read('offline.json'));
-const app2=Buffer.concat([read('app.js'),Buffer.from('\nwindow.updated=true;\n')]);
+const data2=Buffer.concat([read('data.js'),Buffer.from('\nconst releaseTwo=true;\n')]);
+const app2=Buffer.concat([read('app.js'),Buffer.from('\nwindow.updated=releaseTwo;\n')]);
+Object.assign(updated.files.find(f=>f.url==='data.js'),{hash:hash(data2),bytes:data2.length});
 Object.assign(updated.files.find(f=>f.url==='app.js'),{hash:hash(app2),bytes:app2.length});
 updated.version=hash(JSON.stringify(updated.files));
 updated.bytes=updated.files.reduce((sum,f)=>sum+f.bytes,0);
@@ -41,6 +43,7 @@ const server=http.createServer((req,res)=>{
   if (pack && stall && name==='assets/a0.webp') return;
   let body=read(name);
   if (revision===2 && name==='offline.json') body=Buffer.from(JSON.stringify(updated));
+  if (revision===2 && name==='data.js') body=data2;
   if (revision===2 && name==='app.js') {
     body=Buffer.from(app2);
     if (pack && corrupt) body[0]^=1; // Same length, wrong digest.
@@ -139,7 +142,25 @@ const server=http.createServer((req,res)=>{
     online=true;revision=2;corrupt=true;
     await browser.setOffline(false);
     await p.goto(base);
-    assert.equal(await p.evaluate(()=>window.updated),true,'Live code must win online');
+    // Revision 2 requires a new declaration. Going online must not leak
+    // either updated script into the running installation.
+    await p.waitForSelector('html.packUpdate');
+    assert.equal(await p.evaluate(()=>window.updated),undefined);
+    const pair=()=>p.evaluate(async()=>Promise.all(['data.js','app.js'].map(async file=>
+      (await fetch(file)).headers.get('X-Eclipse-Hash'))));
+    const hashes=manifest=>['data.js','app.js'].map(name=>manifest.files.find(f=>f.url===name).hash);
+    assert.deepEqual(await pair(),hashes(original));
+    for (const connected of [false,true]) {
+      online=!connected;
+      await browser.setOffline(!online);
+      await p.goto(base,{waitUntil:'commit'});
+      online=connected;
+      await browser.setOffline(!online);
+      await p.waitForSelector('.menu');
+      assert.deepEqual(await pair(),hashes(original));
+      assert.equal(await p.evaluate(()=>window.updated),undefined);
+    }
+    console.log('Saved build stays coherent through both network transitions');
     await tap();await tap('save');await status(/изменились/);
     assert.equal((await copy()).length,other.length+2);
     online=false;
@@ -151,7 +172,10 @@ const server=http.createServer((req,res)=>{
     await browser.setOffline(false);
     downloads.length=0;
     await tap();await tap('save');await status(/Игра сохранена/);
-    assert.deepEqual(downloads,['app.js']);
+    assert.deepEqual(downloads.sort(),['app.js','data.js']);
+    await Promise.all([p.waitForEvent('load'),p.locator('.packBody [data-do="close"]').tap()]);
+    assert.deepEqual(await pair(),hashes(updated));
+    assert.equal(await p.evaluate(()=>window.updated),true);
     assert.equal((await copy()).length,other.length+2);
     online=false;
     await browser.setOffline(true);
@@ -162,7 +186,7 @@ const server=http.createServer((req,res)=>{
     assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('eclipse-v1')).music),32);
     assert.equal(await p.evaluate(async()=>(await navigator.serviceWorker.getRegistrations()).length),0);
     assert.deepEqual(errors,[]);
-    console.log('Live update, integrity failure, offline rollback, incremental save and scoped removal OK');
+    console.log('Manual update, integrity failure, offline rollback, incremental save and scoped removal OK');
   } finally {
     await browser?.close();
     server.closeAllConnections();

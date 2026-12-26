@@ -148,7 +148,7 @@ window.offlineGame=(()=>{
   function show(s,message='') {
     const {body,pack,saved}=s;
     const update=pack && pack.version!==saved?.version;
-    const ready=saved?.version ? '<p>Игра сохранена · <strong>'+size(saved.bytes)+'</strong><br>Эта страница откроется и без сети.</p>':
+    const ready=saved?.version ? '<p>Игра сохранена · <strong>'+size(saved.bytes)+'</strong><br>Копия работает и с сетью, и без неё.</p>':
       saved ? '<p>Копия неполная. Сохраните игру заново.</p>':'';
     const info=update ? '<p>'+(saved?.version?'Обновление':'Все бои, история и музыка')+
       ' · <strong>'+size(pack.bytes)+'</strong><br>'+(saved?'Понадобится столько же свободного места.':'Сохранить игру на этом устройстве?')+'</p>':'';
@@ -186,9 +186,13 @@ window.offlineGame=(()=>{
       '<p>Оставьте страницу открытой</p><strong>0 МБ из '+size(s.pack.bytes)+'</strong>'+
       '<progress value="0" max="'+s.pack.bytes+'" aria-label="Загрузка"></progress>'+button('cancel','Прервать');
     try {
+      const replacing=!!s.saved && !erase;
       await exclusive(()=>erase?remove():install(s));
+      document.documentElement.classList.remove('packUpdate');
+      if (replacing) s.reload=true;
       s.saved=await local();
-      show(s,erase?'Копия удалена. Прогресс игры сохранён.':'');
+      show(s,erase?'Копия удалена. Прогресс игры сохранён.':
+        replacing?'Игра обновится при закрытии окна.':'');
     } catch (error) {
       if (error.message==='integrity') s.pack=null;
       const message=error.message==='busy'?'Игра уже обновляется в другой вкладке.':
@@ -217,7 +221,24 @@ window.offlineGame=(()=>{
   }
   function close() {
     session?.control.abort();
+    if (session?.reload) location.reload();
     session=null;
   }
+  // Only installed copies check the small catalogue on launch. Never
+  // download an update until the player presses the button.
+  async function check() {
+    if (!navigator.serviceWorker.controller || !navigator.onLine || session) return;
+    const current=await local();
+    if (!current) return;
+    const control=new AbortController();
+    const timer=setTimeout(()=>control.abort(),10000);
+    try {
+      const pack=await catalogue(control.signal);
+      document.documentElement.classList.toggle('packUpdate',pack.version!==current.version);
+    } finally { clearTimeout(timer); }
+  }
+  const notify=()=>check().catch(()=>{});
+  window.addEventListener('online',notify);
+  window.addEventListener('load',notify,{once:true});
   return {available,handle,close};
 })();
