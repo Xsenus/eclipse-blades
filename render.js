@@ -51,8 +51,8 @@ function adjustResolution(elapsed) {
 const art={};
 const fightPortrait=hero=>art[hero.portrait] || art['thumbs/'+hero.portrait];
 // Image.decode() alone can leave a second, synchronous WebP decode for the
-// first drawImage(). Decode each sprite sheet once, off the canvas hot path.
-class BattleSheet {
+// first drawImage(). Prepare full-size character and arena pixels ahead of it.
+class BattleImage {
   constructor(url) {
     this.url=url;
     this.controller=new AbortController();
@@ -63,7 +63,7 @@ class BattleSheet {
   async prepare() {
     const {signal}=this.controller;
     const response=await fetch(this.url,{signal});
-    if (!response.ok) throw Error('Missing sheet '+this.url);
+    if (!response.ok) throw Error('Missing battle image '+this.url);
     const blob=await response.blob();
     if (signal.aborted) return;
     let image;
@@ -80,17 +80,36 @@ class BattleSheet {
     if (signal.aborted) image.close?.();
     else this.image=image;
   }
+  // Blurred letterbox margins use the same pixels as the live scene. A
+  // second CSS image would force a second WebP decode on some browsers.
+  margins() {
+    if (!this.layer) {
+      const layer=document.createElement('canvas');
+      // Only the dark, blurred perimeter is visible. Keep the full-size
+      // bitmap for the fighting area and a ninth of the pixels for this layer.
+      layer.width=Math.ceil(this.width/3);
+      layer.height=Math.ceil(this.height/3);
+      layer.style.cssText='width:100%;height:100%;object-fit:cover;display:block';
+      layer.getContext('2d')?.drawImage(this.image,0,0,layer.width,layer.height);
+      this.layer=layer;
+    }
+    return this.layer;
+  }
   close() {
     this.controller.abort();
     this.image?.close?.();
     this.image=null;
+    if (this.layer) this.layer.width=0;
+    this.layer=null;
   }
 }
 function loadArt(name) {
   if (!art[name]) {
     const url='assets/'+name+'.webp';
-    if (location.protocol!=='file:' && typeof createImageBitmap==='function' && heroes.some(h=>h.sheet===name)) {
-      art[name]=new BattleSheet(url);
+    const background=arenas.some(stage=>stage.art===name);
+    if (location.protocol!=='file:' && typeof createImageBitmap==='function' &&
+        (background || heroes.some(h=>h.sheet===name))) {
+      art[name]=new BattleImage(url);
     } else {
       const image=new Image();
       image.src=url;
@@ -99,8 +118,9 @@ function loadArt(name) {
   }
   return art[name];
 }
-const ready=image=>image instanceof BattleSheet ? image.width>0 : image.complete && image.naturalWidth>0;
-const sheetImage=hero=>art[hero.sheet].image || art[hero.sheet];
+const ready=image=>image instanceof BattleImage ? image.width>0 : image.complete && image.naturalWidth>0;
+const battleImage=name=>art[name].image || art[name];
+const sheetImage=hero=>battleImage(hero.sheet);
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
@@ -1540,6 +1560,7 @@ function skyLantern(x,y,scale,tilt,alpha) {
   ctx.restore();
 }
 function wharfBackdrop(bg,match,dx,portrait=false) {
+  bg=bg.image || bg;
   const still=reduceWharfMotion.matches;
   const t=still ? 0:match.clock;
   const age=wharfPhase(match);
@@ -2190,7 +2211,7 @@ function drawMatch(match,shake,portrait=false) {
     ctx.translate(-center,-floorY);
   }
   const stage=arenas[match.arena];
-  const bg=art[stage.art];
+  const bg=battleImage(stage.art);
   const dx=portrait && reduceWharfMotion.matches ? 0:(match.focus-640)*.21;
   if (stage.id==='wharf') wharfBackdrop(bg,match,dx,portrait);
   else if (stage.id==='fjord' || stage.id==='wolfhall') {

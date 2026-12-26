@@ -89,12 +89,20 @@ function change(next,html,bg=smallDisplay.matches?'cover-phone':'cover') {
   clearTimeout(portraitTimer);
   if (next!=='stages') clearTimeout(fighterTimer);
   if (view==='fight') combatPads=[];
+  if (view==='loading' && next!=='loading' && next!=='fight') keepArt(new Set());
   if (view==='scene' && next!=='scene') backdrop.getAnimations().forEach(animation=>animation.cancel());
   loadToken++;
   view=next;
   game.className=next;
   clearInput();
-  backdrop.style.backgroundImage=bg ? 'url("assets/'+bg+'.webp")':'none';
+  // Keep the preview while loading. Reuse the same margin layer on a rematch.
+  if (next==='fight' && art[bg]?.margins) {
+    backdrop.style.backgroundImage='none';
+    backdrop.replaceChildren(art[bg].margins());
+  } else if (next!=='loading') {
+    backdrop.replaceChildren();
+    backdrop.style.backgroundImage=bg ? 'url("assets/'+bg+'.webp")':'none';
+  }
   canvas.hidden=view!=='fight';
   screenEl.innerHTML=html;
   banner=null;
@@ -732,7 +740,7 @@ function nextOpponent() {
   launch();
 }
 async function launch() {
-  change('loading',`<div class="loadingText">${emblem}<h2>${arenas[arena].name}</h2><p>Подготовка арены…</p></div>`,arenas[arena].art);
+  change('loading',`<div class="loadingText">${emblem}<h2>${arenas[arena].name}</h2><p>Подготовка арены…</p></div>`);
   const token=loadToken;
   const sprites=new Set([arenas[arena].art,...fighterArtKeys()]);
   // Release old atlases before loading the next opponent in a long session.
