@@ -139,6 +139,7 @@ async function measure(browser,key,viewport,stage='roofs') {
         arena=arenaIndex(stage);
       }
       document.querySelector('[data-do="arena"]').click();
+      if (stage!=='roofs') activate('stage:'+arena);
       await ready();
       const previewArtBytes=imageAndFontBytes();
       if (dwell) await new Promise(resolve=>setTimeout(resolve,dwell));

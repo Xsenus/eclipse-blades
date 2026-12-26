@@ -95,10 +95,19 @@ function clearInput() {
   combatPads.forEach(pad=>queueCue(pad,''));
   document.querySelectorAll('.held').forEach(el=>el.classList.remove('held','edgeHit'));
 }
-let portraitTimer,fighterTimer;
+let portraitTimer,fighterTimer,arenaTimer;
 const smallDisplay=matchMedia('(max-width:950px)');
 function change(next,html,bg=smallDisplay.matches?'cover-phone':'cover') {
   clearTimeout(portraitTimer);
+  clearTimeout(arenaTimer);
+  if (view==='stages' && next!=='loading') {
+    // Cancel the previous map even if its bitmap is still decoding.
+    const selected=next==='stages' && arenas[arena].art;
+    for (const {art:key} of arenas) if (art[key] && key!==selected) {
+      art[key].close?.();
+      delete art[key];
+    }
+  }
   if (next!=='stages') clearTimeout(fighterTimer);
   if (view==='fight') {
     releasePanorama();
@@ -1070,7 +1079,15 @@ function keepArt(keys) {
     delete art[key];
   }
 }
+function prepareArt(key) {
+  const image=loadArt(key);
+  image.decode().catch(()=>{
+    // Drop only this failed speculative load so a later launch can retry.
+    if (view==='stages' && art[key]===image && !ready(image)) delete art[key];
+  });
+}
 function stages() {
+  const picked=view==='stages';
   // Remember only the sizes of loaded thumbnails. No extra fetch or retained DOM.
   if (view==='select') for (const id of ids) {
     const thumb=$('.faces [data-do="hero:'+id+'"] img');
@@ -1083,19 +1100,21 @@ function stages() {
     if (view!=='stages' || document.hidden || network?.saveData || /2g/.test(network?.effectiveType)) return;
     const pair=new Set(fighterArtKeys());
     keepArt(pair);
-    for(const key of pair) {
-      const image=loadArt(key);
-      image.decode().catch(()=>{
-        // Failed speculative loads should be retryable at fight start.
-        if (view==='stages' && art[key]===image && !ready(image)) delete art[key];
-      });
-    }
+    pair.forEach(prepareArt);
   },200);
   change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${catalogTools('stage')}${toolset()}</header>
     ${catalog(arenas,'stage',arena)}
     <footer><div class="chosenArena"><small>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</small>
       <b>${arenas[arena].name}</b></div>${catalogNav()}${btn('battle','Начать бой',true,'duel')}</footer>`, arenaPreview(arenas[arena]));
   openCatalog();
+  // Only a deliberate selection starts a full panorama. Scrolling, opening
+  // the catalogue and several quick changes only need the small previews.
+  if (picked) arenaTimer=setTimeout(()=>{
+    const network=navigator.connection;
+    if (view!=='stages' || dialog || document.hidden || network?.saveData ||
+        /[23]g/.test(network?.effectiveType)) return;
+    prepareArt(arenas[arena].art);
+  },320);
 }
 function pad(i,preview=false) {
   const buttons=actions.map((action,k)=>`<button data-control="${action}" data-side="${i}" class="padkey ${action}" aria-label="${controlNames[k]}">${icon(action)}<small>${labels[i][k]}</small></button>`);
