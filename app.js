@@ -571,6 +571,44 @@ const sparModes={
   ai:['duel','Бой с ИИ']
 };
 const sparDistances={near:160,far:540};
+const trainingNames={lessons:'Уроки',parry:'Парирование',series:'Два быстрых удара',free:'Свободный бой',sparring:'Спарринг'};
+// Only a completed load or an applied exercise changes the shortcut. Do not
+// store HP, timers, unfinished attempts or indices into an evolving catalog.
+function rememberTraining() {
+  const [player,enemy]=match.f;
+  const drill=match.drill || (match.lesson<lessons.length?'lessons':'free');
+  const last={player:player.hero.id,enemy:enemy.hero.id,stage:arenas[match.arena].id,drill};
+  if (drill==='sparring') {
+    last.sparMode=match.sparMode;
+    last.sparRange=match.sparRange;
+    if (match.sparMode==='ai') last.level=match.level;
+  }
+  save.lastTraining=last;
+  persist();
+}
+function lastTraining() {
+  const last=save.lastTraining;
+  if (!last || !Object.keys(trainingNames).includes(last.drill)) return;
+  const player=heroIndex(last.player),enemy=heroIndex(last.enemy),stage=arenaIndex(last.stage);
+  if (player<0 || enemy<0 || stage<0) return;
+  const setup={player,enemy,stage,drill:last.drill};
+  if (last.drill==='sparring') {
+    if (!Object.keys(sparModes).includes(last.sparMode) || !Object.keys(sparDistances).includes(last.sparRange)) return;
+    setup.sparMode=last.sparMode;
+    setup.sparRange=last.sparRange;
+    if (last.sparMode==='ai' && Number.isInteger(last.level) && levels[last.level]) setup.level=last.level;
+  }
+  return setup;
+}
+function replayButton(last) {
+  const pair=heroes[last.player].name+' · '+heroes[last.enemy].name;
+  const stage=arenas[last.stage].name;
+  let activity=trainingNames[last.drill];
+  if (last.sparMode) activity+=' · '+sparModes[last.sparMode][1]+(last.sparRange==='far'?' издали':' вблизи');
+  const label='Повторить тренировку · '+pair+' · '+stage+' · '+activity;
+  return `<button class="trainingReplay" data-do="trainingReplay" aria-label="${label}" title="${label}">
+    <strong>${icon('reset')}Повторить</strong><span>${pair}</span><small>${stage}</small></button>`;
+}
 let sparDraft;
 function sparringMenu() {
   const {sparMode='idle',sparRange='near'}=match;
@@ -980,6 +1018,7 @@ function openCatalog() {
   update();
 }
 function select() {
+  const last=mode==='training' && lastTraining();
   const hero=heroes[ids[selecting]];
   const survival=mode==='survival';
   const player=mode==='versus'?'Игрок '+(selecting+1):selecting ? 'Соперник':'Ваш боец';
@@ -994,7 +1033,8 @@ function select() {
       <div><small>${player} · ${hero.title}</small><h2>${hero.name}</h2>
       <h3>${icon('special')}${hero.special}</h3><p>${hero.skill}</p></div>
     </div></div>
-    <footer>${mode==='duel'||survival?difficulty():helpBtn}${catalogNav()}${survival?btn('run','Начать серию',true):btn('arena','Выбор арены',true)}</footer>`, arenaPreview(arenas[arena]));
+    <footer class="${last?'trainingFooter':''}">${mode==='duel'||survival?difficulty():helpBtn}${catalogNav()}
+      ${last?replayButton(last):''}${survival?btn('run','Начать серию',true):btn('arena','Выбор арены',true)}</footer>`, arenaPreview(arenas[arena]));
   openCatalog();
   // Reuse the grid image immediately. A quick change of selection or screen
   // cancels the pending upgrade before a full portrait is requested.
@@ -1293,7 +1333,7 @@ function nextOpponent() {
   arena=(arenaIndex('garden')+run.wins)%arenas.length;
   launch();
 }
-async function launch() {
+async function launch(replay=null) {
   const sprites=new Set([arenas[arena].art,...fighterArtKeys()]);
   change('loading',`<div class="loadingText">${emblem}<h2>${arenas[arena].name}</h2><p>Подготовка арены…</p></div>`);
   const token=loadToken;
@@ -1305,14 +1345,14 @@ async function launch() {
   } catch {
     if (token===loadToken) {
       keepArt(new Set(Object.keys(art).filter(key=>ready(art[key]))));
-      panel('error','Ошибка загрузки',btn('battle','Повторить',true)+btn('home','Главное меню'),false);
+      panel('error','Ошибка загрузки',btn(replay?'trainingReplay':'battle','Повторить',true)+btn('home','Главное меню'),false);
     }
     return;
   }
   if (loadToken!==token) return;
   saveChapter(true);
   const trial=mode==='storm'?route.stages[trialIndex]:null;
-  match=new Match(mode,ids,arena,save.level,sound,mode==='survival'?run:null,trial);
+  match=new Match(mode,ids,arena,replay?.level??save.level,sound,mode==='survival'?run:null,trial);
   change('fight',`<div class="battleTools">${roundBtn('pause','Пауза','pause')}</div>${duelBanner()}
     ${mode==='training'?'<div class="lesson"></div>':''}
     ${mode==='storm'?`<div class="trialGoal"><span>${icon('star')}${match.trial.goal}</span><p>${match.trial.hint}</p></div>`:''}
@@ -1321,7 +1361,20 @@ async function launch() {
     el,special:el.querySelector('.special'),charge:0,rooted:false,beat:0,queued:''
   }));
   adjustResolution(0);
-  drawFight();
+  if (replay?.drill==='sparring') {
+    match.sparMode=replay.sparMode;
+    match.sparRange=replay.sparRange;
+    startSparring(true);
+  } else {
+    if (replay && replay.drill!=='lessons') {
+      // The constructor already announced this round. Start the drill silently.
+      match.tries=match.successes=0;
+      match.startDrill(replay.drill==='free'?null:replay.drill,true);
+      showLesson();
+    }
+    drawFight();
+    if (match.practice && !replay) rememberTraining();
+  }
   if (document.hidden) pause();
 }
 function results() {
@@ -1476,7 +1529,7 @@ function activate(command) {
     case 'sparSettings': sparringMenu(); break;
     case 'sparMode':
     case 'sparRange': sparChoice(action,index); break;
-    case 'sparStart': startSparring(); break;
+    case 'sparStart': startSparring(); rememberTraining(); break;
     case 'sparReset': startSparring(true); break;
     case 'sparEnergy':
       match.f[0].energy=100;
@@ -1486,6 +1539,7 @@ function activate(command) {
       match.startDrill(null);
       match.lesson=match.resumeLesson;
       delete match.resumeLesson;
+      rememberTraining();
       closeDialog();
       break;
     case 'parry':
@@ -1495,6 +1549,7 @@ function activate(command) {
       else if (action!=='parry') delete match.resumeLesson;
       clearInput();
       match.startDrill(action==='free' ? null : action);
+      rememberTraining();
       closeDialog();
       break;
     case 'storm': stormMenu(); break;
@@ -1517,6 +1572,14 @@ function activate(command) {
       arena=0;
       select();
       break;
+    case 'trainingReplay': {
+      const last=mode==='training' && lastTraining();
+      if (!last) break;
+      ids=[last.player,last.enemy];
+      arena=last.stage;
+      launch(last);
+      break;
+    }
     case 'player': selecting=n; select(); break;
     case 'page': {
       const strip=$('#catalog');
