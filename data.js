@@ -107,6 +107,10 @@ const prismSpec={wind:.25, end:1.20, offset:80, reach:680, speed:1200, radius:45
   y:110, open:.60, close:1.05, back:1.10, damage:14, returnDamage:24, repeatDamage:18, push:95};
 const shellSpec={start:.2, wind:.8, end:1.2, recovery:.4, advance:720, speed:1200,
   range:145, height:84, unroll:.125, boostAt:360, damage:18, boostDamage:26, push:360, launch:330};
+const pollenSpec={wind:.25, end:.75, offset:80, reach:720, speed:600, slow:300, radius:150, core:65,
+  trigger:120, delay:.4, y:100, height:145, damage:18, manualDamage:24, coreDamage:32, push:255, launch:215};
+const antlerSpec={wind:.375, end:1.2, range:245, height:55, duration:.5, peak:215, landing:210,
+  breaker:true, damage:26, push:165, stun:.32};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -272,7 +276,13 @@ const heroes = [
     special:'Призма', skill:'Вперёд — 13 урона, на возврате — 22. Жми молнию на ×2 для второго удара (+17). Парирование разбивает призму.' },
   { id:'onyx', portrait:'p54', bannerTop:99, sheet:'f54', ability:'shell', aiRange:shellSpec.advance+shellSpec.range,
     name:'Оникс', title:'Броненосец', color:'#44ffb7', speed:322, power:1,
-    special:'Нефритовый каток', skill:'Панцирь прокатывается под высокими снарядами. Вблизи наносит 18 урона, после разгона — 26. Перепрыгни или блокируй.' }
+    special:'Нефритовый каток', skill:'Панцирь прокатывается под высокими снарядами. Вблизи наносит 18 урона, после разгона — 26. Перепрыгни или блокируй.' },
+  { id:'mira', portrait:'p55', bannerTop:95, sheet:'f55', ability:'pollen', aiRange:pollenSpec.reach+pollenSpec.radius,
+    name:'Мира', title:'Лунная бабочка', color:'#63ffea', speed:323, power:.92,
+    special:'Золотая пыльца', skill:'Облако замедляется у цели и взрывается на 17 урона. Повтори молнию в полёте для 22, в центре — 29. Поставь блок или уйди.' },
+  { id:'ruby', portrait:'p56', bannerTop:99, sheet:'f56', ability:'antler', aiRange:antlerSpec.range,
+    name:'Рубин', title:'Жук-олень', color:'#ff4539', speed:321, power:.93,
+    special:'Бросок рогами', skill:'Ближний захват пробивает блок. Рубин перебрасывает цель за спину и наносит 24 урона при приземлении. Подпрыгни или парируй.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -329,7 +339,9 @@ const arenas = [
   {id:'bistro', name:'Открытая кухня', art:'a51', thumb:'thumbs/a51'},
   {id:'market', name:'Ночной рынок', art:'a52', thumb:'thumbs/a52'},
   {id:'geode', name:'Аметистовый грот', art:'a53', thumb:'thumbs/a53'},
-  {id:'terrace', name:'Нефритовые террасы', art:'a54', thumb:'thumbs/a54'}
+  {id:'terrace', name:'Нефритовые террасы', art:'a54', thumb:'thumbs/a54'},
+  {id:'lotus', name:'Озеро лотосов', art:'a55', thumb:'thumbs/a55'},
+  {id:'hive', name:'Золотой улей', art:'a56', thumb:'thumbs/a56'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
@@ -600,6 +612,17 @@ const prismLevels=[
     hint:'Жми молнию, отпусти и повтори на ×2.',
     goal:'Задень призмой дважды',report:m=>'Двойные попадания · '+m.stats[0].doublePrisms,earned:m=>m.stats[0].doublePrisms>0}
 ];
+const bloomLevels=[
+  {id:'bud',title:'Спящий бутон',player:'mira',enemy:'atlas',stage:'lotus',startGap:400,openingCast:true,
+    hint:'Жми молнию. Разбуди лотос пыльцой.',
+    goal:'Попади пыльцой',report:m=>'Взрывы пыльцы · '+m.stats[0].pollens,earned:m=>m.stats[0].pollens>0},
+  {id:'horn',title:'Страж улья',player:'ruby',enemy:'golem',stage:'hive',startGap:175,openingCast:true,
+    hint:'Жми молнию вблизи. Защити улей от Грана.',
+    goal:'Брось Грана за спину',report:m=>'Броски рогами · '+m.stats[0].antlers,earned:m=>m.stats[0].antlers>0},
+  {id:'blossom',title:'Цветение',player:'mira',enemy:'ruby',stage:'lotus',startGap:440,openingCast:true,
+    hint:'Жми молнию. У цели нажми ещё раз на ×2.',
+    goal:'Взорви пыльцу вручную',report:m=>'Ручные взрывы · '+m.stats[0].manualPollens,earned:m=>m.stats[0].manualPollens>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
@@ -624,7 +647,8 @@ const trialRoutes=[
   {id:'nocturne',title:'Полуночный замок',short:'Замок',stages:nocturneLevels},
   {id:'toybox',title:'Мастерская чудес',short:'Цех',stages:toyboxLevels},
   {id:'kitchen',title:'Битва поваров',short:'Вок',stages:kitchenLevels},
-  {id:'prism',title:'Сердце кристалла',short:'Кристалл',stages:prismLevels}
+  {id:'prism',title:'Сердце кристалла',short:'Кристалл',stages:prismLevels},
+  {id:'bloom',title:'Сад великанов',short:'Сад',stages:bloomLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},
