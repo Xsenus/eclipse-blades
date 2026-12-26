@@ -849,6 +849,88 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .settings input[type=range]{height:28px}
   .gestureOption small{font-size:11px}
 }
+
+/* Training menus stay clear of the notch and the home indicator. */
+:is(.panel.pause:has([data-do=sparring]),.panel.exercises,.panel.sparring){
+  --margin:max(9px,env(safe-area-inset-left) + 5px,env(safe-area-inset-right) + 5px);
+  font-size:clamp(13px,2.1dvh,17px);width:min(420px,100vw - var(--margin)*2);
+  padding:1.1em;gap:.65em;
+  margin-block:env(safe-area-inset-top) env(safe-area-inset-bottom);
+  max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 6px);
+  overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+}
+:is(.panel.pause:has([data-do=sparring]),.panel.exercises,.panel.sparring) :is(button,h2){min-height:44px}
+:is(.panel.pause:has([data-do=sparring]),.panel.exercises,.panel.sparring) h2{
+  display:flex;align-items:center;justify-content:center;margin:0;grid-column:1/-1;font-size:1.5em;
+}
+:is(.panel.pause:has([data-do=sparring]),.panel.exercises,.panel.sparring) .round{
+  right:.65em;top:.65em;width:44px;height:44px;font-size:1em;
+}
+.panel.pause:has([data-do=sparring]),.panel.exercises{
+  display:grid;grid-template-columns:1fr 1fr;
+}
+:is(.panel.pause:has([data-do=sparring]),.panel.exercises) .bar:not(.gold){
+  font-size:.96em;letter-spacing:.02em;padding:.35em;
+}
+:is(.panel.pause,.panel.exercises) [data-do=sparring]{
+  color:#9df6ff;background:linear-gradient(120deg,#adfbff,#459dd5);
+}
+:is(.panel.pause:has([data-do=sparring]),.panel.exercises) .bar:not(.gold) svg{display:none}
+:is(.panel.pause:has([data-do=sparring]),.panel.exercises) .bar:not(.gold) span{margin:0}
+:is(.panel.pause:has([data-do=sparring]),.panel.exercises) .gold{grid-column:1/-1}
+.sparModes,.sparRange{
+  display:grid;gap:.55em;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));
+}
+.sparModes button,.sparRange button,.sparBar button{
+  min-height:44px;background:linear-gradient(165deg,#182f4b,#0a1423);
+  border:1px solid #88aacc75;border-radius:.54em;color:#e2f1ff;
+}
+.sparModes button{
+  flex-direction:column;gap:.22em;padding:.68em .15em;
+}
+.sparModes svg{color:#aad7ff;width:1.66em;height:1.66em}
+.sparModes strong{font:1.07em Russo,Arial,sans-serif;font-weight:400}
+.sparModes small{font-size:max(.8em,11px);color:#afc5dc}
+.sparRange{grid-template-columns:1.25fr 1fr 1fr;align-items:center}
+.sparRange span{color:#d4e1ef}
+.sparring [aria-pressed=true]{
+  color:#a6f7ff;border-color:#74e9ff;background:linear-gradient(155deg,#184c69,#102b42);
+  box-shadow:inset 0 0 12px #72eaff1c;
+}
+.sparring [aria-pressed=true] svg{color:#80eeff}
+.sparring [aria-pressed=true] small{color:#d5f1ff}
+.sparring .bar.gold{flex-shrink:0}
+@media(max-height:425px) and (min-width:460px){
+  :is(.panel.pause:has([data-do=sparring]),.panel.exercises,.panel.sparring){
+    width:min(512px,100vw - var(--margin)*2);padding:.4em .9em .75em;gap:.4em;
+  }
+  :is(.panel.pause:has([data-do=sparring]),.panel.exercises,.panel.sparring) .round{top:.35em}
+  .sparModes{grid-template-columns:repeat(3,minmax(0,1fr));gap:.4em}
+  .sparModes button{display:grid;grid-template-columns:auto auto;padding:.45em .15em;gap:.15em .38em}
+  .sparModes button svg{width:1.35em;height:1.35em;justify-self:end}
+  .sparModes small{grid-column:1/-1}
+}
+.lesson.sparBar{
+  background:none;border:0;padding:0;width:min(95%,340px);gap:6px;flex-wrap:nowrap;
+  font-size:clamp(13px,2dvh,15px);pointer-events:none;
+}
+.sparBar button{pointer-events:auto;padding:0 .65em;gap:.36em;touch-action:none}
+.sparTools{display:flex;gap:6px}
+.sparBar [data-do=sparSettings]{flex:1;color:#9befff;border-color:#6fe1f5a6}
+.sparBar [data-do=sparSettings] svg:last-child{width:1em}
+.sparBar [data-do=sparEnergy]{color:#ffc45e;border-color:#ffb439aa}
+.sparBar button:active{background:#f8c46a;color:#20130c}
+@media(aspect-ratio > 9/10) {
+  /* Put the buttons on either side of pause, above the fight. */
+  .fight:has(.sparBar) .battleTools,.lesson.sparBar{top:max(16dvh,env(safe-area-inset-top))}
+  .fight:has(.sparBar) .battleTools .round{width:44px;height:44px}
+  .lesson.sparBar{
+    width:min(96%,380px);display:grid;grid-template-columns:minmax(0,1fr) 46px minmax(0,1fr);
+  }
+  .sparBar [data-do=sparSettings]{justify-self:end;min-width:min(128px,100%)}
+  .sparTools{grid-column:3}
+}
+
 .packUpdate [data-do="offline"]::after{
   content:'';position:absolute;right:1px;top:1px;width:.68em;height:.68em;
   background:#ffc647;border:2px solid #071022;border-radius:50%;

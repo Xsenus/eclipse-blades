@@ -270,8 +270,26 @@ class Match {
     return (p.x-o.x)*o.dir>=0 && d<=attack.range+140*(attack.wind-o.time) &&
       Math.abs(p.y-o.y)<(o.action==='air'?216:152);
   }
+  sparring(p,o,dt) {
+    const action=this.sparMode;
+    if (action==='block') {
+      // This dummy always guards, even during the first parry window.
+      if (p.action!=='block') p.lastBlock=parryWindow;
+      return {block:true};
+    }
+    if (!['jump','light','heavy'].includes(action) || p.stun>0 || p.y || attackFor(p)) return {};
+    if (action!=='jump' && Math.abs(p.x-o.x)>180) return o.x<p.x ? {left:true}:{right:true};
+    this.drillTime+=dt;
+    const delay=action==='jump' ? .55 : action==='light' ? .9 : 1.25;
+    if (this.drillTime<delay) return {};
+    this.drillTime=0;
+    return {[action]:true};
+  }
   ai(p,o,dt,random=Math.random) {
-    if (this.practice) return this.trainer(p,o,dt);
+    if (this.practice) {
+      if (this.drill!=='sparring') return this.trainer(p,o,dt);
+      if (this.sparMode!=='ai') return this.sparring(p,o,dt);
+    }
     p.think-=dt;
     // A tap must stay a tap even when the AI's next decision is far away.
     if (p.hammerHold) return p.chargePlan ? {special:true}:{};

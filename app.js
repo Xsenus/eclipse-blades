@@ -32,6 +32,7 @@ const icons={
   survival:'<path d="M6 3h12v5c0 5-3 7-6 7s-6-2-6-7zM6 5H2v2q0 5 6 5m10-7h4v2q0 5-6 5m-4 3v5m-5 1h10"/>',
   duel:'<path d="M3 3l4 1 11 12-2 2L4 7zM14 19l5-5m-2 3 4 4M14 8l3-4 4-1-1 4-4 4M5 14l5 5m-3-2-4 4m3-5 3-3"/>',
   versus:'<circle cx="9" cy="8" r="3.4"/><path d="M2 20v-2q0-5 7-5t7 5v2m-1-15q5 0 4 4-.4 2-3 2m2 3q4 1 4 5v1"/>',
+  reset:'<path d="M4 11a8.2 8.2 0 1 1 2 7M4 5v6h6"/>',
   training:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>',
   arrow:'<path d="m9 5 7 7-7 7"/>',
   back:'<path d="M21 12H3m7-7-7 7 7 7"/>',
@@ -200,8 +201,9 @@ function editLayout() {
 }
 // After captured drags Chromium may suppress the next synthetic click.
 game.addEventListener('touchend',event=>{
-  const button=event.target.closest('.layout [data-do],.battleTools [data-do=pause]');
-  if (!button || event.touches.length) return;
+  const button=event.target.closest('.layout [data-do],.battleTools [data-do=pause],.sparBar [data-do]');
+  // Allow a second thumb to use the sparring controls during a held action.
+  if (!button || (event.touches.length && !button.closest('.sparBar'))) return;
   event.preventDefault();
   const {clientX,clientY}=event.changedTouches[0];
   if (button.contains(document.elementFromPoint(clientX,clientY))) button.click();
@@ -277,13 +279,80 @@ function settings() {
 function pause() {
   if (view!=='fight' || match.done) return;
   const restart=mode==='survival'?btn('run','Новая серия'):btn('retry','Начать заново');
-  const extra=match.practice ? btn('exercises','Упражнения') : mode==='storm' ? btn('storm','К уровням') : '';
+  const extra=match.practice ? btn('sparring','Спарринг')+btn('exercises','Упражнения') : mode==='storm' ? btn('storm','К уровням') : '';
   panel('pause','Пауза',`${btn('close','Продолжить',true,'story')}${restart}${extra}${btn('controls','Управление')}${btn('settings','Настройки')}${btn('home','Главное меню')}`);
 }
 function exercises() {
-  previousDialog=dialog;
+  if (dialog!=='sparring') previousDialog=dialog;
   panel('exercises','Упражнения',btn('parry','Парирование · 3 из 5',true)+
-    btn('series','Два быстрых удара')+btn('free','Свободный бой')+btn('retry','Все уроки'));
+    btn('series','Два быстрых удара')+btn('sparring','Спарринг')+btn('free','Свободный бой')+btn('retry','Все уроки'));
+}
+const sparModes={
+  idle:['training','Стоит','Без защиты'],
+  block:['block','Блок','Держит защиту'],
+  jump:['jump','Прыжки','Прыгает на месте'],
+  light:['light','Быстрый','Повторяет удар'],
+  heavy:['heavy','Тяжёлый','Для парирования'],
+  ai:['duel','Бой с ИИ']
+};
+const sparDistances={near:160,far:540};
+let sparDraft;
+function sparringMenu() {
+  const {sparMode='idle',sparRange='near'}=match;
+  sparDraft={from:dialog,sparMode,sparRange};
+  const options=Object.entries(sparModes).map(([id,[image,title,tip]])=>
+    `<button data-do="sparMode:${id}" aria-pressed="${id===sparMode}">
+      ${icon(image)}<strong>${title}</strong><small>${tip || levels[match.level]}</small>
+    </button>`).join('');
+  panel('sparring','Спарринг',`
+    <div class="sparModes" role="group" aria-label="Поведение соперника">${options}</div>
+    <div class="sparRange" role="group" aria-label="Начальная дистанция">
+      <span>Дистанция</span>
+      <button data-do="sparRange:near" aria-pressed="${sparRange==='near'}">Вблизи</button>
+      <button data-do="sparRange:far" aria-pressed="${sparRange==='far'}">Издали</button>
+    </div>
+    ${btn('sparStart',match.drill==='sparring'?'Применить':'Начать спарринг',true,'story')}`);
+}
+function sparChoice(key,value) {
+  sparDraft[key]=value;
+  for (const button of overlay.querySelectorAll('[data-do^="'+key+':"]')) {
+    button.setAttribute('aria-pressed',button.dataset.do===key+':'+value);
+  }
+}
+function startSparring(reset=false) {
+  clearInput();
+  delete match.resumeLesson;
+  if (!reset) {
+    reset=match.drill!=='sparring' || match.sparRange!==sparDraft.sparRange;
+    match.sparMode=sparDraft.sparMode;
+    match.sparRange=sparDraft.sparRange;
+  }
+  if (reset) {
+    // Keep the arena, art, clock and selected behaviour. Clear active moves,
+    // stun, projectiles and effects together, through the normal round reset.
+    match.startDrill('sparring',true);
+    const half=sparDistances[match.sparRange]/2;
+    match.f[0].x=640-half;
+    match.f[1].x=640+half;
+    match.f[1].energy=100;
+  } else {
+    // Switching the dummy alone preserves both positions and the player's charge.
+    match.drillTime=0;
+    match.f[1].think=0;
+    match.f[1].intent={};
+  }
+  if (dialog) closeDialog();
+  showLesson();
+  drawFight();
+}
+function sparBar() {
+  const [image,title]=sparModes[match.sparMode];
+  return `<button data-do="sparSettings" aria-label="Соперник: ${title}. Настроить спарринг" title="Настроить спарринг">
+    ${icon(image)}${title}${icon('arrow')}</button>
+    <div class="sparTools">
+      <button data-do="sparEnergy" title="Полная энергия" aria-label="Восстановить энергию">${icon('special')}100</button>
+      <button data-do="sparReset" title="Сбросить позиции и восстановить силы">${icon('reset')}Сброс</button>
+    </div>`;
 }
 function wharfUnlocked() {
   const required=chapters.findIndex(c=>c.id===wharfChapter.after);
@@ -727,6 +796,10 @@ function results() {
     ${story ? btn('campaign','К главам'):btn('select','Выбрать бойцов')}${btn('home','Главное меню')}`,false);
 }
 function dismiss() {
+  if (dialog==='sparring') {
+    if (sparDraft.from==='exercises') return exercises();
+    if (sparDraft.from==='pause') return pause();
+  }
   if (dialog==='layout') return finishLayout(false);
   if (['error','result'].includes(dialog)) return;
   if (['controls','settings','exercises'].includes(dialog) && previousDialog==='pause') pause();
@@ -800,6 +873,16 @@ function activate(command) {
       if (mode==='survival') $('.rules strong').textContent='Рекорд · '+save.records[save.level];
       break;
     case 'exercises': exercises(); break;
+    case 'sparring':
+    case 'sparSettings': sparringMenu(); break;
+    case 'sparMode':
+    case 'sparRange': sparChoice(action,index); break;
+    case 'sparStart': startSparring(); break;
+    case 'sparReset': startSparring(true); break;
+    case 'sparEnergy':
+      match.f[0].energy=100;
+      drawFight();
+      break;
     case 'resumeLesson':
       match.startDrill(null);
       match.lesson=match.resumeLesson;
@@ -1152,11 +1235,13 @@ function embers(t) {
 function showLesson() {
   const lesson=$('.lesson');
   const index=match.lesson;
-  const key=[index,match.drill,match.tries,match.seriesStage].join('-');
+  const key=[index,match.drill,match.tries,match.seriesStage,match.sparMode].join('-');
   if (lesson.dataset.step===key) return;
   lesson.dataset.step=key;
   const step=lessons[index];
-  if (step) {
+  lesson.classList.toggle('sparBar',match.drill==='sparring');
+  if (match.drill==='sparring') lesson.innerHTML=sparBar();
+  else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
     lesson.innerHTML=`<b>${index+1}/${lessons.length}</b>${keys}<span>${step.text}</span>`;
     if (lesson.dataset.goal==='parry' && step.goal==='power') {
