@@ -1,8 +1,8 @@
 'use strict';
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
-const series=['fox','steam','circus'].find(id=>process.env[id.toUpperCase()]==='1') || 'neon';
-const previous={fox:'steam',steam:'circus',circus:'neon',neon:'north'}[series];
+const series=['fleet','fox','steam','circus'].find(id=>process.env[id.toUpperCase()]==='1') || 'neon';
+const previous={fleet:'fox',fox:'steam',steam:'circus',circus:'neon',neon:'north'}[series];
 const prime=series!=='neon';
 
 (async()=>{
@@ -19,9 +19,14 @@ const prime=series!=='neon';
     };
     const old={spark:2,surf:2,mirror:1,silk:2,flight:2,kiln:2,rhythm:2,grains:2,escape:2,tow:2,cleave:2,haul:2};
     if (prime) Object.assign(old,{skid:2,circuit:2,under:2});
-    if (series==='steam' || series==='fox') Object.assign(old,{bigtop:2,ace:2,vault:2});
-    if (series==='fox') Object.assign(old,{spin:2,buffer:2,fullsteam:2});
-    const trials=series==='fox'?[
+    if (['steam','fox','fleet'].includes(series)) Object.assign(old,{bigtop:2,ace:2,vault:2});
+    if (series==='fox' || series==='fleet') Object.assign(old,{spin:2,buffer:2,fullsteam:2});
+    if (series==='fleet') Object.assign(old,{trail:2,bell:2,resonance:2});
+    const trials=series==='fleet'?[
+      ['skip','kess','aya','flagship',710,'bounces',25],
+      ['breakwater','brig','goro','haven',220,'anchors',24],
+      ['returnfire','brig','kess','flagship',500,'returns',28]
+    ]:series==='fox'?[
       ['trail','aya','ulf','shrine',570,'recalls',22],
       ['bell','goro','iva','falls',225,'chimes',19],
       ['resonance','goro','ruta','shrine',560,'resonances',28]
@@ -101,6 +106,8 @@ const prime=series!=='neon';
           match.stats[0].specials,match.f[0].hp],trial[5]),[0,true,1,1,100]);
         if (trial[0]==='resonance') assert.deepEqual(await p.evaluate(()=>[
           match.stats[0].absorbs,match.stats[0].chimes,match.stats[1].specials,match.stats[1].gears]),[1,1,1,0]);
+        if (trial[0]==='returnfire') assert.deepEqual(await p.evaluate(()=>[
+          match.stats[0].reflects,match.stats[0].anchors,match.stats[1].specials,match.stats[1].cannons]),[1,0,1,0]);
         await shot(series+'-path-win'+i);
         await p.evaluate(()=>{delete match.step;match.outro=1/120;});
         await p.waitForSelector('.panel.result .bonus.earned');
