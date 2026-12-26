@@ -1978,7 +1978,9 @@ function playerControls(side,attack,withTaps) {
   // Sustained attacks still repeat on the first free tick. Releasing early
   // must not leave a fresh 190 ms buffer on every tick the key was held.
   const repeat=!defend && !p.buffer && elapsed+1/120>=attack.end;
-  const cast=!!p.pearl || (p.action==='special' &&
+  // Keep a held, buffered pearl latched until the physical release. A
+  // filtered frame here would turn the hold into a second tap at launch.
+  const cast=p.pearlDown || !!p.pearl || (p.action==='special' &&
     (p.hero.ability==='tempo' || p.hero.ability==='pearl' || p.hammerLatched));
   // On normal timing Siv can also call the quick cut during a successful reel.
   const reel=save.attackBuffer===190 && p.harpoon?.hooked && !defend && fresh.light;
