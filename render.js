@@ -1847,7 +1847,8 @@ function stompTell(p,c) {
   }
   ctx.restore();
 }
-const lavaCrest=new Path2D('M-60 0L-56 -38L-25 -20L-39 -76L-6 -49L10 -90L38 -45L55 -67L60 0Z');
+const lavaCrest=new Path2D('M-59 2L-48 -12L-58 -43L-33 -28L-44 -62L-20 -52L-24 -77L-9 -68L-9 -90L26 -67L35 -43L49 -49L60 -15L57 1Z');
+const faultRock=new Path2D('M0 5L-9 -37L-2 -48L9 -30L8 2Z');
 function stompFront(r,c) {
   ctx.save();ctx.translate(r.x,floorY);ctx.scale(r.dir,1);
   const tail=Math.min(Math.abs(r.x-r.start),196);
@@ -1862,6 +1863,22 @@ function stompFront(r,c) {
   ctx.strokeStyle=c;ctx.lineWidth=6;ctx.stroke(lavaCrest);
   ctx.scale(.8,.74);ctx.fillStyle='#ffcf46';ctx.fill(lavaCrest);
   ctx.scale(.77,.72);ctx.fillStyle='#fff9ce';ctx.fill(lavaCrest);
+  ctx.restore();
+  // Shards lifted by the front drop back at the same point on the floor.
+  ctx.save();ctx.translate(r.start,floorY);ctx.scale(r.dir,1);
+  const travelled=Math.abs(r.x-r.start);
+  for (let i=Math.max(0,Math.ceil((travelled-215)/31));i*31<travelled;i++) {
+    const d=travelled-i*31;
+    const lift=Math.sin(Math.PI*d/215);
+    ctx.save();ctx.translate(i*31,-lift*(10+i%3*6));
+    ctx.rotate((i%3-1)*.43-.24);
+    ctx.scale(.85,lift*(.82+.26*(i%4)));
+    ctx.fillStyle='#492537';ctx.fill(faultRock);
+    ctx.strokeStyle=c;ctx.lineWidth=2.8;ctx.stroke(faultRock);
+    line(-2,-41,3,-26,3,'#ffdd92');
+    ctx.fillStyle='#ffd792';ctx.fillRect(-11,-60-(i*23)%31,6,7);
+    ctx.restore();
+  }
   ctx.restore();
 }
 function olympusImpact(effect,u,c) {
