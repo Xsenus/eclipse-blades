@@ -2868,20 +2868,30 @@ function fleetWeather(stage,t,dx) {
 }
 function forestWeather(stage,t,dx) {
   if (reduceWharfMotion.matches) return;
+  // Both the lanterns and the mist move with the parallax layer.
+  const light=stillView?.stage.id===stage && stillView.dx===dx ? stageLight:glow;
   ctx.save();ctx.translate(-dx,0);
   if (stage==='shrine') {
-    // Wind-driven maple leaves tumble in front of the railing.
+    // The weather layer has an axis-aligned camera. Allow for the entire
+    // rotating leaf at each screen edge, including its antialiased fringe.
+    const m=ctx.getTransform();
+    const left=-m.e/m.a-16,right=(canvas.width-m.e)/m.a+16;
+    const top=-m.f/m.d-16,bottom=(canvas.height-m.f)/m.d+16;
     for (let i=0;i<24;i++) {
-      const v=i*2.64+t*(.97+i%3*.35);
       const y=(i*179+t*(49+i%8*7))%652-58;
-      const x=(i*437+83*t+32*Math.cos(v))%1710-246;
-      ctx.save();ctx.translate(x,y);ctx.rotate(v);
-      ctx.scale(.37+.57*Math.abs(Math.sin(v)),.85);
+      if (y<top || y>bottom) continue;
+      const v=i*2.64+t*(.97+i%3*.35),c=Math.cos(v);
+      const x=(i*437+83*t+32*c)%1710-246;
+      if (x<left || x>right) continue;
+      const s=Math.sin(v),w=.37+.57*Math.abs(s);
+      // Compose translation, rotation and scale in a single canvas call.
+      ctx.setTransform(m.a*c*w,m.d*s*w,-m.a*s*.85,m.d*c*.85,m.e+m.a*x,m.f+m.d*y);
       ctx.fillStyle=i%3===0?'#ffb354db':i%3===1?'#f04129bc':'#ff7829b3';
-      ctx.fill(mapleLeaf);ctx.restore();
+      ctx.fill(mapleLeaf);
     }
+    ctx.setTransform(m);
     ctx.globalAlpha=.6+.23*Math.sin(t*3);
-    for (const x of [312,658,975]) glow(x,438,35,'#ff944e99');
+    for (const x of [312,658,975]) light(x,438,35,'#ff944e99');
   } else {
     // Water runs over both cliff faces and breaks into ripples at the pool.
     for(const side of [-1,1]) {
@@ -2900,7 +2910,7 @@ function forestWeather(stage,t,dx) {
       }
       ctx.globalAlpha=1;
     }
-    glow(640,303,86,'#7fffff3d');
+    light(640,303,86,'#7fffff3d');
     for(let i=0;i<26;i++) {
       const x=i*547%1530-125+21*Math.sin(i+t);
       const y=565-(i*389+t*(22+i%6*4))%456;
