@@ -91,6 +91,10 @@ const graffitiSpec={wind:.325, end:.8, reach:580, height:55, life:2.5, fade:.25,
   damage:21, push:80, slow:1.25, speedScale:.45};
 const uppercutSpec={start:.15, wind:.4, end:.85, advance:150, range:190, height:325,
   damage:21, boostDamage:30, push:340, launch:570};
+const flockSpec={wind:.3, end:.75, offset:80, reach:800, radius:54, speed:960,
+  y:108, height:125, damage:18, heal:8, push:210};
+const vaultSpec={wind:.425, end:.95, offset:80, reach:510, duration:.55, radius:46,
+  ground:145, height:62, damage:25, splashDamage:14, push:410, launch:300};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -232,7 +236,13 @@ const heroes = [
     special:'Граффити', skill:'Полоса краски один раз наносит 19 урона и замедляет ходьбу на 1,25 с. Поставь блок или проскочи рывком.' },
   { id:'roc', portrait:'p46', sheet:'f46', ability:'uppercut', aiRange:uppercutSpec.advance+uppercutSpec.range,
     name:'Рок', title:'Боксёр', color:'#42f4ee', speed:344, power:1,
-    special:'Апперкот', skill:'Подбрось соперника ударом с шагом вперёд. На подъёме прыжка урон растёт с 21 до 30. Заблокируй удар или парируй.' }
+    special:'Апперкот', skill:'Подбрось соперника ударом с шагом вперёд. На подъёме прыжка урон растёт с 21 до 30. Заблокируй удар или парируй.' },
+  { id:'eliza', portrait:'p47', sheet:'f47', ability:'flock', aiRange:flockSpec.reach+flockSpec.radius,
+    name:'Элиза', title:'Вампирша', color:'#ff426f', speed:342, power:.88,
+    special:'Ночной рой', skill:'Летучие мыши наносят 16 урона и возвращают до 8 здоровья. Перепрыгни рой или поставь блок, чтобы не дать Элизе исцелиться.' },
+  { id:'grim', portrait:'p48', sheet:'f48', ability:'vaultFall', aiRange:vaultSpec.reach+vaultSpec.ground,
+    name:'Грим', title:'Горгулья', color:'#53f5e2', speed:325, power:1,
+    special:'Каменный свод', skill:'Прямое попадание глыбой наносит 25 урона. При промахе по полу разлетаются осколки на 14 урона. Подойди ближе или блокируй.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -281,7 +291,9 @@ const arenas = [
   {id:'delta', name:'Нил на закате', art:'a43', thumb:'thumbs/a43'},
   {id:'crypt', name:'Храм затмения', art:'a44', thumb:'thumbs/a44'},
   {id:'yard', name:'Двор граффити', art:'a45', thumb:'thumbs/a45'},
-  {id:'rooftop', name:'Ринг на крыше', art:'a46', thumb:'thumbs/a46'}
+  {id:'rooftop', name:'Ринг на крыше', art:'a46', thumb:'thumbs/a46'},
+  {id:'castle', name:'Мост над бездной', art:'a47', thumb:'thumbs/a47'},
+  {id:'chapel', name:'Зал витражей', art:'a48', thumb:'thumbs/a48'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
@@ -508,6 +520,17 @@ const streetLevels=[
     hint:'Жми молнию. После брызг зажми быстрый удар.',
     goal:'Ударь Рока в краске',report:m=>'Удары по краске · '+m.stats[0].paintHits,earned:m=>m.stats[0].paintHits>0}
 ];
+const nocturneLevels=[
+  {id:'bats',title:'На закате',player:'eliza',enemy:'golem',stage:'castle',startGap:500,
+    hint:'Нажми молнию на сигнале «БОЙ!».',
+    goal:'Попади роем',report:m=>'Попадания роем · '+m.stats[0].flocks,earned:m=>m.stats[0].flocks>0},
+  {id:'ruins',title:'Камнепад',player:'grim',enemy:'shen',stage:'chapel',startGap:600,openingCast:true,
+    hint:'Жми молнию с места. Осколки тоже ранят.',
+    goal:'Попади глыбой или осколками',report:m=>'Попадания · '+m.stats[0].rocks,earned:m=>m.stats[0].rocks>0},
+  {id:'drain',title:'Жажда ночи',player:'eliza',enemy:'atlas',stage:'castle',startGap:385,openingCast:true,startHP:75,
+    hint:'Начни с 75 здоровья. Верни часть сил роем.',
+    goal:'Вылечись роем',report:m=>'Возвращено здоровья · '+m.stats[0].drained,earned:m=>m.stats[0].drained>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
@@ -528,7 +551,8 @@ const trialRoutes=[
   {id:'west',title:'Дикий Запад',short:'Запад',stages:westLevels},
   {id:'olympus',title:'Гроза Олимпа',short:'Олимп',stages:olympusLevels},
   {id:'nile',title:'Тайны Нила',short:'Нил',stages:nileLevels},
-  {id:'street',title:'Ритм улиц',short:'Улицы',stages:streetLevels}
+  {id:'street',title:'Ритм улиц',short:'Улицы',stages:streetLevels},
+  {id:'nocturne',title:'Полуночный замок',short:'Замок',stages:nocturneLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},

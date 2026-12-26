@@ -37,7 +37,9 @@ const {chromium}=require('playwright');
       'scarabWind','scarabLaunch','scarabRise','scarabHit','scarabGold',
       'jawsWind','jawsLeap','jawsSnap','jawsHit','jawsFang',
       'graffitiWind','graffitiSpray','graffitiHit','graffitiFade',
-      'uppercutWind','uppercutStep','uppercutSwing','uppercutHit','uppercutSky'];
+      'uppercutWind','uppercutStep','uppercutSwing','uppercutHit','uppercutSky',
+      'flockWind','flockLaunch','flockHit','flockHeal',
+      'vaultWind','vaultThrow','vaultHit','vaultShatter','vaultSplash'];
     const result=await page.evaluate(async names=>{
       const rate=48000;
       const bytes=await (await fetch('assets/battle.mp3')).arrayBuffer();
@@ -125,7 +127,7 @@ const {chromium}=require('playwright');
       const muted=await render([[0,names]],{mute:true});
       const zero=await render([[0,names]],{fx:0});
       const intros=[];
-      for (const stage of ['saloon','summit','maze','delta','crypt','yard','rooftop']) {
+      for (const stage of ['saloon','summit','maze','delta','crypt','yard','rooftop','castle','chapel']) {
         const full=await render([],{stage});
         const cut=await render([],{stage,cut:true});
         const local=await render([],{stage,music:true,local:true});
@@ -144,7 +146,9 @@ const {chromium}=require('playwright');
         ['rhea',{}],['rhea',{},0,'edge'],['minos',{}],['minos',{},0,'far'],['minos',{},0,'both'],
         ['nefra',{}],['nefra',{},0,'edge'],['nefra',{},0,'gold'],['nefra',{},0,'far'],
         ['sebek',{}],['sebek',{jump:true}],
-        ['zoe',{}],['zoe',{jump:true}],['zoe',{},0,'follow'],['roc',{}],['roc',{jump:true}]]) {
+        ['zoe',{}],['zoe',{jump:true}],['zoe',{},0,'follow'],['roc',{}],['roc',{jump:true}],
+        ['eliza',{}],['eliza',{},0,'heal'],['eliza',{},0,'close'],
+        ['grim',{}],['grim',{},0,'splash']]) {
         const reflectionGap=hero==='brig' && variant;
         const manual=variant==='manual',far=variant==='far';
         const timeline=new Map();
@@ -155,7 +159,8 @@ const {chromium}=require('playwright');
           yara:'brig',tar:reply.special?'yara':'kess',mari:manual?'kai':'tar',kai:'yara',
           vega:far?'atlas':'golem',atlas:'mari',lin:variant===2?'atlas':'golem',shen:'tar',
           jess:'golem',hank:reply.block?'atlas':'tar',rhea:'golem',minos:far?'atlas':'tar',
-          nefra:variant?'shen':'golem',sebek:'tar',zoe:variant?'roc':'golem',roc:'zoe'}[hero];
+          nefra:variant?'shen':'golem',sebek:'tar',zoe:variant?'roc':'golem',roc:'zoe',
+          eliza:variant?'atlas':'golem',grim:'shen'}[hero];
         const opponent=rival?heroIndex(rival):0;
         const m=new Match('versus',[heroIndex(hero),opponent],0,1,name=>{
           if (!timeline.has(tick)) timeline.set(tick,[]);
@@ -174,7 +179,8 @@ const {chromium}=require('playwright');
           jess:580,hank:variant==='edge'?480:reply.block?730:210,
           rhea:variant==='edge'?850:580,minos:far?520:215,
           nefra:variant==='edge'?348:far?750:variant==='gold'?490:300,sebek:350,
-          zoe:variant?185:450,roc:250};
+          zoe:variant?185:450,roc:250,
+          eliza:variant==='close'?135:variant?385:500,grim:variant?600:500};
         if (hero==='vega' || hero==='lin') m.f[0].x=640-gap[hero]/2;
         m.f[1].x=m.f[0].x+(gap[hero]||170);
         m.f[1].hp=({rin:25,zar:30,veya:28,siv:22,ulf:25,kira:23,volt:22,lyra:24,felix:23,ruta:25,bron:27,aya:30,goro:28,kess:25,brig:reflectionGap?28:24,
@@ -183,7 +189,9 @@ const {chromium}=require('playwright');
           jess:variant?27:16,hank:reply.block?27:18,
           rhea:variant==='edge'?16:25,minos:far?17:variant==='both'?30:13,
           nefra:variant && !far?26:16,sebek:reply.jump?29:20,
-          zoe:variant?26:19,roc:reply.jump?30:21})[hero]||10;
+          zoe:variant?26:19,roc:reply.jump?30:21,
+          eliza:variant==='close'?3:16,grim:variant?14:25})[hero]||10;
+        if (hero==='eliza' && variant) m.f[0].hp=75;
         const cleanse=hero==='veya' && reply.light;
         if (cleanse) m.f[0].hp=6;
         for (;tick<240 && !m.outro;tick++) {
@@ -297,6 +305,17 @@ const {chromium}=require('playwright');
           if (played.join()!==expected.join() || impact?.includes(cue)!==simultaneous ||
               impact.includes('finish')===follow)
             throw Error('Unexpected '+hero+' finishing sounds: '+played.join());
+        }
+        if (hero==='eliza' || hero==='grim') {
+          // At point blank the wing beats are still playing during healing
+          // and KO. A direct stone strike must never layer the ground burst.
+          const expected=hero==='eliza'
+            ? ['flockWind','flockLaunch','flockHit',...(variant?['flockHeal']:[])]
+            : ['vaultWind','vaultThrow',...(variant?['vaultShatter','vaultSplash']:['vaultHit'])];
+          const played=[...timeline.values()].flat().filter(name=>/^(flock|vault)/.test(name));
+          const last=timeline.get(tick-1)||[];
+          if (played.join()!==expected.join() || !expected.slice(2).every(name=>last.includes(name)) ||
+              !last.includes('finish')) throw Error('Unexpected '+hero+' finishing sounds: '+played.join());
         }
         const web=await render(timeline,{music:true});
         const local=await render(timeline,{music:true,local:true});
