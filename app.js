@@ -1217,15 +1217,9 @@ function openRoutePicker() {
     const terms=normalize([names,...players,...details].join(' '));
     const rank=r===route?0:wins && wins<total?1:2;
     return {r,wins,stars,total,players,details,names,terms,rank};
-  }).sort((a,b)=>a.rank-b.rank);
+  });
   const hint='Серия, боец или арена';
-  panel('finder','Все серии',`
-    <span role="status" aria-live="polite"></span>
-    <input type="search" aria-label="${hint}" placeholder="${hint}" enterkeyhint="go"
-      autocapitalize="off" autocomplete="off" spellcheck="false" aria-controls="routeMatches">
-    <div id="routeMatches" class="finderResults" role="group" aria-label="Серии испытаний"></div>`);
-  $('.finder').classList.add('routePicker');
-  const field=$('.routePicker input'),status=$('.routePicker [role=status]'),list=$('#routeMatches');
+  const {input:field,status,list,recent}=finderPanel('Все серии',hint,'routeMatches','Серии испытаний');
   function result({r,wins,stars,total,players,details,names},words) {
     // If a level or an opponent matched, show why this series was found.
     const visible=names+' '+normalize(players.join(' '));
@@ -1242,8 +1236,9 @@ function openRoutePicker() {
     const words=normalize(field.value.trim()).split(/\s+/);
     // Enter should prefer the route name to a match inside another route.
     const byName=item=>words.every(word=>item.names.includes(word));
+    const newest=recent();
     const found=items.filter(item=>words.every(word=>item.terms.includes(word)))
-      .sort((a,b)=>byName(b)-byName(a));
+      .sort((a,b)=>byName(b)-byName(a) || (newest?0:a.rank-b.rank));
     status.textContent=found.length+' / '+items.length;
     list.innerHTML=found.map(item=>result(item,words)).join('') || '<p>Серии не найдены. Попробуй другое название.</p>';
     list.scrollTop=0;
@@ -1311,6 +1306,43 @@ function fitFinder() {
 }
 window.visualViewport?.addEventListener('resize',fitFinder);
 window.visualViewport?.addEventListener('scroll',fitFinder);
+// Keep all results searchable. The order belongs to this picker only, so
+// reopening it always brings the player's favourites or progress back.
+function finderPanel(title,hint,id,label) {
+  panel('finder',title,`
+    <span role="status" aria-live="polite"></span>
+    <button class="recentSort" data-do="sortRecent" aria-controls="${id}" aria-pressed="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 5h9M4 11h6M4 17h3m10-12v15m-4-4 4 4 4-4"/>
+      </svg>Сначала новые
+    </button>
+    <input type="search" aria-label="${hint}" placeholder="${hint}" enterkeyhint="go"
+      autocomplete="off" autocapitalize="off" spellcheck="false" aria-controls="${id}">
+    <div id="${id}" class="finderResults" role="group" aria-label="${label}"></div>`);
+  const box=$('.finder');
+  if (id==='routeMatches') box.classList.add('routePicker');
+  return {input:box.querySelector('input'),status:box.querySelector('[role=status]'),
+    list:box.querySelector('.finderResults'),recent:()=>box.querySelector('.recentSort').getAttribute('aria-pressed')==='true'};
+}
+// Derive the pairs from stable IDs, not the positions of the last two cards.
+// A fighter or arena featured in several trials gets just one button.
+function recentGroups(found,hero,result,others) {
+  const rest=new Map(found.map(entry=>[entry.item.id,entry]));
+  let html='';
+  for (const series of trialRoutes.slice().reverse()) {
+    let group='';
+    for (const level of series.stages) {
+      const id=hero?level.player:level.stage;
+      if (rest.has(id)) {
+        group+=result(rest.get(id));
+        rest.delete(id);
+      }
+    }
+    if (group) html+='<h3>'+series.title+'</h3>'+group;
+  }
+  if (rest.size) html+='<h3>'+others+'</h3>'+[...rest.values()].map(result).join('');
+  return html;
+}
 function openFinder(kind) {
   const hero=kind==='hero';
   const title=hero?'Поиск бойца':'Поиск арены';
@@ -1321,12 +1353,7 @@ function openFinder(kind) {
   const items=(hero?heroes:arenas).map((item,index)=>({
     item,index,marked:favorites.includes(item.id),terms:normalize([item.name,item.id,item.title,item.special].join(' '))
   })).sort((a,b)=>a.item.name.localeCompare(b.item.name,'ru'));
-  panel('finder',title,`
-    <span role="status" aria-live="polite"></span>
-    <input type="search" aria-label="${hint}" placeholder="${hint}" enterkeyhint="go"
-      autocomplete="off" autocapitalize="off" spellcheck="false" aria-controls="matches">
-    <div id="matches" class="finderResults" role="group" aria-label="Результаты поиска"></div>`);
-  const input=$('.finder input'),status=$('.finder [role=status]'),list=$('.finderResults');
+  const {input,status,list,recent}=finderPanel(title,hint,'matches','Результаты поиска');
   function result({item,index,marked}) {
     return `<button data-do="pick:${index}" aria-pressed="${index===selected}" style="--tint:${item.color||'var(--blue)'}">
       ${marked?icon('star'):''}
@@ -1338,12 +1365,19 @@ function openFinder(kind) {
     const query=normalize(input.value.trim()),terms=query.split(/\s+/);
     const found=items.filter(entry=>terms.every(term=>entry.terms.includes(term)));
     status.textContent=found.length+' / '+items.length;
-    if (!query && favorites.length) {
+    // Enter must choose the exact ID/name, e.g. sun before sungate,
+    // even when the partial match belongs to a more recent series.
+    const exact=query ? found.findIndex(({item})=>normalize(item.name)===query || item.id===query):-1;
+    const first=exact<0?'':result(found.splice(exact,1)[0]);
+    const others=hero?'Другие бойцы':'Другие арены';
+    if (found.length && recent()) {
+      list.innerHTML=first+recentGroups(found,hero,result,others);
+    } else if (!query && favorites.length) {
       const rest=found.filter(entry=>!entry.marked);
       list.innerHTML=`<h3>Избранное · ${favorites.length}</h3>`+found.filter(entry=>entry.marked).map(result).join('')+
-        (rest.length?`<h3>${hero?'Другие бойцы':'Другие арены'}</h3>`+rest.map(result).join(''):'');
+        (rest.length?`<h3>${others}</h3>`+rest.map(result).join(''):'');
     } else {
-      list.innerHTML=found.map(result).join('') || '<p>Ничего не найдено. Попробуй другой запрос.</p>';
+      list.innerHTML=first+found.map(result).join('') || '<p>Ничего не найдено. Попробуй другой запрос.</p>';
     }
     list.scrollTop=0;
   }
@@ -2169,6 +2203,13 @@ function activate(command) {
     }
     case 'favorite': toggleFavorite(index); break;
     case 'find': openFinder(index); break;
+    case 'sortRecent': {
+      if (dialog!=='finder') break;
+      const button=$('.recentSort');
+      button.setAttribute('aria-pressed',button.getAttribute('aria-pressed')!=='true');
+      $('.finder input').dispatchEvent(new Event('input'));
+      break;
+    }
     case 'pick':
       if (dialog==='finder' && (view==='select'?heroes:arenas)[n]) {
         activate((view==='select'?'hero:':'stage:')+n);
