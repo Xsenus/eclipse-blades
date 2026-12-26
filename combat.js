@@ -8,9 +8,12 @@ const moves = {
   heavy:  { wind:.37, end:.76, range:257, damage:20, push:480, breaker:true },
   air:    { wind:.12, end:.46, range:233, damage:14, push:330 },
   special:{ wind:.35, end:.81, range:300, damage:24, push:410 },
-  bolt:   { damage:8, push:70 }
+  bolt:   { damage:8, push:70, speed:830, radius:54 }
 };
-const attackFor=p=>p.action==='special' && p.hero.ability==='thunder' ? thunderSpec : moves[p.action];
+const specialTimings={thunder:thunderSpec,geyser:geyserSpec,aegis:aegisSpec};
+const windSounds={quake:'iceWind',thunder:'thunderWind',crescent:'windCast',geyser:'geyserWind',aegis:'aegisWind'};
+const attackFor=p=>p.action==='special' ? specialTimings[p.hero.ability] || moves.special : moves[p.action];
+const aegisOpen=p=>p.hero.ability==='aegis' && p.action==='special' && !p.caught && p.time<aegisSpec.guard;
 const clamp = (n,lo,hi) => Math.min(hi, Math.max(lo,n));
 const beaconX=(x,dir)=>clamp(x+dir*beaconSpec.reach,70,1210);
 const quakeRange=485, quakeHeight=45;
@@ -21,7 +24,7 @@ function fighter(id,side) {
   return {
     id, side, hero:heroes[id], x:side ? 940:340, y:0, dir:side ? -1:1, vx:0, vy:0,
     hp:100, trailHp:100, energy:40, action:'idle', time:0, cooldown:0, combo:0, comboTime:0,
-    stun:0, buffer:'', bufferTime:0, chain:0, chainTime:0, flash:0, shield:0,
+    stun:0, buffer:'', bufferTime:0, chain:0, chainTime:0, flash:0, shield:0, geyserX:null, caught:false,
     think:0, intent:{}, invincible:0, heading:0, label:'', labelTime:0, lastBlock:0
   };
 }
@@ -49,7 +52,7 @@ class Match {
     }
     // A draw replays the trial. Only actions in the winning round count.
     if (!this.stats || this.mode==='storm') {
-      this.stats=this.ids.map(()=>({hits:0, best:0, parries:0, specials:0}));
+      this.stats=this.ids.map(()=>({hits:0, best:0, parries:0, specials:0, catches:0, geysers:0}));
     }
     this.freeze=0;
     this.shake=0;
@@ -80,6 +83,10 @@ class Match {
     p.labelTime=.78;
   }
   set(p,action) {
+    if (p.action==='special') {
+      p.geyserX=null;
+      p.caught=false;
+    }
     p.action=action;
     p.time=0;
     p.struck=false;
@@ -156,6 +163,7 @@ class Match {
     }
     if (!this.goal || this.goal==='walk') return {};
     const distance=Math.abs(o.x-p.x);
+    if (this.goal==='power' && o.hero.ability==='geyser') return {};
     if (this.goal==='power' && o.hero.ability==='beacon') {
       const target=beaconX(o.x,Math.sign(p.x-o.x));
       if (o.beacon || o.action==='special' || Math.abs(p.x-target)<4) return {};
@@ -168,12 +176,40 @@ class Match {
       return p.x>target ? {left:true}:{right:true};
     }
     if (distance>183 && p.action!=='heavy') return o.x<p.x ? {left:true}:{right:true};
+    if (this.goal==='power' && aegisOpen(o)) return {light:true};
     if (this.goal==='break' || (this.goal==='power' && o.hero.ability==='thunder')) return {block:true};
     if (this.goal!=='guard' && this.goal!=='parry') return {};
     this.drillTime+=dt;
     if (this.drillTime<1.35 || p.stun>0) return {};
     this.drillTime=0;
     return this.goal==='guard' ? {light:true}:{heavy:true};
+  }
+  canIntercept(p,o,d) {
+    // A cast that places a marker or launches a projectile has no direct hit.
+    // Use the actual hazard's clock and position once it exists.
+    const guard=aegisSpec.guard;
+    if (o.beacon && Math.abs(p.x-o.beacon.x)<=beaconSpec.radius && p.y<=beaconSpec.height &&
+        beaconSpec.delay-o.beacon.elapsed<=guard) return true;
+    const c=o.crescent;
+    if (c && !c.touched) {
+      const gap=(p.x-c.x)*c.dir;
+      const travel=Math.abs((c.returning ? c.start:c.turn)-c.x);
+      if (gap>=-crescentSpec.radius && gap<=travel+crescentSpec.radius &&
+          c.delay+Math.max(0,gap-crescentSpec.radius)/crescentSpec.speed<=guard) return true;
+    }
+    if (this.bolts.some(b=>{
+      const gap=(p.x-b.x)*b.dir;
+      return b.p===o && gap>=-moves.bolt.radius && p.y<b.y+12 &&
+        Math.max(0,b.delay)+(gap-moves.bolt.radius)/moves.bolt.speed<=guard;
+    })) return true;
+    const attack=attackFor(o);
+    if (!attack || o.struck || attack.wind-o.time>guard) return false;
+    if (o.action==='special') {
+      const plan=this.ability(o,p);
+      return !!plan.hit && !plan.unblockable;
+    }
+    return (p.x-o.x)*o.dir>=0 && d<=attack.range+140*(attack.wind-o.time) &&
+      Math.abs(p.y-o.y)<(o.action==='air'?216:152);
   }
   ai(p,o,dt,random=Math.random) {
     if (this.practice) return this.trainer(p,o,dt);
@@ -185,7 +221,17 @@ class Match {
     const move=dir=>dir===1 ? 'right':'left';
     const intent={};
     const placing=p.hero.ability==='beacon';
+    const geyser=o.geyserX!=null && !o.struck;
+    if (geyser && Math.abs(p.x-o.geyserX)>geyserSpec.radius) {
+      // Keep the safe position until the mark bursts or the cast is interrupted.
+      p.think=Math.min(p.think,geyserSpec.wind-o.time);
+      p.intent=intent;
+      return intent;
+    }
     const specialChance=p.hero.ability==='thunder' && o.action==='block' ? .85 :
+      p.hero.ability==='aegis' ? (d<=aegisSpec.range && !attackFor(o) && !o.beacon &&
+        !o.crescent && !this.bolts.length ? .16:0) :
+      p.hero.ability==='geyser' ? (d>300 ? .68:.14) :
       p.hero.ability==='crescent' ? (d>300 ? .7:.18):.48;
     const threat=o.beacon && Math.abs(p.x-o.beacon.x)<=beaconSpec.radius;
     const blade=o.crescent;
@@ -193,7 +239,19 @@ class Match {
       Math.abs(p.x-blade.x)<320;
     const thunder=o.hero.ability==='thunder' && o.action==='special' && !o.struck &&
       (p.x-o.x)*o.dir>0 && d<=o.hero.aiRange;
-    if ((incoming || thunder) && random()<[.2,.55,.8][level]) {
+    const counter=p.hero.ability==='aegis' && p.energy>=60 && d<=aegisSpec.boostRange &&
+      this.canIntercept(p,o,d);
+    if (counter && random()<[.25,.54,.8][level]) {
+      intent.special=true;
+    } else if (geyser && random()<[.2,.5,.8][level]) {
+      // Head for the nearest open edge, or guard if there is no time to run.
+      const x=o.geyserX,r=geyserSpec.radius;
+      const dir=x-r<=70 ? 1:x+r>=1210 ? -1:Math.sign(p.x-x)||-p.dir;
+      if ((x+dir*r-p.x)*dir<p.hero.speed*(geyserSpec.wind-o.time)) intent[move(dir)]=true;
+      else intent.block=true;
+    } else if (aegisOpen(o) && d<=aegisSpec.boostRange && random()<[.15,.48,.8][level]) {
+      intent.block=true;
+    } else if ((incoming || thunder) && random()<[.2,.55,.8][level]) {
       if (thunder && (o.time<thunderSpec.wind-parryWindow || level<2)) intent.jump=true;
       else intent.block=true;
     } else if (threat && random()<[.25,.55,.8][level]) {
@@ -201,7 +259,7 @@ class Match {
       else intent[move(Math.sign(p.x-o.beacon.x)||-p.dir)]=true;
     } else if (placing && d<185 && p.x>130 && p.x<1150 && random()<.48) {
       intent[move(-p.dir)]=true;
-    } else if (d<290 && moves[o.action] && random()<[.15,.48,.78][level]) {
+    } else if (d<290 && moves[o.action] && !aegisOpen(o) && random()<[.15,.48,.78][level]) {
       if (o.action==='heavy' && level>0) intent.jump=true;
       else intent.block=true;
     } else if (p.energy>=60 && !p.crescent && d<p.hero.aiRange &&
@@ -221,9 +279,17 @@ class Match {
   }
   hit(p,o,attack,unblockable=false) {
     if (o.invincible>0 || o.hp<=0) return;
+    if (!unblockable && aegisOpen(o)) {
+      o.caught=true;
+      this.stats[o.side].catches++;
+      this.effect('catch',o);
+      this.sound('aegisCatch');
+      this.freeze=Math.max(this.freeze,.05);
+      return;
+    }
     const blocking=o.action==='block' && !unblockable;
-    const detached=attack===moves.bolt || attack===beaconSpec || attack===crescentSpec;
-    const contact=attack===crescentSpec ? o.x : (p.x+o.x)/2;
+    const detached=attack===moves.bolt || attack===beaconSpec || attack===crescentSpec || attack===geyserSpec;
+    const contact=attack===crescentSpec || attack===geyserSpec ? o.x : (p.x+o.x)/2;
     if (blocking && o.time<parryWindow) {
       this.say(o,'ПАРИРОВАНИЕ');
       this.stats[o.side].parries++;
@@ -282,6 +348,7 @@ class Match {
     p.chainTime=.84;
     const stats=this.stats[p.side];
     stats.hits++;
+    if (attack===geyserSpec) stats.geysers++;
     stats.best=Math.max(stats.best,p.chain);
     if (p.side===0) {
       if (detached || p.action==='special') this.complete('power');
@@ -303,6 +370,17 @@ class Match {
     const strike={...moves.special};
     const plan={};
     switch (p.hero.ability) {
+      case 'geyser':
+        plan.geyserX=p.geyserX;
+        if (Math.abs(o.x-p.geyserX)<=geyserSpec.radius && o.y<=geyserSpec.height) plan.hit=geyserSpec;
+        return plan;
+      case 'aegis': {
+        const range=p.caught ? aegisSpec.boostRange:aegisSpec.range;
+        plan.aegis=true;
+        if (distance<=range && Math.abs(o.y-p.y)<=aegisSpec.height)
+          plan.hit=p.caught ? {...aegisSpec,damage:aegisSpec.boostDamage}:aegisSpec;
+        return plan;
+      }
       case 'lunge':
         plan.lunge=Math.min(490,Math.max(0,distance-lungeGap));
         plan.x=p.x+p.dir*plan.lunge;
@@ -357,7 +435,13 @@ class Match {
     return plan;
   }
   cast(p,plan) {
-    if (plan.thunder) {
+    if (plan.geyserX!=null) {
+      this.effect('geyser',p,p.hero.color,plan.geyserX,0);
+      this.sound('geyserBurst');
+    } else if (plan.aegis) {
+      this.effect(p.caught ? 'sunburst':'aegis',p);
+      this.sound(p.caught ? 'sunburst':'aegisWave');
+    } else if (plan.thunder) {
       p.y=p.vy=0;
       this.effect('thunder',p,p.hero.color,plan.x,0);
       this.sound('thunderStrike');
@@ -441,13 +525,11 @@ class Match {
     }
     for (const [owner,target] of bursts) this.hit(owner,target,beaconSpec);
   }
-  startAttack(p,key) {
+  startAttack(p,key,targetX=this.f[1-p.side].x) {
     if (key==='special') {
       p.energy-=60;
       this.say(p,p.hero.special.toUpperCase());
-      this.sound(p.hero.ability==='quake' ? 'iceWind' :
-        p.hero.ability==='thunder' ? 'thunderWind' :
-        p.hero.ability==='crescent' ? 'windCast':'charge');
+      this.sound(windSounds[p.hero.ability] || 'charge');
       this.effect('charge',p);
     } else {
       if (p.y>0) key='air';
@@ -465,14 +547,15 @@ class Match {
     }
     if (p.side && key==='heavy' && this.goal==='parry') p.parryAttempt={timedBlock:false};
     this.set(p,key);
+    if (key==='special' && p.hero.ability==='geyser') p.geyserX=targetX;
   }
-  control(p,o,input,dt) {
+  control(p,o,input,dt,targetX=o.x) {
     for (const field of ['cooldown','stun','flash','shield','comboTime','chainTime','invincible','labelTime','bufferTime','lastBlock']) {
       p[field]=Math.max(0,p[field]-dt);
     }
     if (!p.chainTime) p.chain=0;
     if (!p.bufferTime) p.buffer='';
-    p.energy=Math.min(100,p.energy+dt*(this.practice ? 24:2.4));
+    p.energy=Math.min(100,p.energy+dt*(this.practice ? 24:2.4*(this.trial?.energyRate||1)));
     p.time+=dt;
     p.x+=p.vx*dt;
     p.vx*=Math.exp(-6*dt);
@@ -519,7 +602,7 @@ class Match {
       if (key==='special' && (p.crescent || p.energy<60)) {
         if (p.action!=='idle') this.set(p,'idle');
         this.say(p,p.crescent ? 'СЕРП В ПОЛЁТЕ':'НУЖНО 60 ЭН.');
-      } else this.startAttack(p,key);
+      } else this.startAttack(p,key,targetX);
     } else if (input.block && !p.y) {
       if (p.action!=='block') {
         this.set(p,'block');
@@ -590,8 +673,8 @@ class Match {
       const plan=plans[p.side];
       if (plan && p.action==='special') this.cast(p,plan);
     }
-    if (first?.pull!=null) b.x=first.pull;
-    if (second?.pull!=null) a.x=second.pull;
+    if (first?.pull!=null && !aegisOpen(b)) b.x=first.pull;
+    if (second?.pull!=null && !aegisOpen(a)) a.x=second.pull;
     if (first?.hit) this.hit(a,b,first.hit,first.unblockable);
     if (second?.hit) this.hit(b,a,second.hit,second.unblockable);
     if (first) a.struck=true;
@@ -642,16 +725,18 @@ class Match {
     }
     if (!this.practice) this.time=Math.max(0,this.time-dt);
     const opponent=this.mode==='versus' ? inputs[1]:this.ai(b,a,dt);
-    this.control(a,b,inputs[0],dt);
-    this.control(b,a,opponent,dt);
+    // Both geysers lock the position at the start of this step, before either player moves.
+    const ax=a.x,bx=b.x;
+    this.control(a,b,inputs[0],dt,bx);
+    this.control(b,a,opponent,dt,ax);
     this.separate();
     this.resolveAttacks();
     this.separate();
     this.bolts=this.bolts.filter(bolt=>{
       if ((bolt.delay-=dt)>0) return true;
-      bolt.x+=dt*830*bolt.dir;
+      bolt.x+=dt*moves.bolt.speed*bolt.dir;
       const target=this.f[1-bolt.p.side];
-      if (Math.abs(target.x-bolt.x)<54 && target.y<bolt.y+12) {
+      if (Math.abs(target.x-bolt.x)<moves.bolt.radius && target.y<bolt.y+12) {
         this.hit(bolt.p,target,moves.bolt);
         return false;
       }

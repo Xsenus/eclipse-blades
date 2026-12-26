@@ -36,6 +36,7 @@ const icons={
   back:'<path d="M21 12H3m7-7-7 7 7 7"/>',
   controls:'<path d="M6 6h12q3 0 4 11 .2 5-6-1H8q-6 6-6 1Q3 6 6 6zM6 11h4m-2-2v4m7-1h.2M18 10h.2"/>',
   close:'<path d="m5 5 14 14M5 19 19 5"/>',
+  shuffle:'<path d="M3 6h3c5 0 6 12 11 12h4m-3-3 3 3-3 3M3 18h3c2 0 3-2 4-4m4-5c1-2 2-3 4-3h3m-3-3 3 3-3 3"/>',
   star:'<path d="m12 2 3.1 6.5 7 1-5.1 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5.1-5 7-1Z"/>',
   lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/>',
   health:'<path fill="currentColor" stroke="none" d="M12 22 3 13Q-3 4 6 2q3 0 6 3 3-3 6-3 9 2 3 11Z"/>',
@@ -64,18 +65,23 @@ let sceneLine=0,ending=-1,previousDialog='',loadToken=0;
 let run=null;
 const inputs=[{},{}], fingers=new Map();
 const heldKeys=new Set();
+let stick=null;
 const taps=[{},{}];
 function clearInput() {
   inputs[0]={};
   inputs[1]={};
   taps[0]={};
   taps[1]={};
+  resetStick();
   fingers.clear();
   heldKeys.clear();
   for (const p of match?.f||[]) p.buffer='';
   document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'));
 }
+let portraitTimer,fighterTimer;
 function change(next,html,bg='cover') {
+  clearTimeout(portraitTimer);
+  if (next!=='stages') clearTimeout(fighterTimer);
   if (view==='scene' && next!=='scene') backdrop.getAnimations().forEach(animation=>animation.cancel());
   loadToken++;
   view=next;
@@ -95,6 +101,7 @@ function closeDialog() {
   overlay.innerHTML='';
   screenEl.inert=false;
   syncMusic();
+  requestDraw();
 }
 function home() {
   match=null;
@@ -103,7 +110,7 @@ function home() {
       <h1>${emblem}<span>Клинки</span><b>Затмения</b></h1>
       <nav aria-label="Режимы игры">
         ${btn('story','Кампания',true,'story')}
-        ${btn('storm','Путь бури',false,'storm')}
+        ${btn('storm','Испытания',false,'storm')}
         ${btn('duel','Дуэль с ИИ',false,'duel')}
         ${btn('versus','Два игрока',false,'versus')}
         ${btn('survival','Выживание',false,'survival')}
@@ -137,6 +144,7 @@ function applyPadOptions() {
   save.padSize=clamp(Number(save.padSize)||100,85,115);
   game.style.setProperty('--pad-scale',save.padSize/100);
   game.toggleAttribute('data-mirror',save.padMirror===true);
+  game.toggleAttribute('data-stick',save.padStick===true);
 }
 applyPadOptions();
 function settings() {
@@ -146,10 +154,12 @@ function settings() {
     <label>Звук<input type="checkbox" data-option="muted" ${!save.muted?'checked':''}></label>
     <label>Тряска камеры<input type="checkbox" data-option="shake" ${save.shake?'checked':''}></label>
     </div><div class="preferences padOptions">
-    <h3>Сенсорные кнопки · 1 игрок</h3>
+    <h3>Кнопки · 1 игрок</h3>
     <label>Размер<input type="range" data-option="padSize" value="${save.padSize}" min="85" max="115" step="5"><output>${save.padSize}%</output></label>
     <label>Движение справа<input type="checkbox" data-option="padMirror" ${save.padMirror===true?'checked':''}></label>
-    <p>Веди палец от стрелки к прыжку или рывку, чтобы сохранить направление.</p>
+    <label>Виртуальный джойстик<input type="checkbox" data-option="padStick" ${save.padStick===true?'checked':''}></label>
+    <p class="arrowTip">Веди палец от стрелки к прыжку или рывку, чтобы сохранить направление.</p>
+    <p class="stickTip">Сдвинь джойстик вбок, затем вверх к прыжку или рывку.</p>
     </div></div>${btn('close','Готово',true)}`);
 }
 function pause() {
@@ -253,16 +263,20 @@ function difficulty() {
 }
 let trialIndex=0;
 const grade=trial=>save.storm[trial.id]||0;
-const canPlay=i=>!!stormLevels[i] && (i===0 || grade(stormLevels[i-1])>0);
+// Existing players resume their unfinished path. Either route is open from the start.
+const initialRoute=stormLevels.some(grade) && !stormLevels.every(grade)?'storm':'tide';
+let route=trialRoutes.find(r=>r.id===save.trialRoute) || trialRoutes.find(r=>r.id===initialRoute);
+const canPlay=i=>!!route.stages[i] && (i===0 || grade(route.stages[i-1])>0);
+const arenaPreview=stage=>stage.thumb || stage.art;
 function stormMenu() {
   mode='storm';
-  const current=stormLevels.findIndex(t=>!grade(t));
-  const cards=stormLevels.map((t,i)=>{
+  const current=route.stages.findIndex(t=>!grade(t));
+  const cards=route.stages.map((t,i)=>{
     const player=heroes[heroIndex(t.player)],enemy=heroes[heroIndex(t.enemy)];
     const stage=arenas[arenaIndex(t.stage)],unlocked=canPlay(i),won=grade(t)>0;
     const label=won?'Пройдено':unlocked?'В бой':'Закрыто';
     return `<button data-do="trial:${i}" class="trial ${current===i?'current':''}" ${unlocked?'':'disabled'}>
-      <img alt="" class="sky" src="assets/${stage.thumb||stage.art}.webp">
+      <img alt="" class="sky" src="assets/${arenaPreview(stage)}.webp">
       <img alt="" class="rival" src="assets/${enemy.portrait}.webp">
       <span class="trialStatus">0${i+1} · ${label} ${icon(unlocked?'arrow':'lock')}</span>
       <strong>${t.title}</strong>
@@ -271,23 +285,36 @@ function stormMenu() {
       <span class="bonus ${grade(t)===2?'earned':''}">${icon('star')}${t.goal}</span>
     </button>`;
   }).join('');
-  change('storm',`<header>${roundBtn('home','Главное меню','back')}<h2>Путь бури</h2>
-    <div class="starCount">${icon('star')}${stormLevels.filter(t=>grade(t)===2).length} / ${stormLevels.length}</div></header>
+  const tabs=trialRoutes.map(r=>`<button data-do="route:${r.id}" aria-pressed="${route===r}">${r.title}</button>`).join('');
+  change('storm',`<header>${roundBtn('home','Главное меню','back')}
+    <div role="group" aria-label="Испытания" class="routeTabs">${tabs}</div>
+    <div class="starCount">${icon('star')}${route.stages.filter(t=>grade(t)===2).length} / ${route.stages.length}</div></header>
     <div class="trialRules">Один раунд · ${stormRules.time} с · ${stormRules.energy} энергии на старте</div>
     <div class="trials">${cards}</div>
-    <footer>${difficulty()}${helpBtn}</footer>`,'a7');
+    <footer>${difficulty()}${helpBtn}</footer>`,arenaPreview(arenas[arenaIndex(route.stages[0].stage)]));
 }
 function playTrial(i) {
   if (!canPlay(i)) return;
   mode='storm';
   trialIndex=i;
-  const t=stormLevels[i];
+  const t=route.stages[i];
   ids=[heroIndex(t.player),heroIndex(t.enemy)];
   arena=arenaIndex(t.stage);
   launch();
 }
+const gridRows=items=>items.length>8 ? 3:2;
+function shuffleSlot(items,kind) {
+  const rows=gridRows(items);
+  if (Math.ceil(items.length/rows)*rows===items.length) return '';
+  const hero=kind==='hero';
+  return `<button class="shuffle ${hero?'face':''}" data-do="shuffle:${kind}"
+    aria-label="${hero?'Случайный боец':'Случайная арена'}">${icon('shuffle')}<span>Случайно</span></button>`;
+}
+function randomOther(items,current) {
+  return (current+1+Math.floor(Math.random()*(items.length-1)))%items.length;
+}
 function gridStyle(items) {
-  const rows=items.length>8 ? 3:2;
+  const rows=gridRows(items);
   return `--cols:${Math.ceil(items.length/rows)};--rows:${rows}`;
 }
 function select() {
@@ -299,22 +326,52 @@ function select() {
       ${survival ? `<div class="rules">Один раунд на соперника. После победы +18 здоровья. <strong>Рекорд · ${save.records[save.level]}</strong></div>`:
       `<div class="tabs">${ids.map((id,i)=>`<button class="${i===selecting?'active':''}" data-do="player:${i}">${mode==='versus'?'Игрок '+(i+1):i?'Соперник':'Ваш боец'} <b>${heroes[id].name}</b></button>`).join('')}</div>`}
       <div class="faces" style="${gridStyle(heroes)}">${heroes.map((h,i)=>`<button class="face ${ids[selecting]===i?'picked':''}" data-do="hero:${i}">
-        <img alt="" src="assets/thumbs/${h.portrait}.webp"><span>${h.name}</span>${ids.map((id,j)=>id===i && (!survival || !j)?'<b class="mark m'+j+'">'+(j+1)+'</b>':'').join('')}</button>`).join('')}</div>
+        <img alt="" src="assets/thumbs/${h.portrait}.webp"><span>${h.name}</span>${ids.map((id,j)=>id===i && (!survival || !j)?'<b class="mark m'+j+'">'+(j+1)+'</b>':'').join('')}</button>`).join('')}${shuffleSlot(heroes,'hero')}</div>
     </div>
     <div class="profile" style="--hero:${hero.color}">
-      <img src="assets/${hero.portrait}.webp">
+      <img alt="" src="assets/thumbs/${hero.portrait}.webp">
       <div><small>${player} · ${hero.title}</small><h2>${hero.name}</h2>
       <h3>${icon('special')}${hero.special}</h3><p>${hero.skill}</p></div>
     </div></div>
-    <footer>${mode==='duel'||survival?difficulty():helpBtn}${survival?btn('run','Начать серию',true):btn('arena','Выбор арены',true)}</footer>`, arenas[arena].art);
+    <footer>${mode==='duel'||survival?difficulty():helpBtn}${survival?btn('run','Начать серию',true):btn('arena','Выбор арены',true)}</footer>`, arenaPreview(arenas[arena]));
+  // Reuse the grid image immediately. A quick change of selection or screen
+  // cancels the pending upgrade before a full portrait is requested.
+  const profile=$('.profile img');
+  portraitTimer=setTimeout(()=>{profile.src='assets/'+hero.portrait+'.webp';},150);
+}
+function fighterArtKeys() {
+  return ids.flatMap(id=>[heroes[id].sheet,heroes[id].portrait]);
+}
+function keepArt(keys) {
+  for (const key in art) if (!keys.has(key)) delete art[key];
 }
 function stages() {
+  // The pair is already settled, even when the player is browsing arenas.
+  // Skip very short visits, metered data saving and slow cellular networks.
+  if (view!=='stages') fighterTimer=setTimeout(()=>{
+    const network=navigator.connection;
+    if (view!=='stages' || document.hidden || network?.saveData || /2g/.test(network?.effectiveType)) return;
+    const pair=new Set(fighterArtKeys());
+    keepArt(pair);
+    for(const key of pair) {
+      const image=loadArt(key);
+      image.decode().catch(()=>{
+        // Failed speculative loads should be retryable at fight start.
+        if (view==='stages' && art[key]===image && !ready(image)) delete art[key];
+      });
+    }
+  },200);
   change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${toolset()}</header>
-    <div class="maps" style="${gridStyle(arenas)}">${arenas.map(({name,art,thumb=art},i)=>`<button class="${i===arena?'picked':''}" data-do="stage:${i}"><img src="assets/${thumb}.webp"><span>${name}</span></button>`).join('')}</div>
-    <footer><h3>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</h3>${btn('battle','Начать бой',true,'duel')}</footer>`, arenas[arena].art);
+    <div class="maps" style="${gridStyle(arenas)}">${arenas.map(({name,art,thumb=art},i)=>`<button class="${i===arena?'picked':''}" data-do="stage:${i}"><img src="assets/${thumb}.webp"><span>${name}</span></button>`).join('')}${shuffleSlot(arenas,'stage')}</div>
+    <footer><h3>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</h3>${btn('battle','Начать бой',true,'duel')}</footer>`, arenaPreview(arenas[arena]));
 }
 function pad(i) {
-  return `<div class="pad pad${i}${mode==='versus'?'':' solo'}">${actions.map((action,k)=>`<button data-control="${action}" data-side="${i}" class="padkey ${action}" aria-label="${controlNames[k]}">${icon(action)}<small>${labels[i][k]}</small></button>`).join('')}</div>`;
+  const buttons=actions.map((action,k)=>`<button data-control="${action}" data-side="${i}" class="padkey ${action}" aria-label="${controlNames[k]}">${icon(action)}<small>${labels[i][k]}</small></button>`);
+  if (mode==='versus') return `<div class="pad pad${i}">${buttons.join('')}</div>`;
+  const [left,right,...moves]=buttons;
+  return `<div class="pad pad${i} solo">
+    <div class="joystick" role="group" aria-label="Движение">${left}${right}<i aria-hidden="true"></i></div>
+    ${moves.join('')}</div>`;
 }
 const portraitFight=matchMedia('(max-aspect-ratio: 9/10)');
 function duelBanner() {
@@ -361,7 +418,7 @@ function updateBanner() {
     clock.classList.toggle('urgent',match.time<=10);
   }
   const text=mode==='survival'?'Бой '+match.round:
-    mode==='storm'?(trialIndex+1)+' / '+stormLevels.length:match.practice?'':match.wins.join(' : ');
+    mode==='storm'?(trialIndex+1)+' / '+route.stages.length:match.practice?'':match.wins.join(' : ');
   if (score.textContent!==text) score.textContent=text;
   match.f.forEach((p,i)=>{
     const ui=sides[i],last=ui.last;
@@ -421,7 +478,10 @@ function nextOpponent() {
 async function launch() {
   change('loading',`<div class="loadingText">${emblem}<h2>${arenas[arena].name}</h2><p>Подготовка арены…</p></div>`,arenas[arena].art);
   const token=loadToken;
-  const sprites=new Set([arenas[arena].art,...ids.map(id=>heroes[id].sheet),...ids.map(id=>heroes[id].portrait)]);
+  const sprites=new Set([arenas[arena].art,...fighterArtKeys()]);
+  // Release old atlases before loading the next opponent in a long session.
+  // A rematch reuses every image. The browser manages its own HTTP cache.
+  keepArt(sprites);
   try {
     await Promise.all(Array.from(sprites,key=>loadArt(key).decode()));
   } catch {
@@ -434,7 +494,7 @@ async function launch() {
   if (loadToken!==token) return;
   saveChapter(true);
   match=new Match(mode,ids,arena,save.level,sound,mode==='survival'?run:null);
-  if (mode==='storm') match.trial=stormLevels[trialIndex];
+  if (mode==='storm') match.trial=route.stages[trialIndex];
   change('fight',`<div class="battleTools">${roundBtn('pause','Пауза','pause')}</div>${duelBanner()}
     ${mode==='training'?'<div class="lesson"></div>':''}
     ${mode==='storm'?`<div class="trialGoal"><span>${icon('star')}${match.trial.goal}</span><p>${match.trial.hint}</p></div>`:''}
@@ -462,7 +522,7 @@ function results() {
     <div class="stats">${rows.map(([key,name])=>`<div><b>${match.stats[0][key]}</b>${name}<b>${match.stats[1][key]}</b></div>`).join('')}</div>`;
   if (mode==='storm') {
     const t=match.trial,star=win && t.earned(match);
-    const last=win && trialIndex===stormLevels.length-1;
+    const last=win && trialIndex===route.stages.length-1;
     const next=win&&!last ? btn('trial:'+(trialIndex+1),'Следующий уровень',true) : '';
     const message=star?'Звезда получена':win?'Задача на звезду':'Подсказка';
     panel('result',last?'Путь пройден':title,`${summary}
@@ -573,6 +633,12 @@ function activate(command) {
       closeDialog();
       break;
     case 'storm': stormMenu(); break;
+    case 'route':
+      route=trialRoutes.find(r=>r.id===index)||route;
+      save.trialRoute=route.id;
+      persist();
+      stormMenu();
+      break;
     case 'trial': playTrial(n); break;
     case 'run': startRun(); break;
     case 'advance': nextOpponent(); break;
@@ -587,6 +653,15 @@ function activate(command) {
       select();
       break;
     case 'player': selecting=n; select(); break;
+    case 'shuffle':
+      if (index==='hero') {
+        ids[selecting]=randomOther(heroes,ids[selecting]);
+        select();
+      } else {
+        arena=randomOther(arenas,arena);
+        stages();
+      }
+      break;
     case 'hero':
       ids[selecting]=n;
       select();
@@ -618,7 +693,7 @@ game.addEventListener('input',event=>{
   if (!key) return;
   save[key]=el.type==='range'?Number(el.value):key==='muted'?!el.checked:el.checked;
   if (el.type==='range') el.nextElementSibling.value=el.value+(key==='padSize'?'%':'');
-  if (key==='padSize' || key==='padMirror') {
+  if (key==='padSize' || key==='padMirror' || key==='padStick') {
     applyPadOptions();
     persist();
   } else refreshSound();
@@ -697,6 +772,38 @@ function keyboard(event) {
 }
 window.addEventListener('keydown',keyboard);
 window.addEventListener('keyup',keyboard);
+// A single captured pointer owns the stick. Other fingers can still attack or pause.
+function resetStick() {
+  if (!stick) return;
+  stick.track.classList.remove('engaged');
+  stick.track.style.removeProperty('--offset');
+  stick=null;
+}
+function moveStick(event) {
+  const {track,id,center,limit,dead,swipeY}=stick;
+  const keys=fingers.get(id);
+  // Lock the horizontal direction early on an upward swipe, even on a diagonal.
+  if (event.clientY<swipeY) {
+    const button=document.elementFromPoint(event.clientX,event.clientY)?.closest('.solo .jump,.solo .dash');
+    if (button && !keys.includes('jump') && !keys.includes('dash')) {
+      keys.push(button.dataset.control);
+      keyState(0,button.dataset.control,true);
+    }
+    return;
+  }
+  if (keys.includes('jump') || keys.includes('dash')) releaseControl([0,keys.pop()],true);
+  const x=event.clientX-center;
+  // A smaller release threshold prevents chatter near the edge of the dead zone.
+  const side=x<0?'left':'right';
+  const direction=Math.abs(x)<(keys[1]===side ? dead*.6 : dead) ? null : side;
+  track.style.setProperty('--offset',direction ? clamp(x,-limit,limit)+'px' : '0px');
+  if (direction===(keys[1]||null)) return;
+  if (keys[1]) releaseControl([0,keys.pop()],true);
+  if (direction) {
+    keys.push(direction);
+    keyState(0,direction,true);
+  }
+}
 game.addEventListener('pointerdown',event=>{
   // Browsers do not emit a click for the second finger while the first holds a pad.
   if (event.pointerType==='touch' && !event.isPrimary && !dialog && event.target.closest('[data-do="pause"]')) {
@@ -704,8 +811,23 @@ game.addEventListener('pointerdown',event=>{
     pause();
     return;
   }
+  if (dialog) return;
+  const track=event.target.closest('[data-stick] .joystick');
+  if (track?.clientWidth) {
+    event.preventDefault();
+    if (stick) return;
+    enableSound();
+    const {left,width,height,top}=track.getBoundingClientRect();
+    stick={track,id:event.pointerId,center:left+width/2,limit:(width-height)/2,
+      dead:clamp(width*.075,6,11),swipeY:Math.min(top+height*.34,event.clientY-height*.16)};
+    fingers.set(event.pointerId,[0]);
+    track.setPointerCapture(event.pointerId);
+    track.classList.add('engaged');
+    moveStick(event);
+    return;
+  }
   const button=event.target.closest('[data-control]');
-  if (!button || dialog) return;
+  if (!button) return;
   event.preventDefault();
   enableSound();
   button.setPointerCapture(event.pointerId);
@@ -714,6 +836,7 @@ game.addEventListener('pointerdown',event=>{
   keyState(...pair,true);
 });
 game.addEventListener('pointermove',event=>{
+  if (stick?.id===event.pointerId) return moveStick(event);
   const pair=fingers.get(event.pointerId);
   if (!pair || !['left','right'].includes(pair[1])) return;
   const el=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-control]');
@@ -744,7 +867,8 @@ function releaseControl([side,...keys],discardTap) {
 function release(event) {
   const pair=fingers.get(event.pointerId);
   fingers.delete(event.pointerId);
-  if (pair) releaseControl(pair,event.type==='pointercancel');
+  if (stick?.id===event.pointerId) resetStick();
+  if (pair) releaseControl(pair,event.type!=='pointerup');
 }
 game.addEventListener('lostpointercapture',release);
 game.addEventListener('pointerup',release);
@@ -756,7 +880,11 @@ function blurGame() {
 }
 window.addEventListener('blur',blurGame);
 document.addEventListener('visibilitychange',()=>{
-  if (document.hidden) blurGame();
+  if (document.hidden) {
+    blurGame();
+    cancelAnimationFrame(pendingDraw);
+    pendingDraw=null;
+  } else requestDraw();
   syncMusic();
 });
 const effects=$('#effects'),fx=effects.getContext('2d');
@@ -817,8 +945,16 @@ function showLesson() {
           (match.drill==='parry' || ['stun','ready'].includes(match.seriesStage)))));
   });
 }
-let last=null,acc=0;
+let last=null,acc=0,pendingDraw=null;
+function requestDraw() {
+  if (document.hidden || pendingDraw!==null) return;
+  if (!dialog && (view==='fight' || view==='home' || view==='scene')) {
+    pendingDraw=requestAnimationFrame(animate);
+  }
+}
 function animate(now) {
+  pendingDraw=null;
+  if (document.hidden) return;
   if (view==='fight' && !dialog) {
     const previousClock=match.clock;
     // Keep the 120 Hz simulation in sync even when rendering misses frames.
@@ -850,9 +986,8 @@ function animate(now) {
     drawFight();
     if (mode==='training') showLesson();
     if (match.done) results();
-  } else if (view==='home' || view==='scene') embers(now/1000);
-  requestAnimationFrame(animate);
+  } else if (!dialog && (view==='home' || view==='scene')) embers(now/1000);
+  requestDraw();
 }
 resize();
 home();
-requestAnimationFrame(animate);

@@ -120,6 +120,40 @@ function sound(name) {
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
       break;
+    case 'geyserWind':
+      // Bubbling under the mark. Only a completed cast produces the splash.
+      tone('noise',215,2150,.54,.32,0,0,.26);
+      tone('sine',132,313,.46,.15,0,0,.17);
+      tone('sine',465,990,.092,.09,.12,-.36);
+      tone('sine',780,1520,.075,.1,.32,.36);
+      break;
+    case 'geyserBurst':
+      tone('noise',600,5500,.33,.46,0,0,.035);
+      tone('sine',94,280,.2,.23);
+      tone('noise',4700,680,.43,.35,.07,-.48,.064);
+      tone('noise',3750,960,.36,.31,.14,.48,.05);
+      break;
+    case 'aegisWind':
+      tone('triangle',195,273,.37,.22,0,0,.075);
+      tone('sine',1120,950,.24,.09);
+      tone('noise',3200,590,.18,.16);
+      break;
+    case 'aegisCatch':
+      // A short metallic attack leaves room for the counter even on a late catch.
+      tone('noise',5900,1270,.088,.32,0,0,.004);
+      tone('sine',826,780,.19,.22,0,0,.004);
+      tone('sine',1437,1360,.145,.15,0,0,.005);
+      break;
+    case 'aegisWave':
+      tone('triangle',320,118,.26,.2);
+      tone('noise',1870,470,.23,.26);
+      break;
+    case 'sunburst':
+      tone('triangle',350,76,.39,.25);
+      tone('noise',2850,440,.37,.34);
+      tone('sine',780,364,.27,.13,.025,-.66);
+      tone('sine',780,1530,.31,.13,.025,.66);
+      break;
     case 'thunderWind':
       tone('noise',180,1750,.44,.31,0,0,.22);
       tone('triangle',67,151,.39,.23,0,0,.16);
