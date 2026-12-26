@@ -132,11 +132,23 @@ const skyLevels=[
     hint:'Сделай рывок навстречу выпаду двойника.',
     goal:'Пройди рывком сквозь удар',report:m=>'Точные рывки · '+m.stats[0].dodges,earned:m=>m.stats[0].dodges>0}
 ];
+const emberLevels=[
+  {id:'kiln',title:'Первый жар',player:'magn',enemy:'orren',stage:'caldera',
+    hint:'Подойди и держи молнию до вспышки.',
+    goal:'Попади с полным зарядом',report:m=>'Удары с зарядом · '+m.stats[0].charged,earned:m=>m.stats[0].charged>0},
+  {id:'graft',title:'Живой капкан',player:'iva',enemy:'astra',stage:'grove',
+    hint:'Стреляй, пока Астра на земле.',
+    goal:'Свяжи врага лозами',report:m=>'Захваты лозами · '+m.stats[0].roots,earned:m=>m.stats[0].roots>0},
+  {id:'wild',title:'В упор',player:'iva',enemy:'magn',stage:'grove',
+    hint:'Выстрели вблизи и удерживай удар.',
+    goal:'Ударь врага в лозах',report:m=>'Удары по связанной цели · '+m.stats[0].boundHits,earned:m=>m.stats[0].boundHits>0}
+];
 const trialRoutes=[
-  {id:'storm',title:'Путь бури',stages:stormLevels},
-  {id:'tide',title:'Солнечный прилив',stages:tideLevels},
-  {id:'masks',title:'Бал масок',stages:maskLevels},
-  {id:'sky',title:'Осколки неба',stages:skyLevels}
+  {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
+  {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
+  {id:'masks',title:'Бал масок',short:'Маски',stages:maskLevels},
+  {id:'sky',title:'Осколки неба',short:'Небо',stages:skyLevels},
+  {id:'ember',title:'Пепел и цветы',short:'Пепел',stages:emberLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},

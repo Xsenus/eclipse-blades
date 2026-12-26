@@ -6,7 +6,8 @@ const {duel,heroes}=require('./sim.cjs');
 let seed=742;
 const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 let ticks=0,bouts=0;
-for (const id of ['astra','echo']) {
+const fighters=process.argv.length>2 ? process.argv.slice(2):['astra','echo'];
+for (const id of fighters) {
   const hero=heroes.findIndex(h=>h.id===id);
   assert.ok(hero>=0);
   const results={wins:0,ties:0,losses:0,dodges:0,specials:0};

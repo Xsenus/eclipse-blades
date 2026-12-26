@@ -398,11 +398,12 @@ function stormMenu() {
       <span class="bonus ${grade(t)===2?'earned':''}">${icon('star')}${t.goal}</span>
     </button>`;
   }).join('');
-  const tabs=trialRoutes.map(r=>`<button data-do="route:${r.id}" aria-pressed="${route===r}">${r.title}</button>`).join('');
+  const tabs=trialRoutes.map(r=>`<button data-do="route:${r.id}" aria-pressed="${route===r}" aria-label="${r.title}">
+    <span>${r.title}</span><span class="compactRoute">${r.short}</span></button>`).join('');
   change('storm',`<header>${roundBtn('home','Главное меню','back')}
     <div role="group" aria-label="Испытания" class="routeTabs">${tabs}</div>
     </header>
-    <div class="trialRules">1 раунд · ${stormRules.time} с · ${stormRules.energy} энергии
+    <div class="trialRules"><div><b class="compactRoute">${route.title}</b>1 раунд · ${stormRules.time} с · ${stormRules.energy} энергии</div>
     <div class="starCount">${icon('star')}${route.stages.filter(t=>grade(t)===2).length} / ${route.stages.length}</div></div>
     <div class="trials">${cards}</div>
     <footer>${difficulty()}${helpBtn}</footer>`,arenaPreview(arenas[arenaIndex(route.stages[0].stage)]));
