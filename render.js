@@ -130,6 +130,8 @@ const sheetImage=hero=>battleImage(hero.sheet);
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  rosa:[[103,71],[109,82],[108,50],[92,42],[34,39],[132,58],[115,140],[94,18],[84,22],[96,143],[132,76],[80,87],[111,62],[79,144],[107,143],[88,15],[28,34],[57,18],[137,49],[131,123]],
+  bao:[[119,80],[113,78],[118,36],[104,42],[34,42],[132,54],[126,135],[115,26],[91,29],[121,107],[135,66],[15,69],[117,61],[41,140],[120,142],[106,22],[124,49],[121,141],[121,22],[134,80]],
   nina:[[102,49],[107,67],[110,58],[98,34],[58,56],[136,52],[88,141],[117,18],[74,14],[99,110],[138,78],[110,93],[124,67],[81,146],[84,105],[102,27],[117,138],[103,94],[130,130],[122,41]],
   otto:[[118,60],[116,84],[117,65],[117,53],[44,47],[135,55],[115,136],[121,19],[91,18],[105,123],[136,88],[114,85],[122,67],[72,138],[100,107],[119,22],[111,129],[117,73],[125,69],[119,90]],
   eliza:[[113,72],[108,76],[109,72],[99,36],[41,49],[136,58],[127,142],[120,23],[67,16],[109,140],[59,77],[36,94],[100,52],[78,143],[96,99],[123,31],[46,63],[106,33],[137,70],[99,42]],
@@ -200,6 +202,14 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if (p.hero.ability==='pepper') {
+        const t=n+1e-9;
+        return [t<.15?16:t<pepperSpec.wind?17:t<.65?18:19,0];
+      }
+      if (p.hero.ability==='wok') {
+        const t=n+1e-9;
+        return [t<wokSpec.start?16:t<wokSpec.wind?17:t<.60?18:19,0];
+      }
       if (p.hero.ability==='bunny') {
         const t=n+1e-9;
         return [t<.15?16:t<bunnySpec.wind?17:t<.52?18:19,0];
@@ -1828,6 +1838,151 @@ function templeImpact({type,dir,seed},u,c) {
 // The inner ellipse and outer rim use the actual two damage radii.
 const thunderGlyph=new Path2D('M5 -28L-20 4H-3L-8 30L20 -5H3L14 -28Z');
 const skyBolt=new Path2D('M-12 -805L44 -605L9 -620L56 -430L10 -447L34 -312L-18 -243L26 -254L-17 -115L5 -128L0 0 M31 -310L124 -410L112 -378L178 -450 M-12 -120L-108 -226L-94 -218L-151 -314');
+// Match the painted highlights on the fighters’ portraits.
+// Cache silhouettes once. The projectile pose is driven by simulation progress.
+const chiliBody=new Path2D('M-29 -6C-31 -22 -16 -28 -4 -17C9 -4 14 7 33 5Q41 4 34 10C12 29 -25 20 -29 -6Z');
+const chiliCalyx=new Path2D('M-31 0Q-40 -17 -28 -22Q-38 -33 -25 -41L-21 -36Q-31 -31 -21 -22Q-10 -26 -5 -16L-15 -16L-9 -6L-21 -10L-21 -1L-26 -6Z');
+const chiliShine=new Path2D('M-15 -13Q-8 -16 5 2Q-8 -8 -15 -9Z');
+const flarePetal=new Path2D('M0 1C-19 -13 -26 -37 -13 -65Q-13 -49 -5 -45Q-9 -78 11 -97Q5 -73 15 -50Q21 -54 23 -64C33 -40 21 -10 0 1Z');
+const wokBowl=new Path2D('M-34 0Q-25 24 0 24Q25 24 34 0Z');
+const wokGleam=new Path2D('M-26 5Q-20 18 -3 20Q-16 14 -17 7Z');
+function kitchenFill(path,fill,edge,width=3) {
+  ctx.fillStyle=fill;ctx.fill(path);
+  if (edge) {ctx.strokeStyle=edge;ctx.lineWidth=width;ctx.stroke(path);}
+}
+function chili(hot,tint) {
+  ctx.lineJoin='round';
+  kitchenFill(chiliBody,hot?'#ffbd19':'#fa2924','#441021',4);
+  kitchenFill(chiliBody,'#0000',hot?'#fff6a0':tint,1.5);
+  kitchenFill(chiliCalyx,'#6ce65a','#16432f');
+  kitchenFill(chiliShine,'#fff5ce');
+  ctx.beginPath();ctx.moveTo(-20,2);ctx.quadraticCurveTo(-3,20,26,10);
+  ctx.lineWidth=4;ctx.strokeStyle=hot?'#ff7618':'#b40f27';ctx.stroke();
+}
+function pepperFlight(r,tint) {
+  const hot=r.boosted,u=r.progress,c=hot?'#ffcd32':tint;
+  ctx.save();ctx.translate(r.x,floorY-r.y);ctx.scale(r.dir,1);
+  glow(0,0,hot?104:71,c+'db');
+  // Sample the parabola behind the fruit so the embers climb and fall with it.
+  for (let i=1;i<=9;i+=sceneryStep(i)) {
+    const v=u-i*.021;
+    if (v<0) break;
+    const x=(r.end-r.start)*r.dir*(v-u),y=r.y-(1-v)*(135+650*v);
+    ctx.globalAlpha=1-.08*i;
+    ctx.fillStyle=i%2?c:'#fff0a1';
+    ctx.beginPath();ctx.arc(x,y+7*Math.sin(i+u*18),(hot?15:9)*(1-.09*i),0,TAU);ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  if (hot) {
+    ctx.save();ctx.rotate(u*TAU*2);
+    for (let j=0;j<3;j++) {
+      ctx.rotate(TAU/3);
+      ctx.beginPath();ctx.arc(0,0,41,.1,1.7);
+      ctx.strokeStyle='#ff8220';ctx.lineWidth=9;ctx.stroke();
+      ctx.strokeStyle='#fff4ab';ctx.lineWidth=4;ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.rotate(u*TAU*1.5-.55);chili(hot,c);
+  ctx.restore();
+}
+function chefWok(p,frame,c) {
+  const special=p.action==='special',s=wokSpec;
+  const f=clamp((p.time-s.wind+.085)/.24,0,1);
+  const angle=special?frame===16?-.45:frame===19?-.17:-.39-.49*f:
+    frame===13 || frame===6?-.46:frame===15?-.65:-.16;
+  ctx.rotate(angle);
+  ctx.lineCap='round';
+  line(0,0,33,0,8,'#201c32');line(1,-.4,32,-.4,4,'#c56a22');
+  line(7,-2,20,-2,1.6,'#ffe7aa');
+  ctx.translate(56,0);
+  if (special && (frame===17 || frame===18)) {
+    glow(0,0,54,c+'bb');
+    for (let j=-2;j<=2;j++) {
+      ctx.save();ctx.translate(j*10,1-4*Math.cos(j)-Math.sin(f*Math.PI)*(40-3*j*j));
+      ctx.rotate(j+f*5);
+      ctx.fillStyle=['#65ff51','#ffd642','#fa5134','#f8efd8','#91f753'][j+2];
+      ctx.fillRect(-3,-5,6,10);ctx.restore();
+    }
+  }
+  kitchenFill(wokBowl,'#34486b','#101424');
+  kitchenFill(wokGleam,'#a7d9ef');
+  ctx.beginPath();ctx.ellipse(0,0,34,6,0,0,TAU);
+  ctx.fillStyle='#0f1830';ctx.fill();
+  ctx.strokeStyle='#e6f6ff';ctx.lineWidth=2;ctx.stroke();
+  line(-28,-1,-20,1,2,c);
+}
+function kitchenTell(p,c) {
+  if (p.hero.ability==='pepper') {
+    const r=p.pepper,s=pepperSpec,x=r?.end??pepperX(p.x,p.dir);
+    const hot=r?.boosted,tint=hot?'#ffd236':c;
+    ctx.save();ctx.translate(x,floorY);
+    if (!r) {
+      const start=clamp(p.x+p.dir*s.offset,70,1210);
+      for (let j=1;j<14;j++) {
+        const v=j/14,dx=(start-x)*(1-v),y=-(1-v)*(135+650*v);
+        line(dx-3,y,dx+3,y,5,'#fff0bd');
+      }
+    }
+    // These ticks stay at the actual damage limits even when the centre
+    // is clamped against a wall. The inner ring counts down to impact.
+    const radius=s.radius;
+    ctx.beginPath();ctx.ellipse(0,0,radius,22,0,0,TAU);
+    ctx.fillStyle=tint+'40';ctx.fill();
+    ctx.strokeStyle='#24122c';ctx.lineWidth=7;ctx.stroke();
+    ctx.strokeStyle=tint;ctx.lineWidth=4;ctx.stroke();
+    for (const side of [-1,1]) {
+      line(side*radius,-17,side*radius,9,5,'#fff7bd');
+      if (hot) line(side*(radius-11),-13,side*(radius-11),6,5,'#fff7bd');
+    }
+    const left=1-(r?.progress??0);
+    ctx.beginPath();ctx.ellipse(0,0,8+(radius-16)*left,3+13*left,0,0,TAU);
+    ctx.strokeStyle='#fff4c7';ctx.lineWidth=3;ctx.stroke();
+    ctx.restore();
+  } else {
+    const s=wokSpec;
+    ctx.save();ctx.translate(p.x,floorY);ctx.scale(p.dir,1);
+    const reach=s.range+s.advance*(1-clamp((p.time-s.start)/(s.wind-s.start),0,1));
+    line(0,0,reach,0,5,c);
+    for (let j=0;j<3;j++) {
+      const x=reach-j*26;
+      line(x-13,-24,x,-12,4,c);line(x,-12,x-13,0,4,c);
+    }
+    ctx.restore();
+  }
+}
+function kitchenImpact({type,seed,dir},u,c) {
+  if (type.endsWith('Wind')) return;
+  const burst=type==='pepperBurst' || type==='pepperGold';
+  const hot=type==='pepperGold' || type==='pepperBoost' || type==='wokBreak';
+  const tint=hot?'#ffcd37':c,f=u*(2-u);
+  if (burst) {
+    const wave=.78+.36*Math.sin(f*Math.PI);
+    glow(0,-55,155,tint+'da');
+    for (let i=-2;i<=2;i++) {
+      ctx.save();ctx.translate(i*47,0);
+      ctx.rotate(i*.22+.06*Math.sin(u*21+i));
+      ctx.scale(1.1-.45*u,(1.55-.16*Math.abs(i))*wave*(1-u));
+      kitchenFill(flarePetal,hot?'#ff8221':'#ee3420','#4b132e',2.5);
+      ctx.scale(.62,.74);kitchenFill(flarePetal,hot?'#fffabe':'#ffcb49');ctx.restore();
+    }
+  } else if (type==='wokSwing') {
+    ctx.save();ctx.scale(dir,1);ctx.translate(-45,-1);
+    const end=.68-Math.min(1,u*3)*2.1;
+    ctx.beginPath();ctx.arc(0,0,135,end,end+1.75);
+    ctx.arc(0,0,108,end+1.75,end,true);ctx.closePath();
+    ctx.fillStyle=c+'b5';ctx.fill();ctx.strokeStyle='#fff9df';ctx.lineWidth=3;ctx.stroke();
+    ctx.restore();
+    return;
+  } else glow(0,0,hot?93:57,tint+'cc');
+  const step=type==='wokStep',r=f*(burst?165:step?52:82);
+  for (let i=0;i<12;i+=sceneryStep(i)) {
+    const a=i*TAU/12+seed,dx=r*Math.cos(a),dy=r*Math.sin(a);
+    const x=step?dx-dir*r*2:dx,y=burst?-Math.abs(dy)-25:step?-Math.abs(dy):dy;
+    ctx.save();ctx.translate(x,y);ctx.rotate(i+u*9);
+    ctx.fillStyle=i%2?tint:'#fff6ce';ctx.fillRect(-3,-7,6,14);ctx.restore();
+  }
+}
 // A clockwork rabbit. Animate the key, ears and feet from elapsed fight time.
 const toyStar=new Path2D('M0 -13L3 -4L13 -4L5 2L8 12L0 6L-8 12L-5 2L-13 -4L-3 -4Z');
 const toyGlove=new Path2D('M-25 -23Q-11 -38 15 -35Q39 -33 41 -8L39 12Q34 32 12 32L-20 26Q-41 23 -33 8Q-42 1 -25 -23Z');
@@ -3282,6 +3437,18 @@ function blade(p,frame,angle,color) {
     ctx.restore();
   }
   ctx.lineCap='round';
+  if (p.hero.ability==='pepper' || p.hero.ability==='wok') {
+    if (p.hero.ability==='wok') {
+      if (p.action!=='special' && (!attackFor(p) || frame===6)) ctx.rotate(-angle);
+      chefWok(p,frame,color);
+    } else if (frame===16 || frame===17) {
+      glow(0,0,42,color+'e5');
+      ctx.scale(.68,.68);ctx.rotate(-.52);
+      chili(false,color);
+    } else if (attackFor(p) && frame<16) glow(0,0,21,color+'bb');
+    ctx.restore();
+    return;
+  }
   if (p.hero.ability==='bunny' || p.hero.ability==='spring') {
     if (attackFor(p) && frame!==19) glow(0,0,frame===17?41:21,color+'c5');
     if (frame===17 && p.hero.ability==='bunny') {
@@ -3544,7 +3711,7 @@ function fighterArt(p,t,mirror) {
   } else if (p.action==='hurt') ctx.rotate(-.12*Math.sin(Math.min(1,p.time/.24)*Math.PI));
   if (p.wheel && frame>=17) wheelFlight(p,color);
   else if (p.piston || p.action==='dash' ||
-      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram','javelin','stomp','scarab','jaws','graffiti','uppercut','flock','vaultFall','bunny','spring'].includes(p.hero.ability))) {
+      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram','javelin','stomp','scarab','jaws','graffiti','uppercut','flock','vaultFall','bunny','spring','pepper','wok'].includes(p.hero.ability))) {
     glow(0,-78,123,color+'77');
     for (let i=1;i<=3;i++) {
       ctx.globalAlpha=.21/i;
@@ -3681,6 +3848,8 @@ function particles(effect) {
   ctx.globalAlpha=1-u;
   if (type.startsWith('tempo') || type.startsWith('sand')) {
     sandsEffect(effect,u,color);
+  } else if (type.startsWith('pepper') || type.startsWith('wok')) {
+    kitchenImpact(effect,u,color);
   } else if (type.startsWith('bunny') || type.startsWith('spring')) {
     toyboxImpact(effect,u,color);
   } else if (type.startsWith('flock') || type.startsWith('vault')) {
@@ -4327,6 +4496,48 @@ const moonRock=new Path2D('M-9 -14 L4 -15 L14 -5 L11 8 L-4 13 L-12 6 L-14 -4Z');
 const bambooLeaf=new Path2D('M-22 0Q-2 -11 22 0Q-4 8 -22 0Z');
 // Both panoramas move with the camera. Keep particles above the combat lane.
 const petal=new Path2D('M-8 0Q-3 -8 9 -2Q6 5 -8 0Z');
+function kitchenWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  ctx.save();ctx.translate(-dx,0);
+  if (stage==='bistro') {
+    const light=.62+.13*Math.sin(t*9)+.11*Math.cos(t*13);
+    ctx.globalAlpha=light;
+    stageLight(709,331,174,'#ff9e32E6');
+    for (let i=0;i<7;i+=sceneryStep(i)) {
+      ctx.save();ctx.translate(615+31*i,378+7*Math.sin(i));
+      ctx.rotate(.14*Math.sin(t*7+i));ctx.scale(.58,.8+.24*Math.sin(t*8+i)-.06*Math.abs(i-3));
+      kitchenFill(flarePetal,'#fff687');ctx.restore();
+    }
+    for (let i=0;i<21;i+=sceneryStep(i)) {
+      const u=(i*.718+t*.55)%1;
+      ctx.globalAlpha=Math.sin(Math.PI*u);
+      const x=581+i*71%251+13*Math.cos(i+t*4),y=388-u*(142+48*Math.sin(i));
+      line(x,y,x+2,y+5,3,'#fff4aa');
+    }
+  } else {
+    ctx.globalAlpha=.48+.22*Math.sin(3*t);
+    stageLight(405,98,122,'#91e6ffe3');
+    for (const x of [143,1188]) {
+      ctx.globalAlpha=.6+.16*Math.sin(t*4+x);
+      stageLight(x,357,80,'#ffb33abb');
+    }
+    for (let i=0;i<34;i+=sceneryStep(i)) {
+      const u=(i*.617+t*.12)%1;
+      const x=i*151%1670-156+42*Math.cos(i+t*2)+u*62;
+      ctx.globalAlpha=.84*Math.sin(Math.PI*u);
+      ctx.beginPath();ctx.ellipse(x,u*589,6,2.6,t*3+i,0,TAU);
+      ctx.fillStyle=i%2?'#ffc4dc':'#ff749b';ctx.fill();
+    }
+    // Broken highlights on moving water between the stalls.
+    for (let i=0;i<15;i+=sceneryStep(i)) {
+      const x=239+(i*163)%870+Math.sin(t*3+i)*12,y=504+i*17%61;
+      ctx.globalAlpha=.34+.24*Math.cos(t*6+i);
+      line(x,y,x+16,y,3,i%3?'#abecff':'#ffdc91');
+    }
+  }
+  ctx.restore();
+}
+
 function toyboxWeather(stage,t,dx) {
   if (reduceWharfMotion.matches) return;
   ctx.save();ctx.translate(-dx,0);
@@ -4879,6 +5090,7 @@ function neonWeather(stage,t,dx) {
   ctx.restore();
 }
 function weather(stage,t,dx) {
+  if (stage==='bistro' || stage==='market') return kitchenWeather(stage,t,dx);
   if (stage==='workshop' || stage==='railway') return toyboxWeather(stage,t,dx);
   if (stage==='castle' || stage==='chapel') return nocturneWeather(stage,t,dx);
   if (stage==='yard' || stage==='rooftop') return streetWeather(stage,t,dx);
@@ -5124,9 +5336,14 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
         low=Math.max(0,Math.min(low,end-vaultSpec.ground));
         high=Math.min(1280,Math.max(high,end+vaultSpec.ground));
       }
-      const x=p.spring?.x??p.bunny?.x??p.flock?.x??p.rock?.x??p.javelinX??p.aftershock?.x??p.scarab?.x;
+      if (p.pepper || (p.action==='special' && !p.struck && p.hero.ability==='pepper')) {
+        const end=p.pepper?.end??pepperX(p.x,p.dir);
+        low=Math.max(0,Math.min(low,end-pepperSpec.radius));
+        high=Math.min(1280,Math.max(high,end+pepperSpec.radius));
+      }
+      const x=p.pepper?.x??p.spring?.x??p.bunny?.x??p.flock?.x??p.rock?.x??p.javelinX??p.aftershock?.x??p.scarab?.x;
       if (x==null) continue;
-      const r=p.spring?springSpec.radius:p.bunny?bunnySpec.radius:
+      const r=p.pepper?47:p.spring?springSpec.radius:p.bunny?bunnySpec.radius:
         p.flock?flockSpec.radius:p.rock?vaultSpec.radius:p.scarab?scarabSpec.radius:p.aftershock?stompWave.radius:javelinSpec.radius;
       low=Math.max(0,Math.min(low,x-r));
       high=Math.min(1280,Math.max(high,x+r));
@@ -5183,6 +5400,10 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
       include(p.paint.start,12);include(p.paint.end,12);
     } else if (p.action==='special' && !p.struck && p.hero.ability==='graffiti') {
       include(clamp(p.x+p.dir*graffitiSpec.reach,70,1210),12);
+    }
+    if (p.pepper || (p.action==='special' && !p.struck && p.hero.ability==='pepper')) {
+      include(p.pepper?.x,47);
+      include(p.pepper?.end??pepperX(p.x,p.dir),pepperSpec.radius);
     }
     include(p.bunny?.x,bunnySpec.radius);
     include(p.spring?.x,springSpec.radius);
@@ -5249,7 +5470,7 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
   return {left,zoom:1280/width};
 }
 // Source Y where the far edge of the playable floor begins in each panorama.
-const boardEdges={workshop:387,railway:376,castle:426,chapel:410,yard:432,rooftop:407,delta:423,crypt:387,summit:426,maze:388,canyon:386,saloon:353,bamboo:450,palace:446,launch:476,lunar:476,reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
+const boardEdges={bistro:387,market:385,workshop:387,railway:376,castle:426,chapel:410,yard:432,rooftop:407,delta:423,crypt:387,summit:426,maze:388,canyon:386,saloon:353,bamboo:450,palace:446,launch:476,lunar:476,reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
 function paintPanorama(g,stage,bg,dx) {
   if (boardEdges[stage.id]) {
     const edge=boardEdges[stage.id];
@@ -5394,6 +5615,8 @@ function drawMatch(match,shake,portrait=false) {
   for (const p of match.f) {
     const tint=matchTint(p,match);
     showMissedDash(p,match.clock,tint);
+    if (p.pepper || (p.action==='special' && !p.struck &&
+        (p.hero.ability==='pepper' || p.hero.ability==='wok'))) kitchenTell(p,tint);
     if (p.action==='special' && !p.struck &&
         (p.hero.ability==='bunny' || p.hero.ability==='spring')) toyboxTell(p,tint);
     if (p.rock || (p.action==='special' && !p.struck &&
@@ -5457,6 +5680,7 @@ function drawMatch(match,shake,portrait=false) {
     if (p.falcon) huntingBird(p.falcon,matchTint(p,match));
     if (p.ball) roundShot(p.ball,matchTint(p,match));
     if (p.paintTime>0) paintStatus(p,matchTint(match.f[1-p.side],match));
+    if (p.pepper) pepperFlight(p.pepper,matchTint(p,match));
     if (p.bunny) bunnyFlight(p.bunny,matchTint(p,match));
     if (p.spring) springFlight(p,matchTint(p,match));
     if (p.flock) flockFlight(p.flock,matchTint(p,match));
