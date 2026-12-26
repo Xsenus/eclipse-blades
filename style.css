@@ -470,11 +470,14 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .guide{grid-template-columns:1fr;gap:1.2em}
   .tips p{margin-top:.55em}
   .fight,.layoutStage{
-    --arena-h:min(56.25vw,100dvh - 290px);
-    --arena-y:max(110px + env(safe-area-inset-top),40dvh - var(--arena-h)/2);
+    /* Leave room for the largest controls and the lesson, even while editing. */
+    --arena-y:calc(env(safe-area-inset-top) + clamp(110px,16dvh,172px));
+    --reserved:calc(2*clamp(44px,min(18.86vw,10.58dvh),87px) + var(--pad-gap) + max(88px - min(18px,env(safe-area-inset-top)),min(20vw,10.5dvh)));
+    --arena-h:max(1px,min(95vw,100dvh - var(--arena-y) - var(--pad-foot) - var(--reserved)));
     --key:clamp(44px,min(15vw,8.2dvh),80px);
     --pad-gap:min(2vw,1dvh);
   }
+  .fight:has(#pads.double){--reserved:calc(4*var(--key) + 2*var(--pad-gap) + 1em + 9px)}
   #battle{top:var(--arena-y);height:var(--arena-h);box-shadow:0 0 2em #000a}
   .battleTools{top:calc((var(--arena-y) + env(safe-area-inset-top))/2 - 47px)}
   .duelBanner{
@@ -526,6 +529,7 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .lesson span{flex-basis:100%;text-align:center}
 }
 @media(min-aspect-ratio:3/5) and (max-aspect-ratio:9/10) {
+  .fight:has(#pads.double){--reserved:calc(2*var(--key) + 1em + 9px)}
   .double .pad{display:flex}
   .double .padkey{width:min(10vw,var(--key));height:min(10vw,var(--key))}
 }

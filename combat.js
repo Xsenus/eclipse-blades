@@ -48,6 +48,7 @@ const clamp = (n,lo,hi) => Math.min(hi, Math.max(lo,n));
 const beaconX=(x,dir)=>clamp(x+dir*beaconSpec.reach,70,1210);
 const quakeRange=485, quakeHeight=45;
 const lungeGap=112;
+const dashGuard=.15;
 const parryWindow=.21;
 const warningTime=.27;
 function fighter(id,side) {
@@ -84,7 +85,7 @@ class Match {
     // A draw replays the trial. Only actions in the winning round count.
     if (!this.stats || this.mode==='storm') {
       this.stats=this.ids.map(()=>({hits:0, best:0, parries:0, specials:0, catches:0, geysers:0,
-        fans:0, ridges:0, dives:0, phantoms:0}));
+        fans:0, ridges:0, dives:0, phantoms:0, dodges:0}));
     }
     this.freeze=0;
     this.shake=0;
@@ -123,6 +124,7 @@ class Match {
       p.phantomX=null;
     }
     p.action=action;
+    p.dodgeReady=action==='dash';
     p.time=0;
     p.struck=false;
   }
@@ -341,7 +343,19 @@ class Match {
     return intent;
   }
   hit(p,o,attack,unblockable=false) {
-    if (o.invincible>0 || o.hp<=0) return;
+    if (o.hp<=0) return;
+    if (o.invincible>0) {
+      // Only a real contact reaches hit(). A volley pays once per dash.
+      if (o.action==='dash' && o.dodgeReady && o.time<dashGuard) {
+        o.dodgeReady=false;
+        o.energy=Math.min(100,o.energy+15);
+        this.stats[o.side].dodges++;
+        this.say(o,'ТОЧНЫЙ РЫВОК');
+        this.effect('dodge',o,o.hero.color,o.x,o.y+100,o.heading);
+        this.sound('dodge');
+      }
+      return;
+    }
     if (!unblockable && aegisOpen(o)) {
       o.caught=true;
       this.stats[o.side].catches++;
@@ -735,6 +749,8 @@ class Match {
     for (const field of ['cooldown','stun','flash','shield','comboTime','chainTime','invincible','labelTime','bufferTime','lastBlock']) {
       p[field]=Math.max(0,p[field]-dt);
     }
+    // 18 steps of 1/120 exhaust the dash guard despite floating-point residue.
+    if (p.action==='dash' && p.invincible<1e-9) p.invincible=0;
     if (!p.chainTime) p.chain=0;
     if (!p.bufferTime) p.buffer='';
     p.energy=Math.min(100,p.energy+dt*(this.practice ? 24:2.4*(this.trial?.energyRate||1)));
@@ -781,7 +797,7 @@ class Match {
     p.buffer='';
     if (key==='dash' && !p.cooldown) {
       p.heading=direction||p.dir;
-      p.invincible=.15;
+      p.invincible=dashGuard;
       p.cooldown=.86;
       this.set(p,'dash');
       this.effect('dash',p);

@@ -6,18 +6,20 @@ const fullWidth=canvas.width;
 const phoneBattle=matchMedia('(pointer:coarse),(max-width:950px)');
 let slowFrames=0;
 function fitBattleCanvas() {
-  // object-fit: contain can leave bars on either axis. Size the backing store
-  // to the visible arena, in device pixels, keeping a whole 16:9 grid.
-  let target=fullWidth;
-  if (phoneBattle.matches) {
-    const rect=canvas.getBoundingClientRect();
-    target=Math.min(rect.width,rect.height*16/9)*devicePixelRatio;
-  }
   const limit=game.classList.contains('reduced') ? 960:fullWidth;
-  const width=clamp(Math.ceil(target/16)*16,768,limit);
-  if (canvas.width!==width) {
+  let width=limit,height=width*9/16;
+  if (phoneBattle.matches || portraitFight.matches) {
+    const rect=canvas.getBoundingClientRect();
+    const ratio=portraitFight.matches ? Math.max(9/16,rect.height/rect.width):9/16;
+    // Retain the same pixel budget even when the stage is almost square.
+    const maxWidth=Math.floor(limit*Math.sqrt((9/16)/ratio)/16)*16;
+    const pixels=Math.min(rect.width,rect.height/ratio)*devicePixelRatio;
+    width=clamp(Math.ceil(pixels/16)*16,portraitFight.matches?720:768,maxWidth);
+    height=Math.round(width*ratio);
+  }
+  if (canvas.width!==width || canvas.height!==height) {
     canvas.width=width;
-    canvas.height=width*9/16;
+    canvas.height=height;
   }
 }
 function adjustResolution(elapsed) {
@@ -816,7 +818,20 @@ function particles(effect) {
   ctx.save();
   ctx.translate(x,floorY-y);
   ctx.globalAlpha=1-u;
-  if (type.startsWith('dive') || type.startsWith('phantom')) {
+  if (type==='dodge') {
+    ctx.scale(effect.dir,1);
+    const shift=140*u;
+    for (let i=-2;i<=2;i++) {
+      const y=i*27;
+      const x=shift-14*Math.abs(i);
+      line(x-135,y,x,y,3*(1-u),i%2?'#ffdb75':'#92faff');
+    }
+    for (let i=0;i<3;i++) {
+      const x=shift-i*35;
+      const tint=i===0?'#ffdb75':'#d4ffff';
+      for (const side of [-1,1]) line(x-22,side*34,x,0,7*(1-u),tint);
+    }
+  } else if (type.startsWith('dive') || type.startsWith('phantom')) {
     skyBurst(type,u,effect.dir,color);
   } else if (type==='fanOpen' || type==='fanFinish') {
     fanSweep(u,effect.dir,color,type==='fanFinish');
@@ -949,14 +964,14 @@ function skyLantern(x,y,scale,tilt,alpha) {
   glow(0,6,10,'#fff8c0ee');
   ctx.restore();
 }
-function wharfBackdrop(bg,match,dx) {
+function wharfBackdrop(bg,match,dx,portrait=false) {
   const still=reduceWharfMotion.matches;
   const t=still ? 0:match.clock;
   const age=wharfPhase(match);
   const open=clamp(age/.95,0,1);
   ctx.save();
-  if (still) ctx.setTransform(canvas.width/1280,0,0,canvas.height/720,0,0);
-  else ctx.translate(-dx,0);
+  if (still && !portrait) ctx.setTransform(canvas.width/1280,0,0,canvas.height/720,0,0);
+  else if (!still) ctx.translate(-dx,0);
   // Frame both boats. Split at the waterline and quay to keep the skyline
   // proportional while bringing the deck up behind the fighters' feet.
   ctx.drawImage(bg,0,0,1912,386,-247,-8,1660,366);
@@ -1235,14 +1250,15 @@ function weather(stage,t,dx) {
     ctx.stroke();
   }
 }
-function caption(text,x,y,size,color='#fff',align='center') {
+function caption(text,x,y,size,color='#fff',align='center',maxWidth) {
   ctx.font=size+'px Russo, sans-serif';
   ctx.fillStyle=color;
   ctx.textAlign=align;
   ctx.shadowColor='#03050c';
   if (canvas.width===fullWidth) ctx.shadowBlur=6;
   else ctx.shadowOffsetY=1;
-  ctx.fillText(text,x,y);
+  if (maxWidth) ctx.fillText(text,x,y,maxWidth);
+  else ctx.fillText(text,x,y);
   ctx.shadowBlur=0;
   ctx.shadowOffsetY=0;
 }
@@ -1275,7 +1291,7 @@ function powerBanner(p,compact) {
   line(0,83,430,83,3,color);
   ctx.translate(310,0);
   if (p.side) ctx.scale(-1,1);
-  caption(p.hero.special.toUpperCase(),0,51,p.hero.special.length>13?21:24,color);
+  caption(p.hero.special.toUpperCase(),0,51,compact?28:(p.hero.special.length>13?21:24),color,'center',244);
   ctx.restore();
 }
 function dashSegments(p) {
@@ -1346,7 +1362,8 @@ function drawMeters(match,p,i,digits) {
 const meterShade=ctx.createLinearGradient(0,0,0,160);
 meterShade.addColorStop(0,'#040914fb');
 meterShade.addColorStop(1,'#04091400');
-function hud(match,portrait,lens) {
+function hud(match,portrait,lens,height) {
+  const hasBanner=portrait && match.f.some(p=>p.action==='special' && p.time<.61);
   // On phones in portrait, the DOM above the arena has room for full-size meters.
   if (!portrait) {
     ctx.fillStyle=meterShade;
@@ -1358,9 +1375,9 @@ function hud(match,portrait,lens) {
     if (p.action==='special' && p.time<.61) powerBanner(p,portrait);
     else if (p.labelTime>0 && !match.outro) {
       const x=(p.x-lens.left)*lens.zoom;
-      const y=portrait ? 156-p.y-i*40 : 286-p.y-i*30;
-      const margin=portrait?205:135;
-      caption(p.label,clamp(x,margin,1280-margin),Math.max(portrait?75:155,y),portrait?32:21,'#fff2c9');
+      const y=portrait ? (hasBanner?172:78+i*53) : Math.max(155,286-p.y-i*30);
+      const margin=portrait?285:135;
+      caption(p.label,clamp(x,margin,1280-margin),y,portrait?39:21,'#fff2c9','center',portrait?540:undefined);
     }
   });
   if (!portrait) caption(match.practice ? '∞':Math.ceil(match.time),640,83,54,match.time<=10?'#ff8155':'#fff');
@@ -1370,43 +1387,86 @@ function hud(match,portrait,lens) {
     const msg=match.intro>0 ? (match.intro>.6 ? intro:'БОЙ!'):
       (match.winner===-1 ? 'НИЧЬЯ':match.f[match.winner].hero.name.toUpperCase()+' ПОБЕЖДАЕТ');
     ctx.fillStyle='#04091495';
-    ctx.fillRect(0,243,1280,105);
-    caption(msg,640,317,56,'#fff1d7');
+    const top=portrait?Math.round(height*.41-53):243;
+    ctx.fillRect(0,top,1280,105);
+    caption(msg,640,top+74,56,'#fff1d7','center',1220);
   }
 }
-// On narrow displays use the space around the fighters, keeping both bodies
-// and returning attacks in view even at opposite ends of the stage.
-function fightLens(match,portrait) {
+// Keep camera state out of the simulation. Use the match clock, not paint count,
+// so a pause or the 30 Hz mode cannot change the speed of the camera.
+const portraitCameras=new WeakMap();
+function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
   if (!portrait) return {left:match.focus*(1-1/match.zoom),zoom:match.zoom};
-  if (reduceWharfMotion.matches) return {left:0,zoom:1};
-  const [a,b]=match.f;
-  let left=Math.min(a.x,b.x)-120,right=Math.max(a.x,b.x)+120;
-  for (const p of match.f) {
-    const object=p.crescent||p.beacon||p.ridge;
-    if (object) {
-      left=Math.min(left,object.x-74);
-      right=Math.max(right,object.x+74);
-    }
+  if (reduceWharfMotion.matches) {
+    portraitCameras.delete(match);
+    return {left:0,zoom:1};
   }
-  left=Math.max(0,left);
-  right=Math.min(1280,right);
-  const width=Math.max(right-left,1280/(match.zoom+.2));
-  const start=clamp(match.focus-width/2,Math.max(0,right-width),Math.min(1280-width,left));
-  return {left:start,zoom:1280/width};
+  let low=1280,high=0,peak=0;
+  function include(x,margin) {
+    if (!Number.isFinite(x)) return;
+    low=Math.min(low,x-margin);
+    high=Math.max(high,x+margin);
+  }
+  for (const p of match.f) {
+    include(p.x,121);
+    // A short look ahead starts the pullback before the head reaches the top.
+    peak=Math.max(peak,(p.y||0)+Math.max(0,p.vy||0)*.11);
+    include(p.crescent?.x,86);
+    include(p.beacon?.x,beaconSpec.radius);
+    include(p.ridge?.x,86);
+    if (!p.struck) include(p.geyserX,geyserSpec.radius);
+    include(p.dive?.x,100);
+    include(p.phantomX,121);
+    include(p.phantom?.x,121);
+  }
+  for (const bolt of match.bolts||[]) {
+    if (bolt.x>=0 && bolt.x<=1280) include(bolt.x,55);
+  }
+  for (const effect of match.effects||[]) {
+    if (effect.type==='phantomStrike') include(effect.x,121);
+  }
+  low=Math.max(0,low);
+  high=Math.min(1280,high);
+  const floor=height*floorY/720;
+  const required=Math.min(1280,Math.max(high-low,1280*(peak+309)/floor));
+  const target=Math.min(1280,Math.max(592,high-low+86,1280*(peak+350)/floor));
+  const center=(low+high)*.5;
+  const previous=portraitCameras.get(match);
+  const dt=previous ? match.clock-previous.time:Infinity;
+  let width=target,focus=center;
+  if (dt>=0 && dt<.5 && previous.fighters===match.f && previous.height===height) {
+    // Ease in slowly. On rapid retreats the hard bounds always win over easing.
+    width=target+(previous.width-target)*Math.exp(-dt*(target>previous.width ? 10:4.5));
+    focus=center+(previous.focus-center)*Math.exp(-dt*8);
+  }
+  width=Math.max(required,width);
+  const left=clamp(focus-width/2,Math.max(0,high-width),Math.min(1280-width,low));
+  portraitCameras.set(match,{time:match.clock,fighters:match.f,height,width,focus:left+width/2});
+  return {left,zoom:1280/width};
 }
 function drawMatch(match,shake,portrait=false) {
-  ctx.setTransform(canvas.width/1280,0,0,canvas.height/720,0,0);
+  const height=portrait ? 1280*canvas.height/canvas.width:720;
+  ctx.setTransform(canvas.width/1280,0,0,canvas.height/height,0,0);
   ctx.save();
-  const j=shake ? match.shake:0;
+  const j=shake && !reduceWharfMotion.matches ? match.shake:0;
   ctx.translate((Math.random()-.5)*j,(Math.random()-.5)*j);
-  const lens=fightLens(match,portrait);
-  ctx.translate(0,floorY);
+  const lens=fightLens(match,portrait,height);
+  ctx.translate(0,floorY*height/720);
   ctx.scale(lens.zoom,lens.zoom);
   ctx.translate(-lens.left,-floorY);
+  // Cover the taller viewport with scenery without stretching or moving the floor.
+  ctx.save();
+  if (portrait && height>720*lens.zoom) {
+    const center=lens.left+640/lens.zoom;
+    const fill=height/(720*lens.zoom);
+    ctx.translate(center,floorY);
+    ctx.scale(fill,fill);
+    ctx.translate(-center,-floorY);
+  }
   const stage=arenas[match.arena];
   const bg=art[stage.art];
-  const dx=(match.focus-640)*.21;
-  if (stage.id==='wharf') wharfBackdrop(bg,match,dx);
+  const dx=portrait && reduceWharfMotion.matches ? 0:(match.focus-640)*.21;
+  if (stage.id==='wharf') wharfBackdrop(bg,match,dx,portrait);
   else if (stage.id==='clouds' || stage.id==='prism') {
     const left=(stage.id==='clouds'?-238:-383)-dx;
     const edge=stage.id==='clouds'?508:519;
@@ -1430,6 +1490,7 @@ function drawMatch(match,shake,portrait=false) {
   ctx.fillStyle=charging?'#04071294':'#04071238';
   ctx.fillRect(-10,-10,1300,740);
   if (stage.id!=='wharf') weather(stage.id,match.clock,dx);
+  ctx.restore();
   for (const p of match.f) {
     const tint=p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color;
     if (p.dive) diveMark(p,tint);
@@ -1468,5 +1529,5 @@ function drawMatch(match,shake,portrait=false) {
     line(b.x,floorY-b.y,b.x-b.dir*45,floorY-b.y,7,'#fff8c2');
   }
   ctx.restore();
-  hud(match,portrait,lens);
+  hud(match,portrait,lens,height);
 }

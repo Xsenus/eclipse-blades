@@ -120,6 +120,11 @@ function sound(name) {
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
       break;
+    case 'dodge':
+      tone('noise',630,3600,.18,.27,0,0,.044);
+      tone('sine',790,1310,.14,.15);
+      tone('triangle',1560,1780,.19,.085,.075);
+      break;
     case 'diveLift':
       tone('noise',340,3410,.37,.38,0,0,.075);
       tone('triangle',104,652,.295,.18);
