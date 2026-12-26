@@ -15,6 +15,7 @@ const {chromium}=require('playwright');
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(process.env.GAME_URL || 'http://127.0.0.1:4173/');
     await page.evaluate(async()=>{await document.fonts.ready;});
+    assert.ok(assets.has('cover-phone.webp') && !assets.has('cover.webp'));
     assert.ok(assets.has('inter-ui.ttf') && !assets.has('inter.ttf'));
 
     // In the same event turn, so this also works on a slow CI runner.

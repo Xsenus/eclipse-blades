@@ -1,6 +1,6 @@
 'use strict';
 // node tests/phone-perf.cjs [pairs=3] [report.json]
-// PHONE_BASELINE=4357758 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
+// PHONE_BASELINE=e72aaf7 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
 // Without the variable, compare 98a8a4f to the working tree as before.
 // Same-origin in-memory snapshots. No running game server or checkout switch required.
 const {chromium}=require('playwright');
@@ -59,8 +59,9 @@ async function measure(browser,key,viewport,stage='roofs') {
       document.querySelector('[data-do="versus"]').click();
       await ready();
       if (stage!=='roofs') {
-        const pair=['lagoon','sun'].includes(stage)?['neri','bast']:['raik','lumi'];
-        if (stage==='heights' || stage==='sun') pair.reverse();
+        const pair=['festival','jade'].includes(stage)?['rin','golem']:
+          ['lagoon','sun'].includes(stage)?['neri','bast']:['raik','lumi'];
+        if (stage==='heights' || stage==='sun' || stage==='jade') pair.reverse();
         ids=pair.map(heroIndex);
         arena=arenaIndex(stage);
       }
@@ -73,7 +74,7 @@ async function measure(browser,key,viewport,stage='roofs') {
       await frame();
       await frame();
       const readyMs=performance.now(),first=readyMs-start;
-      const pair={roofs:'reina/nox',forge:'raik/lumi',heights:'lumi/raik',lagoon:'neri/bast',sun:'bast/neri'}[stage];
+      const pair={roofs:'reina/nox',forge:'raik/lumi',heights:'lumi/raik',lagoon:'neri/bast',sun:'bast/neri',festival:'rin/golem',jade:'golem/rin'}[stage];
       if (match.mode!=='versus' || arenas[match.arena].id!==stage ||
           match.f.map(p=>p.hero.id).join('/')!==pair) throw Error('Mismatched scenario');
       // Hold light attack against the same idle player. Sample until the
@@ -83,6 +84,7 @@ async function measure(browser,key,viewport,stage='roofs') {
         match.f[1].x=match.f[0].x+170;
         inputs[0].light=true;
       } else {
+        if (stage==='festival') match.f[1].x=match.f[0].x+400;
         if (stage==='forge') match.f[1].x=match.f[0].x+285;
         if (stage==='sun') {
           match.f[1].x=match.f[0].x+170;
@@ -155,10 +157,10 @@ function summary(rows) {
     }
     assert.equal(new Set(Object.values(rows).flat().map(row=>row.damage)).size,1,'Mismatched damage during test');
     for (const [width,height] of [[390,844],[844,390]]) {
-      for (let i=0;i<pairs;i++) for (const stage of ['forge','heights','lagoon','sun']) {
+      for (let i=0;i<pairs;i++) for (const stage of ['forge','heights','lagoon','sun','festival','jade']) {
         const label=width+'×'+height+' '+stage;
         const sample=await measure(browser,'after',{width,height},stage);
-        assert.equal(sample.damage,{forge:22,heights:24,lagoon:23,sun:28}[stage]);
+        assert.equal(sample.damage,{forge:22,heights:24,lagoon:23,sun:28,festival:26,jade:24}[stage]);
         (rows[label]??=[]).push(sample);
         console.log(label,i+1,'of',pairs,sample.draws.length,'frames');
       }

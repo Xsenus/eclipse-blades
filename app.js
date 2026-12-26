@@ -79,7 +79,8 @@ function clearInput() {
   document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'));
 }
 let portraitTimer,fighterTimer;
-function change(next,html,bg='cover') {
+const smallDisplay=matchMedia('(max-width:950px)');
+function change(next,html,bg=smallDisplay.matches?'cover-phone':'cover') {
   clearTimeout(portraitTimer);
   if (next!=='stages') clearTimeout(fighterTimer);
   if (view==='scene' && next!=='scene') backdrop.getAnimations().forEach(animation=>animation.cancel());
@@ -139,7 +140,7 @@ function controls() {
     <p>Держи блок для защиты. Тяжёлый удар пробивает её. Нажми блок при золотой вспышке, чтобы парировать.</p>
     <p>Рывок даёт краткую неуязвимость. Три стрелки под здоровьем показывают его готовность.</p>
     <p>Спецприём стоит 60 энергии. Полоса под здоровьем станет золотой, когда он готов.</p>
-    <p>На телефоне веди палец со стрелки на прыжок или рывок. Пауза на клавиатуре — Esc.</p></div></div>`);
+    <p>Веди палец со стрелки или джойстика на прыжок или рывок. Положение кнопок меняется в настройках. Пауза — Esc.</p></div></div>`);
 }
 function applyPadOptions() {
   save.padSize=clamp(Number(save.padSize)||100,85,115);
