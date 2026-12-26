@@ -339,7 +339,7 @@ const huntLevels=[
     goal:'Попади после перехвата',report:m=>'С перехватом · '+m.stats[0].pounces,earned:m=>m.stats[0].pounces>0}
 ];
 const depthsLevels=[
-  {id:'glimmer',title:'Свет в воде',player:'mari',enemy:'tar',stage:'reef',startGap:620,
+  {id:'glimmer',title:'Свет в воде',player:'mari',enemy:'golem',stage:'reef',startGap:620,
     hint:'Нажми молнию один раз и дождись взрыва.',
     goal:'Попади дальним взрывом',report:m=>'Дальние взрывы · '+m.stats[0].autoPearls,earned:m=>m.stats[0].autoPearls>0},
   {id:'breaker',title:'Двойной прилив',player:'kai',enemy:'yara',stage:'abyss',startGap:275,

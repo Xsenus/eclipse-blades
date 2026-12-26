@@ -1,7 +1,7 @@
 'use strict';
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
-const series=['hunt','fleet','fox','steam','circus'].find(id=>process.env[id.toUpperCase()]==='1') || 'neon';
+const series=['depths','hunt','fleet','fox','steam','circus'].find(id=>process.env[id.toUpperCase()]==='1') || 'neon';
 
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'});
@@ -48,6 +48,7 @@ const series=['hunt','fleet','fox','steam','circus'].find(id=>process.env[id.toU
             if (!prime && i===0) keyState(0,'special',true);
             if (!prime && i===8) keyState(0,'special',false);
             if (i===9) keyState(0,'light',true);
+            if (trial.id==='bubble' && (i===30 || i===38)) keyState(0,'special',i===30);
             fightStep();
             if (prime && i===0 && (player.action!=='special' || inputs[0].special || taps[0].special))
               throw Error('First tick did not consume the queued tap for '+scenario);
@@ -60,6 +61,8 @@ const series=['hunt','fleet','fox','steam','circus'].find(id=>process.env[id.toU
               throw Error('Expected a reflection and a returned hit in '+scenario);
             if (trial.id==='ambush' && (!match.stats[0].swats || !match.stats[0].pounces))
               throw Error('Expected an interception and a powered claw hit in '+scenario);
+            if (trial.id==='breaker' && (!match.stats[0].thrusts || !match.stats[0].waves))
+              throw Error('Expected a thrust and a powered wave in '+scenario);
             wins.push({seed,hp:player.hp,seconds:Math.round((stormRules.time-match.time)*10)/10,
               report:trial.report(match)});
           }
@@ -67,12 +70,12 @@ const series=['hunt','fleet','fox','steam','circus'].find(id=>process.env[id.toU
         return {id:trial.id,starWins:wins.length,first:wins[0]};
       });
     },series);
-    const ids={hunt:['swoop','talon','ambush'],fleet:['skip','breakwater','returnfire'],
+    const ids={depths:['glimmer','breaker','bubble'],hunt:['swoop','talon','ambush'],fleet:['skip','breakwater','returnfire'],
       fox:['trail','bell','resonance'],steam:['spin','buffer','fullsteam'],
       circus:['bigtop','ace','vault'],neon:['skid','circuit','under']};
     assert.deepEqual(results.map(r=>r.id),ids[series]);
     for (const {id,starWins,first} of results) {
-      const minimum=['steam','fox','fleet','hunt'].includes(series)?3:1;
+      const minimum=['steam','fox','fleet','hunt','depths'].includes(series)?3:1;
       assert.ok(starWins>=minimum,id+' needs at least '+minimum+' wins with a star on seeds 1–20');
       assert.ok(first.hp>0 && first.hp<=100,id+' winner must still have health');
       console.log(id,starWins+'/20 wins with a star',first);
