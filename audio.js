@@ -120,6 +120,37 @@ function sound(name) {
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
       break;
+    case 'fanWind':
+      // The latch clicks twice before the paper ribs unfold.
+      tone('noise',820,4500,.27,.28,0,0,.105);
+      tone('triangle',1080,570,.073,.14);
+      tone('triangle',1460,790,.06,.09,.044);
+      break;
+    case 'fanOpen':
+      tone('noise',6100,880,.155,.38,0,-.44,.014);
+      tone('sine',1450,532,.129,.13);
+      break;
+    case 'fanFinish':
+      tone('noise',1300,6280,.27,.39,0,.55,.036);
+      tone('triangle',370,92,.29,.23);
+      tone('sine',1850,1700,.31,.068,.05);
+      break;
+    case 'ridgeWind':
+      tone('triangle',58,196,.44,.23,0,0,.23);
+      tone('noise',280,1340,.4,.23,0,0,.14);
+      tone('noise',2000,370,.17,.2,.21);
+      break;
+    case 'ridgeLaunch':
+      tone('sine',131,43,.5,.33);
+      tone('noise',2450,160,.45,.36);
+      for(let i=0;i<4;i++) tone('triangle',296+i*63,75,.137,.115,.085*i,i%2?.48:-.48);
+      break;
+    case 'ridgeBreak':
+      tone('noise',4150,390,.36,.29);
+      tone('sine',98,63,.21,.175);
+      tone('triangle',1090,389,.13,.125,.045,-.56);
+      tone('triangle',698,313,.135,.095,.091,.48);
+      break;
     case 'geyserWind':
       // Bubbling under the mark. Only a completed cast produces the splash.
       tone('noise',215,2150,.54,.32,0,0,.26);

@@ -5,6 +5,8 @@ const thunderSpec={wind:.5, end:.94, advance:96, range:225, height:55, damage:20
 const crescentSpec={offset:72, reach:780, speed:900, radius:44, delay:.2, damage:13, push:75};
 const geyserSpec={wind:.6, end:.99, radius:94, height:250, damage:24, launch:640, push:165};
 const aegisSpec={wind:.5, end:.94, guard:.4, range:220, boostRange:290, height:152, damage:11, boostDamage:26, push:460};
+const fansSpec={wind:.3, second:.625, end:.99, advance:300, range:210, finishRange:244, height:152, damage:11, finishDamage:17, push:85, stun:.16};
+const ridgeSpec={wind:.45, end:.95, offset:50, speed:720, reach:850, radius:46, height:82, damage:22, chip:5, push:410, launch:330};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -38,7 +40,13 @@ const heroes = [
     special:'Гейзер', skill:'Струя подбрасывает врага над меткой. Выйди из круга, поставь блок или сбей замах Нэри.' },
   { id:'bast', portrait:'p10', sheet:'f10', ability:'aegis', aiRange:aegisSpec.boostRange,
     name:'Баст', title:'Солнечный страж', color:'#ff9947', speed:306, power:1.06,
-    special:'Ответ солнца', skill:'Щит ловит один удар и усиливает ответную волну. Отступи или подожди, пока щит погаснет.' }
+    special:'Ответ солнца', skill:'Щит ловит один удар и усиливает ответную волну. Отступи или подожди, пока щит погаснет.' },
+  { id:'rin', portrait:'p11', sheet:'f11', ability:'fans', aiRange:fansSpec.advance+fansSpec.range,
+    name:'Рин', title:'Лисица в маске', color:'#ff4760', speed:372, power:.95,
+    special:'Алый веер', skill:'Рывок и два взмаха веером. Держи блок до конца или перебей второй взмах быстрым ударом.' },
+  { id:'golem', portrait:'p12', sheet:'f12', ability:'ridge', aiRange:ridgeSpec.reach+ridgeSpec.radius,
+    name:'Гран', title:'Нефритовый голем', color:'#76ffd0', speed:282, power:1.1,
+    special:'Каменный вал', skill:'Удар кулаком поднимает волну шипов. Перепрыгни её или парируй. Блок пропускает 5 урона.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},

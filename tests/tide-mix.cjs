@@ -10,7 +10,8 @@ const {chromium}=require('playwright');
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
-    const events=['geyserWind','geyserBurst','aegisWind','aegisCatch','aegisWave','sunburst'];
+    const events=['geyserWind','geyserBurst','aegisWind','aegisCatch','aegisWave','sunburst',
+      'fanWind','fanOpen','fanFinish','ridgeWind','ridgeLaunch','ridgeBreak'];
     const result=await page.evaluate(async names=>{
       const rate=48000;
       const bytes=await (await fetch('assets/battle.mp3')).arrayBuffer();
@@ -86,7 +87,7 @@ const {chromium}=require('playwright');
       const muted=await render([[0,names]],{mute:true});
       const zero=await render([[0,names]],{fx:0});
       const fights=[];
-      for (const [hero,reply] of [['neri',{}],['bast',{}],['bast',{heavy:true}]]) {
+      for (const [hero,reply] of [['neri',{}],['bast',{}],['bast',{heavy:true}],['rin',{}],['golem',{}]]) {
         const timeline=new Map();
         let tick=0;
         const m=new Match('versus',[heroIndex(hero),0],0,1,name=>{
@@ -97,7 +98,7 @@ const {chromium}=require('playwright');
         m.intro=0;
         m.f[0].energy=60;
         m.f[1].x=m.f[0].x+170;
-        m.f[1].hp=10;
+        m.f[1].hp=hero==='rin'?25:10;
         for (;tick<120 && !m.outro;tick++) m.step(1/120,tick?[{},{}]:[{special:true},reply]);
         const web=await render(timeline,{music:true});
         const local=await render(timeline,{music:true,local:true});

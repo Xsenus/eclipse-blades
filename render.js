@@ -40,6 +40,8 @@ const ready=image=>image.complete && image.naturalWidth>0;
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  rin:[[108,78],[109,82],[125,80],[112,59],[75,53],[125,66],[130,125],[111,30],[81,28],[96,142],[130,90],[103,86],[66,101],[92,141],[120,59],[44,66]],
+  golem:[[104,74],[107,74],[130,70],[114,47],[65,42],[134,59],[134,137],[112,18],[70,14],[82,140],[137,81],[102,78],[54,93],[85,139],[121,51],[23,63]],
   neri:[[106,75],[112,76],[128,73],[114,52],[76,44],[130,59],[132,118],[109,24],[83,23],[96,141],[133,83],[104,81],[62,97],[94,141],[130,52],[36,56]],
   bast:[[108,73],[110,76],[126,72],[111,47],[73,41],[133,57],[132,119],[105,19],[82,15],[94,141],[133,80],[101,78],[56,95],[93,140],[126,48],[32,54]],
   raik:[[109,72],[104,70],[123,69],[108,42],[63,28],[136,47],[136,116],[106,13],[86,18],[87,139],[138,68],[99,71],[41,88],[96,140],[126,41],[18,48]],
@@ -69,6 +71,21 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if (p.hero.ability==='fans') {
+        if(n<.10) return [4,-2.08];
+        if(n<.235) return [10,-1.2];
+        if(n<.39) return [5,clamp((n-fansSpec.wind)*15,-1.25,.71)];
+        if(n<.54) return [6,.18];
+        if(n<.70) return [5,clamp((fansSpec.second-n)*15,-1.12,.64)];
+        return n<.85 ? [7,-1.45]:[1,-.7];
+      }
+      if (p.hero.ability==='ridge') {
+        const u=n/ridgeSpec.wind;
+        if(u<.29) return [4,0];
+        if(u<.84) return [8,0];
+        if(u<1) return [6,0];
+        return u<1.68?[9,0]:[14,0];
+      }
       if (p.hero.ability==='geyser') {
         const u=n/geyserSpec.wind;
         if(u<.28) return [4,-1.1-u*3.6];
@@ -324,6 +341,88 @@ function sunWave(u,color,type) {
     ctx.lineWidth=f===1?5:2;ctx.strokeStyle=f===1?color:'#fffadb';ctx.stroke();
   }
 }
+// Angle is relative to the grip stored with each of Rin's poses.
+function paperFan(p,color) {
+  const attacking=p.action==='special';
+  const open=attacking ? .2+.8*clamp(p.time/.22,0,1) :
+    p.action==='block' || p.action==='win' ? 1:moves[p.action]?.wind ? .7:.36;
+  const radius=attacking ? 79:66;
+  const half=open*1.08,steps=10;
+  for (let i=0;i<steps;i++) {
+    const a=half*(2*i/steps-1),b=a+2*half/steps;
+    const x=radius*Math.cos(a),y=radius*Math.sin(a);
+    const bx=radius*Math.cos(b),by=radius*Math.sin(b);
+    ctx.beginPath();
+    ctx.moveTo(0,0);ctx.lineTo(x,y);ctx.lineTo(bx,by);ctx.closePath();
+    ctx.fillStyle=i%2?'#8d0a2b':'#dc213e';ctx.fill();
+    line(0,0,x,y,i?1.5:3,i%2?'#601628':'#f5ab52');
+    if(i===steps-1) line(0,0,bx,by,3,'#ffd584');
+    line(x,y,bx,by,2.5,'#fff8cb');
+    line(x*.86,y*.86,bx*.86,by*.86,2,color);
+    if (i%2) line(x*.63,y*.63,bx*.63,by*.63,3,'#ffc479');
+  }
+  line(-7,0,13,0,5,'#39141c');
+  glow(9,0,17,color+'d0');
+}
+function fanSweep(u,dir,color,finish) {
+  const r=finish?fansSpec.finishRange:fansSpec.range;
+  ctx.scale(dir,finish ? -1:1);
+  const start=-1.2+u*.9,tip=Math.min(1.18,-.12+u*5.2);
+  ctx.scale(1,.61);
+  for(let i=0;i<4;i++){
+    const edge=r*(1-.061*i);
+    ctx.beginPath();
+    ctx.arc(0,0,edge,start,tip);
+    ctx.arc(0,0,edge-(i?5:13),tip,start,true);
+    ctx.fillStyle=i===0?'#fff7c2':i%2?color:'#ff9938';ctx.fill();
+  }
+  for(let i=0;i<14;i++){
+    const a=start+(tip-start)*i/14;
+    const dist=r*(.83+.09*Math.sin(11*i)+u*.42);
+    ctx.fillStyle=i%2?color:'#ffe5c0';
+    ctx.beginPath();
+    ctx.ellipse(Math.cos(a)*dist,Math.sin(a)*dist,3,9,a+i+5*u,0,TAU);ctx.fill();
+  }
+}
+function stoneShard(x,y,w,h,color) {
+  // Three facets share an incandescent seam.
+  ctx.beginPath();ctx.moveTo(x-w,y);ctx.lineTo(x-w*.6,y-h*.62);ctx.lineTo(x+w*.5,y-h);
+  ctx.lineTo(x+w,y-h*.48);ctx.lineTo(x+w*.76,y);ctx.closePath();
+  ctx.fillStyle='#0d3732';ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=3;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x-w*.6,y-h*.62);ctx.lineTo(x+w*.5,y-h);
+  ctx.lineTo(x+w*.2,y-h*.42);ctx.lineTo(x-1,y);ctx.closePath();
+  ctx.fillStyle='#36ab87';ctx.fill();
+  line(x+w*.2,y-h*.42,x+w*.5,y-h,3,'#d8fff2');
+}
+function jadeRidge(r,color) {
+  const {height,radius}=ridgeSpec;
+  ctx.save();
+  ctx.translate(r.x,floorY);ctx.scale(r.dir,1);
+  glow(0,-18,103,color+'99');
+  const beat=r.elapsed*26;
+  line(-radius,1,radius,1,5,'#ffffff');
+  for (let i=0;i<4;i++) {
+    const x=radius*(.64-i*.46);
+    const h=height*(.63+.32*Math.sin(beat+i*1.72));
+    stoneShard(x,0,16,h,color);
+  }
+  for(let i=0;i<12;i++) {
+    const u=(beat*.24+i*.37)%1;
+    const y=-9-148*u*(1-u)-i%4*9;
+    ctx.fillStyle=i%3?color:'#ffffff';ctx.fillRect(31-u*120,y,3+i%4,4);
+  }
+  ctx.restore();
+}
+function rockSpray(u,color,impact) {
+  const width=impact?153:92;
+  glow(0,-14,width,color+'91');
+  for (let i=-5;i<=5;i++) {
+    const x=width*(i/5)*(.22+u);
+    const y=Math.min(0,(-510+Math.abs(i)*48)*u+508*u*u);
+    const w=(1-u)*(i%2?10:6);
+    stoneShard(x,y,w,w*1.7,color);
+  }
+}
 function blade(p,frame,angle,color) {
   const [x,y]=hands[p.hero.id][frame];
   ctx.save();
@@ -343,6 +442,21 @@ function blade(p,frame,angle,color) {
     ctx.restore();
   }
   ctx.lineCap='round';
+  if (p.hero.ability==='fans') {
+    paperFan(p,color);
+    ctx.restore();
+    return;
+  }
+  if (p.hero.ability==='ridge') {
+    const u=p.action==='special' && !p.struck ? clamp(p.time/ridgeSpec.wind,0,1):0;
+    if (u || moves[p.action]) {
+      glow(0,0,22+u*36,color+'9f');
+      ctx.beginPath();ctx.arc(0,0,14+12*u,0,TAU);
+      ctx.strokeStyle=color;ctx.lineWidth=1.7;ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
   line(-14,0,15,0,7,'#080c19');
   line(-13,0,14,0,3,'#9ba2ae');
   line(-8,0,5,0,5,'#20252e');
@@ -531,7 +645,11 @@ function particles(effect) {
   ctx.save();
   ctx.translate(x,floorY-y);
   ctx.globalAlpha=1-u;
-  if (type==='geyser') {
+  if (type==='fanOpen' || type==='fanFinish') {
+    fanSweep(u,effect.dir,color,type==='fanFinish');
+  } else if (type==='ridgeBreak' || type==='ridgeLaunch') {
+    rockSpray(u,color,type==='ridgeBreak');
+  } else if (type==='geyser') {
     waterBurst(u,color);
   } else if (type==='aegis' || type==='sunburst' || type==='catch') {
     sunWave(u,color,type);
@@ -1030,7 +1148,7 @@ function fightLens(match,portrait) {
   const [a,b]=match.f;
   let left=Math.min(a.x,b.x)-120,right=Math.max(a.x,b.x)+120;
   for (const p of match.f) {
-    const object=p.crescent||p.beacon;
+    const object=p.crescent||p.beacon||p.ridge;
     if (object) {
       left=Math.min(left,object.x-74);
       right=Math.max(right,object.x+74);
@@ -1073,6 +1191,18 @@ function drawMatch(match,shake,portrait=false) {
   ctx.fillRect(-10,-10,1300,740);
   if (stage.id!=='wharf') weather(stage.id,match.clock,dx);
   for (const p of match.f) {
+    if (p.hero.ability==='ridge' && p.action==='special' && !p.struck) {
+      const u=clamp(p.time/ridgeSpec.wind,0,1);
+      const color=p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color;
+      const start=p.x+p.dir*ridgeSpec.offset;
+      const end=clamp(p.x+p.dir*ridgeSpec.reach,0,1280);
+      line(start,floorY,end,floorY,3,color+'ac');
+      for(let i=0;i<5;i++) {
+        const x=start+(end-start)*((i+u)/5);
+        line(x-p.dir*10,floorY-17,x,floorY-10,3,color);
+        line(x-p.dir*10,floorY-3,x,floorY-10,3,color);
+      }
+    }
     if (p.geyserX!=null && !p.struck)
       waterTell(p,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
     if (p.hero.ability==='thunder' && p.action==='special' && !p.struck)
@@ -1084,6 +1214,7 @@ function drawMatch(match,shake,portrait=false) {
   for (const p of match.f) {
     if (p.hero.ability==='aegis' && p.action==='special' && !p.struck)
       sunShield(p,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
+    if (p.ridge) jadeRidge(p.ridge,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
     if (p.crescent) flyingCrescent(p.crescent,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
     if (p.beacon) drawBeacon(p,p.side && match.ids[0]===match.ids[1]);
   }
