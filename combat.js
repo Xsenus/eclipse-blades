@@ -1444,9 +1444,9 @@ class Match {
     this.advanceProjectiles(dt,'thorn',thornSpec);
     this.advancePhantoms(dt);
     this.advanceBeacons(dt);
-    this.advanceSand(dt);
     this.advanceHarpoons(dt);
     this.advanceMines(dt);
+    this.advanceSand(dt);
     if (this.practice) {
       // A hit or parry already settled the attempt. Count a whiff or interruption once.
       if (b.parryAttempt && (b.struck || b.action!=='heavy')) {

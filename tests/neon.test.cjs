@@ -190,6 +190,27 @@ test('Блок, парирование, рывок и щит гасят мину
   }
 });
 
+test('Мина и гарпун снимают метку Веи до взрыва даже на последнем шаге',()=>{
+  // At this range the mine takes 99 ticks and the harpoon 46. The mark expires on tick 217.
+  for (const [hero,deadline] of [[volt,118],[id('siv'),171]]) {
+    for (const [tick,blocked] of [[deadline-1,false],[deadline,false],[deadline+1,false],[deadline,true]]) {
+      const m=duel([id('veya'),hero],240);
+      m.f[0].energy=m.f[1].energy=60;
+      step(m,1,special);
+      step(m,tick-1);
+      assert.ok(m.f[1].sandTime>0);
+      const response=blocked?guard:{};
+      step(m,1,response,special);
+      step(m,230-tick,response);
+      const clean=tick<=deadline && !blocked;
+      assert.equal(m.f[1].hp,clean?88:72);
+      assert.equal(m.stats[1].cleanses,Number(clean));
+      assert.equal(m.stats[0].bursts,Number(!clean));
+      assert.equal(m.sounds.includes('sandBurst'),!clean);
+    }
+  }
+});
+
 test('Пауза задерживает взведение и истечение. Мину нельзя заменить, пока она активна',()=>{
   const m=start(volt,550);
   const [p,o]=m.f;
