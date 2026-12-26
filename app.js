@@ -32,6 +32,7 @@ const icons={
   survival:'<path d="M6 3h12v5c0 5-3 7-6 7s-6-2-6-7zM6 5H2v2q0 5 6 5m10-7h4v2q0 5-6 5m-4 3v5m-5 1h10"/>',
   duel:'<path d="M3 3l4 1 11 12-2 2L4 7zM14 19l5-5m-2 3 4 4M14 8l3-4 4-1-1 4-4 4M5 14l5 5m-3-2-4 4m3-5 3-3"/>',
   versus:'<circle cx="9" cy="8" r="3.4"/><path d="M2 20v-2q0-5 7-5t7 5v2m-1-15q5 0 4 4-.4 2-3 2m2 3q4 1 4 5v1"/>',
+  reset:'<path d="M4 11a8.2 8.2 0 1 1 2 7M4 5v6h6"/>',
   training:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>',
   arrow:'<path d="m9 5 7 7-7 7"/>',
   back:'<path d="M21 12H3m7-7-7 7 7 7"/>',
@@ -76,7 +77,10 @@ function clearInput() {
   resetStick();
   fingers.clear();
   heldKeys.clear();
-  for (const p of match?.f||[]) p.buffer='';
+  for (const p of match?.f||[]) {
+    p.buffer='';
+    if (!p.side || match.mode==='versus') p.tempoDown=false;
+  }
   document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'));
 }
 let portraitTimer,fighterTimer;
@@ -200,8 +204,15 @@ function editLayout() {
 }
 // After captured drags Chromium may suppress the next synthetic click.
 game.addEventListener('touchend',event=>{
-  const button=event.target.closest('.layout [data-do],.battleTools [data-do=pause]');
-  if (!button || event.touches.length) return;
+  // Pad actions are already handled by pointer events. A synthetic click
+  // after a pause can otherwise land on the newly opened menu underneath.
+  if (event.target.closest('#pads')) {
+    event.preventDefault();
+    return;
+  }
+  const button=event.target.closest('.layout [data-do],.battleTools [data-do=pause],.sparBar [data-do]');
+  // Allow a second thumb to use the sparring controls during a held action.
+  if (!button || (event.touches.length && !button.closest('.sparBar'))) return;
   event.preventDefault();
   const {clientX,clientY}=event.changedTouches[0];
   if (button.contains(document.elementFromPoint(clientX,clientY))) button.click();
@@ -277,13 +288,80 @@ function settings() {
 function pause() {
   if (view!=='fight' || match.done) return;
   const restart=mode==='survival'?btn('run','Новая серия'):btn('retry','Начать заново');
-  const extra=match.practice ? btn('exercises','Упражнения') : mode==='storm' ? btn('storm','К уровням') : '';
+  const extra=match.practice ? btn('sparring','Спарринг')+btn('exercises','Упражнения') : mode==='storm' ? btn('storm','К уровням') : '';
   panel('pause','Пауза',`${btn('close','Продолжить',true,'story')}${restart}${extra}${btn('controls','Управление')}${btn('settings','Настройки')}${btn('home','Главное меню')}`);
 }
 function exercises() {
-  previousDialog=dialog;
+  if (dialog!=='sparring') previousDialog=dialog;
   panel('exercises','Упражнения',btn('parry','Парирование · 3 из 5',true)+
-    btn('series','Два быстрых удара')+btn('free','Свободный бой')+btn('retry','Все уроки'));
+    btn('series','Два быстрых удара')+btn('sparring','Спарринг')+btn('free','Свободный бой')+btn('retry','Все уроки'));
+}
+const sparModes={
+  idle:['training','Стоит','Без защиты'],
+  block:['block','Блок','Держит защиту'],
+  jump:['jump','Прыжки','Прыгает на месте'],
+  light:['light','Быстрый','Повторяет удар'],
+  heavy:['heavy','Тяжёлый','Для парирования'],
+  ai:['duel','Бой с ИИ']
+};
+const sparDistances={near:160,far:540};
+let sparDraft;
+function sparringMenu() {
+  const {sparMode='idle',sparRange='near'}=match;
+  sparDraft={from:dialog,sparMode,sparRange};
+  const options=Object.entries(sparModes).map(([id,[image,title,tip]])=>
+    `<button data-do="sparMode:${id}" aria-pressed="${id===sparMode}">
+      ${icon(image)}<strong>${title}</strong><small>${tip || levels[match.level]}</small>
+    </button>`).join('');
+  panel('sparring','Спарринг',`
+    <div class="sparModes" role="group" aria-label="Поведение соперника">${options}</div>
+    <div class="sparRange" role="group" aria-label="Начальная дистанция">
+      <span>Дистанция</span>
+      <button data-do="sparRange:near" aria-pressed="${sparRange==='near'}">Вблизи</button>
+      <button data-do="sparRange:far" aria-pressed="${sparRange==='far'}">Издали</button>
+    </div>
+    ${btn('sparStart',match.drill==='sparring'?'Применить':'Начать спарринг',true,'story')}`);
+}
+function sparChoice(key,value) {
+  sparDraft[key]=value;
+  for (const button of overlay.querySelectorAll('[data-do^="'+key+':"]')) {
+    button.setAttribute('aria-pressed',button.dataset.do===key+':'+value);
+  }
+}
+function startSparring(reset=false) {
+  clearInput();
+  delete match.resumeLesson;
+  if (!reset) {
+    reset=match.drill!=='sparring' || match.sparRange!==sparDraft.sparRange;
+    match.sparMode=sparDraft.sparMode;
+    match.sparRange=sparDraft.sparRange;
+  }
+  if (reset) {
+    // Keep the arena, art, clock and selected behaviour. Clear active moves,
+    // stun, projectiles and effects together, through the normal round reset.
+    match.startDrill('sparring',true);
+    const half=sparDistances[match.sparRange]/2;
+    match.f[0].x=640-half;
+    match.f[1].x=640+half;
+    match.f[1].energy=100;
+  } else {
+    // Switching the dummy alone preserves both positions and the player's charge.
+    match.drillTime=0;
+    match.f[1].think=0;
+    match.f[1].intent={};
+  }
+  if (dialog) closeDialog();
+  showLesson();
+  drawFight();
+}
+function sparBar() {
+  const [image,title]=sparModes[match.sparMode];
+  return `<button data-do="sparSettings" aria-label="Соперник: ${title}. Настроить спарринг" title="Настроить спарринг">
+    ${icon(image)}${title}${icon('arrow')}</button>
+    <div class="sparTools">
+      <button data-do="sparEnergy" title="Полная энергия" aria-label="Восстановить энергию">${icon('special')}100</button>
+      <button data-do="sparReset" title="Сбросить позиции и восстановить силы">${icon('reset')}Сброс</button>
+    </div>`;
 }
 function wharfUnlocked() {
   const required=chapters.findIndex(c=>c.id===wharfChapter.after);
@@ -417,8 +495,8 @@ function playTrial(i) {
   arena=arenaIndex(t.stage);
   launch();
 }
-const gridRows=items=>items.length>8 ? 3:2;
-// A full grid keeps its random choice in the header, without a fourth row.
+const gridRows=items=>items.length>18 ? 4:items.length>8 ? 3:2;
+// A full grid keeps its random choice in the header, without a partial last row.
 function randomTool(items,kind) {
   return items.length%gridRows(items)===0 ?
     roundBtn('shuffle:'+kind,kind==='hero'?'Случайный боец':'Случайная арена','shuffle'):'';
@@ -473,7 +551,10 @@ function fighterArtKeys() {
   });
 }
 function keepArt(keys) {
-  for (const key in art) if (!keys.has(key)) delete art[key];
+  for (const key in art) if (!keys.has(key)) {
+    art[key].close?.();
+    delete art[key];
+  }
 }
 function stages() {
   // Remember only the sizes of loaded thumbnails. No extra fetch or retained DOM.
@@ -592,6 +673,12 @@ let combatPads=[];
 function updatePadCues(pad,i) {
   const p=match.f[i];
   const rooted=p.rootTime>0;
+  const beat=p.tempoReady?1:p.tempoQueued && !p.struck?2:0;
+  if (beat!==pad.beat) {
+    pad.special.classList.toggle('repeat',beat===1);
+    pad.special.classList.toggle('confirmed',beat===2);
+    pad.beat=beat;
+  }
   const charge=p.hammerCharged && !p.struck ? 12:
     p.hammerHold ? Math.min(11,Math.floor(12*p.time/hammerSpec.hold)):0;
   if (rooted!==pad.rooted) {
@@ -648,21 +735,21 @@ async function launch() {
     await Promise.all(Array.from(sprites,key=>loadArt(key).decode()));
   } catch {
     if (token===loadToken) {
-      for (const key in art) if (!ready(art[key])) delete art[key];
+      keepArt(new Set(Object.keys(art).filter(key=>ready(art[key]))));
       panel('error','Ошибка загрузки',btn('battle','Повторить',true)+btn('home','Главное меню'),false);
     }
     return;
   }
   if (loadToken!==token) return;
   saveChapter(true);
-  match=new Match(mode,ids,arena,save.level,sound,mode==='survival'?run:null);
-  if (mode==='storm') match.trial=route.stages[trialIndex];
+  const trial=mode==='storm'?route.stages[trialIndex]:null;
+  match=new Match(mode,ids,arena,save.level,sound,mode==='survival'?run:null,trial);
   change('fight',`<div class="battleTools">${roundBtn('pause','Пауза','pause')}</div>${duelBanner()}
     ${mode==='training'?'<div class="lesson"></div>':''}
     ${mode==='storm'?`<div class="trialGoal"><span>${icon('star')}${match.trial.goal}</span><p>${match.trial.hint}</p></div>`:''}
     <div id="pads" class="${mode==='versus'?'double':''}">${pad(0)}${mode==='versus'?pad(1):''}</div>`,arenas[arena].art);
   combatPads=Array.from(screenEl.querySelectorAll('.pad'),el=>({
-    el,special:el.querySelector('.special'),charge:0,rooted:false
+    el,special:el.querySelector('.special'),charge:0,rooted:false,beat:0
   }));
   adjustResolution(0);
   drawFight();
@@ -718,6 +805,10 @@ function results() {
     ${story ? btn('campaign','К главам'):btn('select','Выбрать бойцов')}${btn('home','Главное меню')}`,false);
 }
 function dismiss() {
+  if (dialog==='sparring') {
+    if (sparDraft.from==='exercises') return exercises();
+    if (sparDraft.from==='pause') return pause();
+  }
   if (dialog==='layout') return finishLayout(false);
   if (['error','result'].includes(dialog)) return;
   if (['controls','settings','exercises'].includes(dialog) && previousDialog==='pause') pause();
@@ -791,6 +882,16 @@ function activate(command) {
       if (mode==='survival') $('.rules strong').textContent='Рекорд · '+save.records[save.level];
       break;
     case 'exercises': exercises(); break;
+    case 'sparring':
+    case 'sparSettings': sparringMenu(); break;
+    case 'sparMode':
+    case 'sparRange': sparChoice(action,index); break;
+    case 'sparStart': startSparring(); break;
+    case 'sparReset': startSparring(true); break;
+    case 'sparEnergy':
+      match.f[0].energy=100;
+      drawFight();
+      break;
     case 'resumeLesson':
       match.startDrill(null);
       match.lesson=match.resumeLesson;
@@ -876,6 +977,9 @@ game.addEventListener('input',event=>{
 function keyState(side,action,down) {
   if (!down && (heldKeys.has(mappings[side][actions.indexOf(action)]) ||
       Array.from(fingers.values()).some(pair=>pair[0]===side && pair.includes(action)))) return;
+  // A release and the next press can fall between two simulation ticks.
+  // Only release the latch after the last finger or key has let go.
+  if (!down && action==='special') match.f[side].tempoDown=false;
   inputs[side][action]=down;
   if (down && match.intro<=0 && match.outro<=0) taps[side][action]=true;
   const button=$('[data-side="'+side+'"][data-control="'+action+'"]');
@@ -1143,13 +1247,17 @@ function embers(t) {
 function showLesson() {
   const lesson=$('.lesson');
   const index=match.lesson;
-  const key=[index,match.drill,match.tries,match.seriesStage].join('-');
+  const key=[index,match.drill,match.tries,match.seriesStage,match.sparMode].join('-');
   if (lesson.dataset.step===key) return;
   lesson.dataset.step=key;
   const step=lessons[index];
-  if (step) {
+  lesson.classList.toggle('sparBar',match.drill==='sparring');
+  if (match.drill==='sparring') lesson.innerHTML=sparBar();
+  else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    lesson.innerHTML=`<b>${index+1}/${lessons.length}</b>${keys}<span>${step.text}</span>`;
+    const repeat=step.goal==='power' && match.f[0].hero.ability==='tempo';
+    const text=repeat?'Нажми ещё раз на ×2':step.text;
+    lesson.innerHTML=`<b>${index+1}/${lessons.length}</b>${keys}<span>${text}</span>`;
     if (lesson.dataset.goal==='parry' && step.goal==='power') {
       panel('challenge','Парирование',`<p>Точно в цель! Сможешь отразить три удара из пяти?</p>
         ${btn('parry','Пройти испытание',true)}${btn('close','К следующему уроку')}`,false);

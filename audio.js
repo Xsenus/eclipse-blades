@@ -120,6 +120,44 @@ function sound(name) {
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
       break;
+    case 'tempoWind':
+      tone('noise',290,2900,.25,.33,0,-.2,.085);
+      tone('triangle',159,543,.28,.115);
+      break;
+    case 'tempoCue':
+      tone('sine',1240,1410,.15,.16);
+      tone('sine',2320,2690,.093,.09,.014);
+      break;
+    case 'tempoCut':
+    case 'tempoFinish':
+      tone('noise',4800,710,.24,.31,0,.14);
+      tone('triangle',1084,130,.16,.12);
+      if (name==='tempoFinish') {
+        tone('noise',1670,182,.34,.33,.036,-.14);
+        tone('triangle',136,42,.32,.17);
+      }
+      break;
+    case 'sandWind':
+      tone('noise',4500,980,.33,.29,0,0,.09);
+      tone('sine',348,772,.28,.102);
+      break;
+    case 'sandCast':
+      tone('noise',2210,140,.24,.27);
+      tone('triangle',720,98,.21,.127);
+      break;
+    case 'sandMark':
+      tone('sine',1581,1430,.42,.098);
+      tone('sine',2240,2236,.18,.061,.06);
+      break;
+    case 'sandCleanse':
+      tone('noise',440,3600,.16,.34);
+      tone('sine',1140,2650,.2,.1);
+      break;
+    case 'sandBurst':
+      tone('noise',3780,210,.39,.39);
+      tone('triangle',167,29,.31,.22);
+      tone('sine',1388,820,.24,.09,.05);
+      break;
     case 'hammerWind':
       tone('noise',240,1100,.31,.27,0,0,.06);
       tone('triangle',78,143,.29,.16);

@@ -12,6 +12,10 @@ const phantomSpec={wind:.3, end:.56, retreat:165, delay:.4, range:540, height:13
 const hammerSpec={wind:.4, end:.86, hold:.3, radius:260, height:100, damage:18, push:340, launch:250};
 const hotHammerSpec={wind:.7, end:1.16, radius:335, height:125, damage:29, push:580, launch:480, breaker:true};
 const thornSpec={wind:.275, end:.68, offset:84, speed:1200, reach:900, radius:36, y:94, height:106, damage:16, push:0, stun:0, root:1.05};
+const tempoSpec={wind:.3, open:.4, close:.85, end:.95, range:300, height:152, damage:12, push:95, stun:.16};
+const tempoFinish={wind:1, end:1.35, range:500, height:152, damage:18, push:430, launch:250};
+const hourglassSpec={wind:.4, end:.85, range:440, height:168, damage:12, push:80, stun:.19, delay:1.35};
+const sandBurst={damage:16, push:240, launch:210};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -63,7 +67,13 @@ const heroes = [
     special:'Горн', skill:'Касание — удар вокруг себя. Удерживай 0,3 с, чтобы пробить блок. От раскалённого молота спасут прыжок или парирование.' },
   { id:'iva', portrait:'p16', sheet:'f16', ability:'thorn', aiRange:thornSpec.reach+thornSpec.radius,
     name:'Ива', title:'Лесная лучница', color:'#83ff9c', speed:363, power:.94,
-    special:'Шиповник', skill:'Перепрыгни стрелу или поставь блок. При попадании лозы удержат на месте, но можно бить и защищаться.' }
+    special:'Шиповник', skill:'Перепрыгни стрелу или поставь блок. При попадании лозы удержат на месте, но можно бить и защищаться.' },
+  { id:'zar', portrait:'p17', sheet:'f17', ability:'tempo', aiRange:tempoFinish.range,
+    name:'Зар', title:'Клинок пустыни', color:'#ffbe45', speed:345, power:1,
+    special:'Второй такт', skill:'Отпусти молнию и нажми ещё раз на вспышке. Второй удар достаёт дальше. От обоих спасает блок.' },
+  { id:'veya', portrait:'p18', sheet:'f18', ability:'hourglass', aiRange:hourglassSpec.range,
+    name:'Вея', title:'Хранительница часов', color:'#cb94ff', speed:321, power:1,
+    special:'Пески времени', skill:'Блок защищает от метки. Если она появилась, ударь Вею за 1,35 с или сделай рывок в миг взрыва.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -82,7 +92,9 @@ const arenas = [
   {id:'clouds', name:'Облачный порт', art:'a13', thumb:'thumbs/a13'},
   {id:'prism', name:'Грот эха', art:'a14', thumb:'thumbs/a14'},
   {id:'caldera', name:'Сердце горы', art:'a15', thumb:'thumbs/a15'},
-  {id:'grove', name:'Звёздная роща', art:'a16', thumb:'thumbs/a16'}
+  {id:'grove', name:'Звёздная роща', art:'a16', thumb:'thumbs/a16'},
+  {id:'sungate', name:'Врата солнца', art:'a17', thumb:'thumbs/a17'},
+  {id:'clocktower', name:'Башня часов', art:'a18', thumb:'thumbs/a18'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
@@ -143,12 +155,25 @@ const emberLevels=[
     hint:'Вблизи выстрели и зажми тяжёлый удар.',
     goal:'Ударь врага в лозах',report:m=>'Удары по связанной цели · '+m.stats[0].boundHits,earned:m=>m.stats[0].boundHits>0}
 ];
+const sandsLevels=[
+  {id:'rhythm',title:'Двойной взмах',player:'zar',enemy:'vespa',stage:'sungate',
+    hint:'Нажми молнию ещё раз при знаке ×2.',
+    goal:'Попади вторым взмахом',report:m=>'Вторые удары · '+m.stats[0].tempoFinish,earned:m=>m.stats[0].tempoFinish>0},
+  {id:'grains',title:'Последняя песчинка',player:'veya',enemy:'zar',stage:'clocktower',
+    hint:'Поставь метку и отойди от клинка.',
+    goal:'Дождись взрыва метки',report:m=>'Попадания взрывом · '+m.stats[0].bursts,earned:m=>m.stats[0].bursts>0},
+  {id:'escape',title:'Сбить отсчёт',player:'zar',enemy:'veya',stage:'clocktower',
+    openingCast:true,startGap:175,
+    hint:'Дай Вее поставить метку и сразу бей.',
+    goal:'Сними метку ударом',report:m=>'Снятые метки · '+m.stats[0].cleanses,earned:m=>m.stats[0].cleanses>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
   {id:'masks',title:'Бал масок',short:'Маски',stages:maskLevels},
   {id:'sky',title:'Осколки неба',short:'Небо',stages:skyLevels},
-  {id:'ember',title:'Пепел и цветы',short:'Пепел',stages:emberLevels}
+  {id:'ember',title:'Пепел и цветы',short:'Пепел',stages:emberLevels},
+  {id:'sands',title:'Пески времени',short:'Пески',stages:sandsLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},

@@ -11,15 +11,19 @@ const moves = {
   bolt:   { damage:8, push:70, speed:830, radius:54 }
 };
 const specialTimings={thunder:thunderSpec,geyser:geyserSpec,aegis:aegisSpec,fans:fansSpec,ridge:ridgeSpec,
-  dive:diveSpec,phantom:phantomSpec,forgeHammer:hammerSpec,thorn:thornSpec};
+  dive:diveSpec,phantom:phantomSpec,forgeHammer:hammerSpec,thorn:thornSpec,tempo:tempoSpec,hourglass:hourglassSpec};
 const windSounds={quake:'iceWind',thunder:'thunderWind',crescent:'windCast',geyser:'geyserWind',aegis:'aegisWind',
-  fans:'fanWind',ridge:'ridgeWind',dive:'diveLift',phantom:'phantomStep',forgeHammer:'hammerWind',thorn:'thornDraw'};
+  fans:'fanWind',ridge:'ridgeWind',dive:'diveLift',phantom:'phantomStep',forgeHammer:'hammerWind',thorn:'thornDraw',
+  tempo:'tempoWind',hourglass:'sandWind'};
 const fanFinish={...fansSpec,wind:fansSpec.second,range:fansSpec.finishRange,damage:fansSpec.finishDamage,
   push:490,launch:240,stun:.24};
 const fanStart=.1,fanSpeed=fansSpec.advance/(fansSpec.wind-fanStart);
+// The 120th step can stop a fraction below 1 s. Keep older attacks' timings intact.
+const attackTime=(p,attack)=>attack===tempoSpec || attack===tempoFinish || attack===hourglassSpec ? p.time+1e-9:p.time;
 function attackFor(p) {
   if (p.action!=='special') return moves[p.action];
   if (p.hammerCharged) return hotHammerSpec;
+  if (p.tempoQueued) return tempoFinish;
   return p.fanPhase ? fanFinish:specialTimings[p.hero.ability] || moves.special;
 }
 function projectileArrival(p,r,spec) {
@@ -61,11 +65,12 @@ function fighter(id,side) {
     stun:0, buffer:'', bufferTime:0, bufferHeading:0, chain:0, chainTime:0, flash:0, shield:0, geyserX:null, caught:false,
     think:0, intent:{}, invincible:0, heading:0, label:'', labelTime:0, lastBlock:0, fanPhase:0, ridge:null,
     dive:null, phantomX:null, phantom:null, thorn:null, rootTime:0,
-    hammerHold:false, hammerCharged:false, hammerLatched:false
+    hammerHold:false, hammerCharged:false, hammerLatched:false,
+    tempoPhase:0, tempoReady:false, tempoQueued:false, tempoDown:false, tempoAt:null, sandTime:0
   };
 }
 class Match {
-  constructor(mode, ids, arena, level, sound, run=null) {
+  constructor(mode, ids, arena, level, sound, run=null, trial=null) {
     this.mode=mode;
     this.ids=ids;
     this.arena=arena;
@@ -75,6 +80,7 @@ class Match {
     this.wins=[0,0];
     this.round=run ? run.wins+1:1;
     this.checkpoint=run;
+    this.trial=trial;
     this.clock=0;
     this.lesson=0;
     this.targetWins=mode==='survival' || mode==='storm' ? 1:2;
@@ -85,11 +91,17 @@ class Match {
     this.time=this.mode==='storm' ? stormRules.time:75;
     if (this.mode==='storm') {
       for (const p of this.f) p.energy=stormRules.energy;
+      const gap=this.trial?.startGap;
+      if (gap) {
+        this.f[0].x=640-gap/2;
+        this.f[1].x=640+gap/2;
+      }
     }
     // A draw replays the trial. Only actions in the winning round count.
     if (!this.stats || this.mode==='storm') {
       this.stats=this.ids.map(()=>({hits:0, best:0, parries:0, specials:0, catches:0, geysers:0,
-        fans:0, ridges:0, dives:0, phantoms:0, dodges:0, hammers:0, charged:0, roots:0, boundHits:0}));
+        fans:0, ridges:0, dives:0, phantoms:0, dodges:0, hammers:0, charged:0, roots:0, boundHits:0,
+        tempoFinish:0, marks:0, bursts:0, cleanses:0}));
     }
     this.freeze=0;
     this.shake=0;
@@ -127,6 +139,9 @@ class Match {
       p.dive=null;
       p.phantomX=null;
       p.hammerHold=p.hammerCharged=false;
+      p.tempoPhase=0;
+      p.tempoReady=p.tempoQueued=false;
+      p.tempoAt=null;
     }
     p.action=action;
     p.dodgeReady=action==='dash';
@@ -206,6 +221,10 @@ class Match {
     if (!this.goal || this.goal==='walk') return {};
     const distance=Math.abs(o.x-p.x);
     if (this.goal==='power' && o.hero.ability==='geyser') return {};
+    if (this.goal==='power' && ['tempo','hourglass'].includes(o.hero.ability)) {
+      if (o.action==='special' || distance<=270) return {};
+      return o.x<p.x ? {left:true}:{right:true};
+    }
     if (this.goal==='power' && o.hero.ability==='beacon') {
       const target=beaconX(o.x,Math.sign(p.x-o.x));
       if (o.beacon || o.action==='special' || Math.abs(p.x-target)<4) return {};
@@ -257,11 +276,42 @@ class Match {
     return (p.x-o.x)*o.dir>=0 && d<=attack.range+140*(attack.wind-o.time) &&
       Math.abs(p.y-o.y)<(o.action==='air'?216:152);
   }
+  sparring(p,o,dt) {
+    const action=this.sparMode;
+    if (action==='block') {
+      // This dummy always guards, even during the first parry window.
+      if (p.action!=='block') p.lastBlock=parryWindow;
+      return {block:true};
+    }
+    if (!['jump','light','heavy'].includes(action) || p.stun>0 || p.y || attackFor(p)) return {};
+    if (action!=='jump' && Math.abs(p.x-o.x)>180) return o.x<p.x ? {left:true}:{right:true};
+    this.drillTime+=dt;
+    const delay=action==='jump' ? .55 : action==='light' ? .9 : 1.25;
+    if (this.drillTime<delay) return {};
+    this.drillTime=0;
+    return {[action]:true};
+  }
   ai(p,o,dt,random=Math.random) {
-    if (this.practice) return this.trainer(p,o,dt);
+    if (this.practice) {
+      if (this.drill!=='sparring') return this.trainer(p,o,dt);
+      if (this.sparMode!=='ai') return this.sparring(p,o,dt);
+    }
+    // In the cleanse lesson, demonstrate the mark at the start and leave
+    // room for a counter. Subsequent decisions use the selected difficulty.
+    if (this.trial?.openingCast && this.time>stormRules.time-1.15) {
+      return {special:this.time>stormRules.time-.025};
+    }
     p.think-=dt;
     // A tap must stay a tap even when the AI's next decision is far away.
     if (p.hammerHold) return p.chargePlan ? {special:true}:{};
+    if (p.hero.ability==='tempo' && p.action==='special') {
+      // Commit once, release the initial press and tap again on the chosen beat.
+      if (p.tempoAt==null) {
+        const follow=Math.abs(o.x-p.x)>tempoSpec.range || random()<[.55,.78,.94][this.level];
+        p.tempoAt=follow ? .48+.26*random():Infinity;
+      }
+      return p.tempoReady && p.time>=p.tempoAt ? {special:true}:{};
+    }
     if (p.think>0) return p.intent;
     const level=this.level;
     const d=Math.abs(o.x-p.x);
@@ -269,6 +319,7 @@ class Match {
     const move=dir=>dir===1 ? 'right':'left';
     const intent={};
     const placing=p.hero.ability==='beacon';
+    const tempo=p.hero.ability==='tempo';
     const mark=o.dive?.x??o.geyserX;
     const zone=o.dive ? diveSpec:geyserSpec;
     const marked=mark!=null && !o.struck;
@@ -288,6 +339,9 @@ class Match {
       p.hero.ability==='aegis' ? (d<=aegisSpec.range && !attackFor(o) && !o.beacon &&
         !o.crescent && !o.ridge && !o.phantom && !o.thorn && !this.bolts.length ? .16:0) :
       p.hero.ability==='forgeHammer' ? (o.action==='block' ? .88:.52) :
+      tempo ? (o.action==='block' || d<=moves.light.range || d>420 || o.y>tempoSpec.height ? 0 :
+        d<=tempoSpec.range ? .54:.31) :
+      p.hero.ability==='hourglass' ? (d>230 ? .65:.27) :
       p.hero.ability==='thorn' ? (d>320 ? .69:.16) :
       p.hero.ability==='dive' ? (d>250 && d<=diveSpec.reach ? .7:.19) :
       p.hero.ability==='phantom' ? (d<=420 ? .67:.32) :
@@ -308,8 +362,19 @@ class Match {
     const hammer=o.action==='special' && o.hero.ability==='forgeHammer' && !o.struck &&
       !o.hammerHold && d<=attackFor(o).radius;
     const fans=o.action==='special' && o.hero.ability==='fans' && !o.struck && inFanReach(o,p);
+    const timed=o.action==='special' && (o.hero.ability==='tempo' || o.hero.ability==='hourglass');
+    // Schedule one decision near expiry without reacting to the player's inputs.
+    if (p.sandTime>.12) p.think=Math.min(p.think,p.sandTime-.12);
     if (counter && random()<[.25,.54,.8][level]) {
       intent.special=true;
+    } else if (p.sandTime && random()<[.34,.65,.87][level]) {
+      if (p.sandTime<=.12 && !p.cooldown && !p.rootTime) intent.dash=true;
+      else if (d<=moves.light.range) intent.light=true;
+      else intent[move(p.dir)]=true;
+    } else if (timed && !o.struck && this.ability(o,p).hit && random()<[.19,.48,.78][level]) {
+      if (level===2 && d<=moves.light.range && attackFor(o).wind-o.time>moves.light.wind+p.stun)
+        intent.light=true;
+      else intent.block=true;
     } else if (arrow<=.46 && !p.y && random()<[.2,.51,.78][level]) {
       if (arrow>.15 && level>0 && !p.rootTime) intent.jump=true;
       else intent.block=true;
@@ -345,10 +410,19 @@ class Match {
       else intent[move(Math.sign(p.x-o.beacon.x)||-p.dir)]=true;
     } else if (placing && d<185 && p.x>130 && p.x<1150 && random()<.48) {
       intent[move(-p.dir)]=true;
-    } else if (d<290 && moves[o.action] && !aegisOpen(o) && random()<[.15,.48,.78][level]) {
+    } else if (tempo && d<=moves.light.range && !aegisOpen(o) &&
+        (o.stun || (o.struck && attackFor(o)) || p.comboTime || o.action==='block') &&
+        random()<[.36,.57,.79][level]) {
+      // Punish recovery with a quick cut. Save the slow follow-up for open space.
+      if (o.action==='block') intent.heavy=true;
+      else intent.light=true;
+    } else if (!timed && d<290 && moves[o.action] && !aegisOpen(o) && random()<[.15,.48,.78][level]) {
       if (o.action==='heavy' && level>0) intent.jump=true;
       else intent.block=true;
-    } else if (p.energy>=60 && !p.crescent && !p.ridge && !p.phantom && !p.thorn && !rootedSpecial(p) && d<p.hero.aiRange &&
+    } else if (o.sandTime && d<360 && random()<[.23,.46,.7][level]) {
+      if (p.dir===1 ? p.x>115:p.x<1165) intent[move(-p.dir)]=true;
+      else intent.block=true;
+    } else if (p.energy>=60 && !o.sandTime && !p.crescent && !p.ridge && !p.phantom && !p.thorn && !rootedSpecial(p) && d<p.hero.aiRange &&
         (!placing || d>=beaconSpec.reach-beaconSpec.radius) && random()<specialChance) {
       intent.special=true;
       if (p.hero.ability==='forgeHammer') p.chargePlan=o.action==='block' || d>hammerSpec.radius || random()<.35;
@@ -388,7 +462,7 @@ class Match {
     }
     const blocking=o.action==='block' && !unblockable;
     const remote=attack===crescentSpec || attack===geyserSpec || attack===ridgeSpec ||
-      attack===phantomSpec || attack===thornSpec;
+      attack===phantomSpec || attack===thornSpec || attack===sandBurst;
     const detached=attack===moves.bolt || attack===beaconSpec || remote;
     const contact=remote ? o.x : (p.x+o.x)/2;
     if (blocking && o.time<parryWindow) {
@@ -465,6 +539,22 @@ class Match {
     if (attack===phantomSpec) stats.phantoms++;
     if (attack===hammerSpec || attack===hotHammerSpec) stats.hammers++;
     if (attack===hotHammerSpec) stats.charged++;
+    if (attack===tempoFinish) stats.tempoFinish++;
+    // Only a damaging hit on the caster, including a projectile, removes the mark.
+    if (p.sandTime) {
+      p.sandTime=0;
+      stats.cleanses++;
+      this.effect('sandCleanse',p);
+      this.sound('sandCleanse');
+    }
+    if (attack===hourglassSpec) {
+      stats.marks++;
+      o.sandTime=hourglassSpec.delay;
+      o.sandPlaced=this.clock;
+      this.effect('sandMark',o,p.hero.color);
+      this.sound('sandMark');
+    }
+    if (attack===sandBurst) stats.bursts++;
     if (o.rootTime && p.action!=='special' && moves[p.action]===attack) stats.boundHits++;
     if (attack===thornSpec) {
       stats.roots++;
@@ -475,7 +565,7 @@ class Match {
       this.sound('thornBind');
     }
     stats.best=Math.max(stats.best,p.chain);
-    if (p.side===0) {
+    if (p.side===0 && attack!==tempoSpec) {
       if (detached || p.action==='special') this.complete('power');
       else if (p.action==='third' && p.chain>=3) this.complete('combo');
       else if (attack.breaker && blocking) this.complete('break');
@@ -495,6 +585,14 @@ class Match {
     const strike={...moves.special};
     const plan={};
     switch (p.hero.ability) {
+      case 'tempo':
+      case 'hourglass': {
+        const attack=attackFor(p);
+        plan.slash=attack;
+        if ((o.x-p.x)*p.dir>0 && distance<=attack.range && Math.abs(o.y-p.y)<=attack.height)
+          plan.hit=attack;
+        return plan;
+      }
       case 'forgeHammer': {
         const hammer=attackFor(p);
         plan.hammer=hammer;
@@ -580,7 +678,13 @@ class Match {
     return plan;
   }
   cast(p,plan) {
-    if (plan.hammer) {
+    if (plan.slash) {
+      if (plan.slash===tempoSpec) p.tempoPhase=1;
+      if (plan.slash===tempoFinish) p.tempoPhase=2;
+      const name=plan.slash===hourglassSpec ? 'sandCast':p.tempoPhase===1 ? 'tempoCut':'tempoFinish';
+      this.effect(name,p);
+      this.sound(name);
+    } else if (plan.hammer) {
       p.y=p.vy=0;
       const name=plan.hammer===hotHammerSpec ? 'hammerBurst':'hammerSlam';
       this.effect(name,p,p.hero.color,p.x,0);
@@ -634,7 +738,7 @@ class Match {
       p.beacon={x:plan.anchor, placed:this.clock, elapsed:0, pulses:0};
       this.sound('moor');
     } else this.sound('power');
-    if (plan.fanPhase!==2) this.stats[p.side].specials++;
+    if (plan.fanPhase!==2 && plan.slash!==tempoFinish) this.stats[p.side].specials++;
     if (plan.volley) {
       for (let i=0;i<3;i++) this.bolts.push({p,x:p.x+p.dir*94,y:95+i*26,dir:p.dir,delay:i*.14});
     }
@@ -746,6 +850,23 @@ class Match {
     }
     for (const [owner,target] of bursts) this.hit(owner,target,beaconSpec);
   }
+  advanceSand(dt) {
+    // Resolve melee and projectiles first. A counter on the final tick still counts.
+    if (!this.f[0].sandTime && !this.f[1].sandTime) return;
+    for (const target of this.f) {
+      if (!target.sandTime || target.sandPlaced===this.clock) continue;
+      if (target.sandTime>dt+1e-9) {
+        target.sandTime-=dt;
+        continue;
+      }
+      target.sandTime=0;
+      const owner=this.f[1-target.side];
+      if (!target.hp || !owner.hp) continue;
+      this.effect('sandBurst',target,owner.hero.color);
+      this.sound('sandBurst');
+      this.hit(owner,target,sandBurst,true);
+    }
+  }
   startAttack(p,key,targetX=this.f[1-p.side].x) {
     if (key==='special') {
       p.energy-=60;
@@ -755,6 +876,7 @@ class Match {
       else if (p.hero.ability==='phantom') this.effect('phantomStep',p,p.hero.color,p.x,100);
       else if (p.hero.ability==='forgeHammer') this.effect('hammerWind',p);
       else if (p.hero.ability==='thorn') this.effect('thornDraw',p);
+      else if (p.hero.ability==='tempo' || p.hero.ability==='hourglass') this.effect(windSounds[p.hero.ability],p);
       else this.effect('charge',p);
     } else {
       if (p.y>0) key='air';
@@ -810,6 +932,23 @@ class Match {
       this.sound('diveTurn');
     }
   }
+  tempoPress(p,held) {
+    // Keep the edge latch through hitstop and recovery. A held button may
+    // neither arm the finish on entering the window nor pay for another cast.
+    const tap=!!held && !p.tempoDown;
+    p.tempoDown=!!held;
+    if (p.action!=='special') return tap;
+    if (p.tempoPhase===1 && !p.tempoQueued) {
+      const ready=p.time+1e-9>=tempoSpec.open && p.time<=tempoSpec.close+1e-9;
+      if (ready && !p.tempoReady) this.sound('tempoCue');
+      p.tempoReady=ready && !tap;
+      if (ready && tap) {
+        p.tempoQueued=true;
+        p.struck=false;
+      }
+    }
+    return false;
+  }
   control(p,o,input,dt,targetX=o.x) {
     for (const field of ['cooldown','stun','flash','shield','comboTime','chainTime','invincible','labelTime','bufferTime','lastBlock']) {
       p[field]=Math.max(0,p[field]-dt);
@@ -836,7 +975,8 @@ class Match {
     p.retreating=direction*p.dir<0;
     // Ignore movement presses during a bind, including the final buffer window.
     const keys=p.rootTime ? ['special','heavy','light']:['special','heavy','light','dash','jump'];
-    const pressed=keys.find(key=>input[key] && !(key==='special' && (p.hammerLatched || rootedSpecial(p))));
+    const skipTempo=p.hero.ability==='tempo' && !this.tempoPress(p,input.special);
+    const pressed=keys.find(key=>input[key] && !(key==='special' && (skipTempo || p.hammerLatched || rootedSpecial(p))));
     if (pressed) {
       p.buffer=pressed;
       p.bufferHeading=pressed==='dash' ? input.dashDirection||0:0;
@@ -872,7 +1012,7 @@ class Match {
       const cue=attack.wind-parryWindow;
       if (p.parryAttempt && p.time>=cue && o.action==='block' && o.time===0) p.parryAttempt.timedBlock=true;
       if (attack.breaker && p.time>=cue && p.time-dt<cue) this.sound('guardCue');
-      if (p.time<attack.end) return;
+      if (attackTime(p,attack)<attack.end) return;
     }
     p.dir=Math.sign(o.x-p.x)||p.dir;
     const key=p.buffer;
@@ -890,10 +1030,11 @@ class Match {
       this.set(p,'jump');
       this.sound('jump');
     } else if (['light','heavy','special'].includes(key)) {
-      if (key==='special' && (p.crescent || p.ridge || p.phantom || p.thorn || p.energy<60)) {
+      if (key==='special' && (p.crescent || p.ridge || p.phantom || p.thorn || o.sandTime || p.energy<60)) {
         if (p.action!=='idle') this.set(p,'idle');
         this.say(p,p.crescent ? 'СЕРП В ПОЛЁТЕ':p.ridge ? 'ВАЛ УЖЕ ИДЁТ':
-          p.phantom ? 'ДВОЙНИК УЖЕ В БОЮ':p.thorn ? 'СТРЕЛА В ПОЛЁТЕ':'НУЖНО 60 ЭН.');
+          p.phantom ? 'ДВОЙНИК УЖЕ В БОЮ':p.thorn ? 'СТРЕЛА В ПОЛЁТЕ':
+          o.sandTime ? 'МЕТКА АКТИВНА':'НУЖНО 60 ЭН.');
       } else this.startAttack(p,key,targetX);
     } else if (input.block && !p.y) {
       if (p.action!=='block') {
@@ -917,7 +1058,7 @@ class Match {
     const [a,b]=this.f;
     const active=p=>{
       const attack=attackFor(p);
-      return attack && p.time>=attack.wind && !p.struck;
+      return attack && attackTime(p,attack)>=attack.wind && !p.struck;
     };
     if (!active(a) && !active(b)) return;
     const distance=Math.abs(a.x-b.x);
@@ -1027,6 +1168,8 @@ class Match {
       return;
     }
     if (this.freeze>0) {
+      if (a.action==='special' && a.hero.ability==='tempo') this.tempoPress(a,inputs[0].special);
+      if (this.mode==='versus' && b.action==='special' && b.hero.ability==='tempo') this.tempoPress(b,inputs[1].special);
       this.freeze-=dt;
       return;
     }
@@ -1054,6 +1197,7 @@ class Match {
     this.advanceProjectiles(dt,'thorn',thornSpec);
     this.advancePhantoms(dt);
     this.advanceBeacons(dt);
+    this.advanceSand(dt);
     if (this.practice) {
       // A hit or parry already settled the attempt. Count a whiff or interruption once.
       if (b.parryAttempt && (b.struck || b.action!=='heavy')) {
@@ -1061,6 +1205,7 @@ class Match {
       }
       if (this.drill==='series') this.updateSeries();
       for (const p of this.f) {
+        if (!p.hp) p.sandTime=0;
         if (p.hp===0 || (p.action==='idle' && p.time>1.6)) p.hp=100;
       }
       return;
@@ -1074,6 +1219,7 @@ class Match {
         p.ridge=null;
         p.thorn=null;
         p.rootTime=0;
+        p.sandTime=0;
         p.phantom=null;
         p.beacon=null;
         p.y=0;
