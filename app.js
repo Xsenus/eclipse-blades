@@ -417,8 +417,8 @@ function playTrial(i) {
   arena=arenaIndex(t.stage);
   launch();
 }
-const gridRows=items=>items.length>8 ? 3:2;
-// A full grid keeps its random choice in the header, without a fourth row.
+const gridRows=items=>items.length>18 ? 4:items.length>8 ? 3:2;
+// A full grid keeps its random choice in the header, without a partial last row.
 function randomTool(items,kind) {
   return items.length%gridRows(items)===0 ?
     roundBtn('shuffle:'+kind,kind==='hero'?'Случайный боец':'Случайная арена','shuffle'):'';

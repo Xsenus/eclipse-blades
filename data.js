@@ -82,7 +82,9 @@ const arenas = [
   {id:'clouds', name:'Облачный порт', art:'a13', thumb:'thumbs/a13'},
   {id:'prism', name:'Грот эха', art:'a14', thumb:'thumbs/a14'},
   {id:'caldera', name:'Сердце горы', art:'a15', thumb:'thumbs/a15'},
-  {id:'grove', name:'Звёздная роща', art:'a16', thumb:'thumbs/a16'}
+  {id:'grove', name:'Звёздная роща', art:'a16', thumb:'thumbs/a16'},
+  {id:'sungate', name:'Врата солнца', art:'a17', thumb:'thumbs/a17'},
+  {id:'clocktower', name:'Башня часов', art:'a18', thumb:'thumbs/a18'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);

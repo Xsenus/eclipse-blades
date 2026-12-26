@@ -1489,7 +1489,63 @@ function emberWeather(stage,t,dx) {
   }
   ctx.restore();
 }
+// The clock's hand is anchored to the jewel in the painted dial. Use the
+// same world transform as the background when the portrait camera moves.
+function sandsWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  ctx.save();
+  if (stage==='clocktower') {
+    ctx.translate(638-dx,182);
+    ctx.rotate(t*TAU/60);
+    const point=-176;
+    ctx.beginPath();
+    ctx.moveTo(0,point);
+    ctx.lineTo(9,point+38);
+    ctx.lineTo(3,point+32);
+    ctx.lineTo(4,0);
+    ctx.lineTo(-4,0);
+    ctx.lineTo(-3,point+32);
+    ctx.lineTo(-9,point+38);
+    ctx.closePath();
+    ctx.fillStyle='#ffedac';
+    ctx.strokeStyle='#633768';
+    ctx.lineWidth=2;ctx.stroke();ctx.fill();
+    glow(0,point,27,'#ffe99add');
+    ctx.beginPath();ctx.arc(0,0,19,0,TAU);
+    ctx.fillStyle='#7a29a6';ctx.fill();
+    ctx.strokeStyle='#ffd884';ctx.lineWidth=4;ctx.stroke();
+    glow(0,0,39+6*Math.sin(t*4),'#fff0ff');
+    for(let i=0;i<11;i++) {
+      const a=t*.14+TAU*i/11;
+      const r=151+i%3*23;
+      ctx.globalAlpha=.5+.4*Math.sin(t*2+i);
+      glow(r*Math.cos(a),r*Math.sin(a),8,'#fff6c9');
+    }
+  } else {
+    // Sunlit sand moves in low, trailing gusts across the gate.
+    ctx.globalAlpha=.4+.12*Math.sin(t*2);
+    glow(646-dx,99,202,'#ffe183');
+    ctx.strokeStyle='#ffe196';
+    ctx.beginPath();
+    for(let i=0;i<43;i++) {
+      const x=(t*(93+i*7%100)+i*437)%1640-180-dx;
+      const y=537-(i*59%265)+17*Math.sin(t*2+i);
+      ctx.moveTo(x,y);
+      ctx.lineTo(x+2+i%9,y-1);
+    }
+    ctx.lineWidth=2;ctx.stroke();
+    for(let i=0;i<6;i++) {
+      const x=(t*128+i*281)%1780-220-dx;
+      const y=565+7*Math.sin(t*1.7+i);
+      ctx.globalAlpha=.32;
+      ctx.save();ctx.translate(x,y);ctx.scale(1,.1);
+      glow(0,0,184,'#ffd49c');ctx.restore();
+    }
+  }
+  ctx.restore();
+}
 function weather(stage,t,dx) {
+  if (stage==='sungate' || stage==='clocktower') return sandsWeather(stage,t,dx);
   if (stage==='caldera' || stage==='grove') return emberWeather(stage,t,dx);
   if (stage==='clouds' || stage==='prism') return skyWeather(stage,t,dx);
   if (stage==='festival' || stage==='jade') return maskWeather(stage,t,dx);
@@ -1745,6 +1801,11 @@ function drawMatch(match,shake,portrait=false) {
   const bg=art[stage.art];
   const dx=portrait && reduceWharfMotion.matches ? 0:(match.focus-640)*.21;
   if (stage.id==='wharf') wharfBackdrop(bg,match,dx,portrait);
+  else if (stage.id==='sungate' || stage.id==='clocktower') {
+    const edge=stage.id==='sungate'?510:491;
+    ctx.drawImage(bg,0,0,bg.width,edge,-299-dx,-8,1878,584);
+    ctx.drawImage(bg,0,edge,bg.width,bg.height-edge,-299-dx,576,1878,152);
+  }
   else if (stage.id==='caldera' || stage.id==='grove') {
     const left=(stage.id==='caldera'?-260:-266)-dx;
     const edge=stage.id==='caldera'?479:501;
