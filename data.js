@@ -24,6 +24,9 @@ const slideSpec={start:.2, wind:.6, lowEnd:.7, end:1.05, advance:510, range:190,
   damage:23, push:310, launch:540};
 const mineSpec={wind:.325, end:.75, reach:240, radius:108, height:58, delay:.5, life:3.5,
   damage:22, push:220, launch:410};
+const wheelSpec={start:.15, wind:.85, end:1.2, advance:540, peak:228, range:188, height:145,
+  damage:24, push:320, launch:350};
+const trumpSpec={mark:.225, drop:.55, wind:.775, end:1.15, radius:110, damage:23, push:295};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -93,7 +96,13 @@ const heroes = [
     special:'Подкат', skill:'Проскользни под залпом, стрелой или гарпуном и подбрось врага клинком. Против подката помогут блок или прыжок.' },
   { id:'volt', portrait:'p22', sheet:'f22', ability:'mine', aiRange:mineSpec.reach+mineSpec.radius,
     name:'Вольт', title:'Ловчий сети', color:'#ff598a', speed:320, power:1,
-    special:'Мина', skill:'Оставь мину в двух шагах впереди. Через полсекунды она взведётся на 3,5 с. Перепрыгни её или поставь блок.' }
+    special:'Мина', skill:'Оставь мину в двух шагах впереди. Через полсекунды она взведётся на 3,5 с. Перепрыгни её или поставь блок.' },
+  { id:'lyra', portrait:'p23', sheet:'f23', ability:'wheel', aiRange:wheelSpec.advance+wheelSpec.range,
+    name:'Лира', title:'Воздушная гимнастка', color:'#ffb536', speed:368, power:1,
+    special:'Колесо', skill:'Перелети через низкую атаку и ударь обручем при приземлении. Против Лиры держи блок или отойди.' },
+  { id:'felix', portrait:'p24', sheet:'f24', ability:'trump', aiRange:1280,
+    name:'Феликс', title:'Иллюзионист', color:'#62eaff', speed:330, power:1,
+    special:'Козырь', skill:'Карта падает с неба и достаёт даже в прыжке. Выйди из отмеченной полосы или поставь блок.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -118,7 +127,9 @@ const arenas = [
   {id:'fjord', name:'Ледяной фьорд', art:'a19', thumb:'thumbs/a19'},
   {id:'wolfhall', name:'Зал волка', art:'a20', thumb:'thumbs/a20'},
   {id:'neon', name:'Неоновый проспект', art:'a21', thumb:'thumbs/a21'},
-  {id:'reactor', name:'Узел сети', art:'a22', thumb:'thumbs/a22'}
+  {id:'reactor', name:'Узел сети', art:'a22', thumb:'thumbs/a22'},
+  {id:'ring', name:'Манеж луны', art:'a23', thumb:'thumbs/a23'},
+  {id:'carnival', name:'Звёздная ярмарка', art:'a24', thumb:'thumbs/a24'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
@@ -213,6 +224,17 @@ const neonLevels=[
     hint:'Нажми молнию, как только Тай начнёт залп.',
     goal:'Проскользни под залпом',report:m=>'Уходы под залпом · '+m.stats[0].slips,earned:m=>m.stats[0].slips>0}
 ];
+const circusLevels=[
+  {id:'bigtop',title:'Под куполом',player:'lyra',enemy:'volt',stage:'ring',startGap:550,
+    hint:'Нажми молнию и достань Вольта обручем.',
+    goal:'Попади Колесом',report:m=>'Удары обручем · '+m.stats[0].wheels,earned:m=>m.stats[0].wheels>0},
+  {id:'ace',title:'Карта с неба',player:'felix',enemy:'kira',stage:'carnival',startGap:240,
+    hint:'Брось карту, пока Кира сближается.',
+    goal:'Попади Козырем',report:m=>'Попадания картой · '+m.stats[0].trumps,earned:m=>m.stats[0].trumps>0},
+  {id:'vault',title:'Над гребнем',player:'lyra',enemy:'golem',stage:'ring',startGap:620,openingCast:true,
+    hint:'Нажми молнию, когда Гран поднимет кулак.',
+    goal:'Перепрыгни вал Колесом',report:m=>'Прыжки через вал · '+m.stats[0].vaults,earned:m=>m.stats[0].vaults>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
@@ -221,7 +243,8 @@ const trialRoutes=[
   {id:'ember',title:'Пепел и цветы',short:'Пепел',stages:emberLevels},
   {id:'sands',title:'Пески времени',short:'Пески',stages:sandsLevels},
   {id:'north',title:'Зов севера',short:'Север',stages:northLevels},
-  {id:'neon',title:'Неоновый ливень',short:'Неон',stages:neonLevels}
+  {id:'neon',title:'Неоновый ливень',short:'Неон',stages:neonLevels},
+  {id:'circus',title:'Лунный цирк',short:'Цирк',stages:circusLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},
