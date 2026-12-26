@@ -217,11 +217,22 @@ function drawBeacon(p,mirror) {
   const {radius,height,delay}=beaconSpec;
   ctx.save();
   ctx.translate(x,floorY);
+  // The triangle is the signal. Jump clearance is constant across the full span.
+  ctx.fillStyle=color+'24';
+  ctx.fillRect(-radius,-height,2*radius,height);
+  ctx.strokeStyle=color;
+  ctx.lineWidth=1.6;
+  ctx.strokeRect(-radius,-height,2*radius,height);
+  for (const dir of [-1,1]) {
+    const edge=dir*radius;
+    line(edge,-height,edge-dir*12,-height,4,color);
+    line(edge,-height,edge,-height+10,4,color);
+  }
   ctx.fillStyle='#041825bc';
   ctx.beginPath();
-  ctx.moveTo(-radius,2);
-  ctx.lineTo(0,-height-14);
-  ctx.lineTo(radius,2);
+  ctx.moveTo(-radius,0);
+  ctx.lineTo(0,-height);
+  ctx.lineTo(radius,0);
   ctx.closePath();
   ctx.fill();
   ctx.lineWidth=3;
@@ -236,7 +247,7 @@ function drawBeacon(p,mirror) {
   // One or two gold rings also identify the owner in mirror matches.
   for (let i=0;i<=p.side;i++) {
     ctx.beginPath();
-    ctx.arc(0,-30,7+i*5,0,TAU);
+    ctx.arc(0,-25,6+i*4,0,TAU);
     ctx.strokeStyle='#fff4c4';
     ctx.lineWidth=2;
     ctx.stroke();
