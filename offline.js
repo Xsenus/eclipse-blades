@@ -61,17 +61,57 @@ window.offlineGame=(()=>{
     });
   }
 
-  async function download(url,signal) {
-    const response=await fetch(url,{cache:'no-store',signal,redirect:'error'});
-    if (response.status!==200) throw new Error('network');
-    return response;
+  function waitForRetry(signal,ms) {
+    return new Promise((resolve,reject)=>{
+      const cancel=()=>{
+        clearTimeout(timer);
+        reject(new Error('cancel'));
+      };
+      const timer=setTimeout(()=>{
+        signal.removeEventListener('abort',cancel);
+        resolve();
+      },ms);
+      if (signal.aborted) cancel();
+      else signal.addEventListener('abort',cancel,{once:true});
+    });
+  }
+  // Keep the verified files in staging if a mobile connection briefly drops.
+  // Only a user-initiated download retries, never the automatic catalogue check.
+  async function downloadFile(url,signal) {
+    for (let attempt=0;;attempt++) {
+      if (signal.aborted) throw new Error('cancel');
+      let response;
+      try {
+        response=await fetch(url,{cache:'no-store',signal,redirect:'error'});
+        if (response.status===200) {
+          return {data:await response.arrayBuffer(),type:response.headers.get('Content-Type')};
+        }
+        response.body?.cancel().catch(()=>{});
+      } catch (error) {
+        if (signal.aborted || error.name!=='TypeError') throw error;
+      }
+      if (attempt>=2) throw new Error('network');
+      let delay=attempt===0?500:1500;
+      if (response && response.status!==200) {
+        if (![408,500,502,503,504].includes(response.status)) throw new Error('network');
+        const retry=response.headers.get('Retry-After');
+        if (retry) {
+          const ms=/^\d+$/.test(retry) ? Number(retry)*1000 : Date.parse(retry)-Date.now();
+          if (ms>10000) throw new Error('network');
+          if (ms>delay) delay=ms;
+        }
+      }
+      await waitForRetry(signal,delay);
+    }
   }
   async function digest(data) {
     const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',data));
     return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
   }
   async function catalogue(signal) {
-    const pack=await (await download(stateKey,signal)).json();
+    const response=await fetch(stateKey,{cache:'no-store',signal,redirect:'error'});
+    if (response.status!==200) throw new Error('network');
+    const pack=await response.json();
     const valid=/^[0-9a-f]{64}$/;
     if (!valid.test(pack.version) || !Array.isArray(pack.files) ||
         !pack.files.every(f=>/^[\w./-]+$/.test(f.url) && !f.url.includes('..') &&
@@ -87,12 +127,11 @@ window.offlineGame=(()=>{
     const url=scope+file.url;
     const prior=await from?.match(url);
     if (prior?.headers.get('X-Eclipse-Hash')===file.hash) return to.put(url,prior);
-    const response=await download(url+'?offline-pack='+pack.version,signal);
-    const data=await response.arrayBuffer();
+    const {data,type}=await downloadFile(url+'?offline-pack='+pack.version,signal);
     if (data.byteLength!==file.bytes || await digest(data)!==file.hash) throw new Error('integrity');
     // Store decoded bytes, never the network's Content-Encoding or Vary.
     await to.put(url,new Response(data,{headers:{
-      'Content-Type':response.headers.get('Content-Type') || 'application/octet-stream',
+      'Content-Type':type || 'application/octet-stream',
       'X-Eclipse-Hash':file.hash
     }}));
   }

@@ -30,7 +30,7 @@ Object.assign(updated.files.find(f=>f.url==='app.js'),{hash:hash(app2),bytes:app
 updated.version=hash(JSON.stringify(updated.files));
 updated.bytes=updated.files.reduce((sum,f)=>sum+f.bytes,0);
 
-let online=true,revision=1,stall=false,corrupt=false;
+let online=true,revision=1,stall=false,corrupt=false,unavailable=0;
 const downloads=[];
 const server=http.createServer((req,res)=>{
   if (!online) return req.socket.destroy();
@@ -40,6 +40,10 @@ const server=http.createServer((req,res)=>{
   if (!url.pathname.startsWith(prefix) || !type || !fs.existsSync(path.join(root,name))) return res.writeHead(404).end();
   const pack=url.searchParams.has('offline-pack');
   if (pack) downloads.push(name);
+  if (pack && name==='data.js' && unavailable>0) {
+    unavailable--;
+    return res.writeHead(503,{'Cache-Control':'no-store'}).end();
+  }
   if (pack && stall && name==='assets/a0.webp') return;
   let body=read(name);
   if (revision===2 && name==='offline.json') body=Buffer.from(JSON.stringify(updated));
@@ -110,8 +114,13 @@ const server=http.createServer((req,res)=>{
     await status(/прервана/);
     assert.deepEqual(await copy(),other);
     stall=false;
+    downloads.length=0;
+    unavailable=1;
     await tap('save');
     await status(/Игра сохранена/);
+    // A single transient 503 must not restart the pack or require another tap.
+    assert.deepEqual(downloads.slice().sort(),[...original.files.map(f=>f.url),'data.js'].sort());
+    console.log('Transient 503 retried just data.js; the first installation completed');
     await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
     assert.equal(await p.evaluate(async()=>(await navigator.serviceWorker.getRegistration()).scope),base);
     assert.equal((await copy()).length,other.length+2);
@@ -139,7 +148,7 @@ const server=http.createServer((req,res)=>{
     await p.waitForFunction(()=>music.battle.readyState>=1 && music.battle.duration>0);
     console.log('Cancellation, offline browser restart, new fight, audio and Range OK');
 
-    online=true;revision=2;corrupt=true;
+    online=true;revision=2;
     await browser.setOffline(false);
     await p.goto(base);
     // Revision 2 requires a new declaration. Going online must not leak
@@ -161,7 +170,19 @@ const server=http.createServer((req,res)=>{
       assert.equal(await p.evaluate(()=>window.updated),undefined);
     }
     console.log('Saved build stays coherent through both network transitions');
-    await tap();await tap('save');await status(/изменились/);
+    // Only app.js and data.js changed. A persistent 503 on the latter must
+    // stop after three attempts and leave the active snapshot untouched.
+    const working=await copy();
+    downloads.length=0;
+    unavailable=Infinity;
+    await tap();await tap('save');await status(/Загрузка не удалась/);
+    assert.deepEqual(downloads.slice().sort(),['app.js','data.js','data.js','data.js']);
+    assert.deepEqual(await copy(),working);
+    assert.deepEqual(await pair(),hashes(original));
+    console.log('Persistent 503 stopped after three requests; previous copy intact');
+
+    unavailable=0;corrupt=true;
+    await tap('save');await status(/изменились/);
     assert.equal((await copy()).length,other.length+2);
     online=false;
     await browser.setOffline(true);
