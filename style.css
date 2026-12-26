@@ -231,13 +231,13 @@ input{accent-color:var(--sun)}
   .routeTabs button{flex:1;padding:.22em .2em}
   .routeTabs button:nth-child(2){flex:1.35}
 }
-@media(min-width:521px) and (max-width:670px){
+@media(min-width:521px) and (max-width:760px){
   .storm header{gap:4px}
   .routeTabs{gap:2px}
   .routeTabs button{letter-spacing:-.025em;font-size:11px;padding-inline:0}
   .routeProgress{gap:1px}
 }
-@media(min-width:521px) and (max-width:1860px){
+@media(min-width:521px) and (max-width:2060px){
   .routeTabs button span:first-child{display:none}
   .routeTabs .compactRoute{display:block}
   .trialRules .compactRoute{display:inline;margin-right:1em;color:#fff}
@@ -358,7 +358,7 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
 .faces{flex:1}
 .maps{height:100%}
 .catalogPage{
-  display:grid;flex:0 0 100%;min-width:0;scroll-snap-align:start;
+  display:grid;flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;
   grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(var(--rows),minmax(0,1fr));
   gap:clamp(4px,.72vw,14px);
 }
@@ -658,12 +658,12 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .solo .padkey svg{width:50%;height:50%}
   .solo .left{grid-area:left;border-radius:50% 24% 24% 50%}
   .solo .right{grid-area:right;border-radius:24% 50% 50% 24%}
-  .solo .jump{grid-area:jump}
-  .solo .dash{grid-area:dash;color:var(--blue)}
-  .solo .block{grid-area:block;color:#99ffea;border-color:#60dcc3}
-  .solo .light{grid-area:light;background:linear-gradient(150deg,#246295ed,#102d50dc)}
-  .solo .heavy{grid-area:heavy;background:linear-gradient(150deg,#a14e28ec,#4b2118e0);border-color:#ff9d6c}
-  .solo .special{grid-area:special;color:#ffdb88;border-color:#ffbd63;background:linear-gradient(150deg,#705125e3,#2a1d0cd9)}
+  .solo .jump{grid-area:var(--slot-jump,jump)}
+  .solo .dash{grid-area:var(--slot-dash,dash);color:var(--blue)}
+  .solo .block{grid-area:var(--slot-block,block);color:#99ffea;border-color:#60dcc3}
+  .solo .light{grid-area:var(--slot-light,light);background:linear-gradient(150deg,#246295ed,#102d50dc)}
+  .solo .heavy{grid-area:var(--slot-heavy,heavy);background:linear-gradient(150deg,#a14e28ec,#4b2118e0);border-color:#ff9d6c}
+  .solo .special{grid-area:var(--slot-special,special);color:#ffdb88;border-color:#ffbd63;background:linear-gradient(150deg,#705125e3,#2a1d0cd9)}
   .solo .hint{box-shadow:0 0 12px #ffaf4977,inset 0 0 10px #ffbf6344;border:2px solid var(--sun);color:#ffda8f}
   .solo .held{color:#001020;background:var(--sun);border-color:#ffe6a6}
   /* The two arrow buttons keep their accessible names and share one touch track. */
@@ -774,7 +774,7 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .journal #backdrop:after{background:linear-gradient(#020812 6%,transparent 18%,transparent 32%,#020812 52%)}
 }
 
-/* Layout editor and combat share identical safe zones. Only the two groups move. */
+/* Layout editor and combat share the same safe zones and button slots. */
 @media(any-pointer:coarse),(max-width:950px),(max-aspect-ratio:9/10) {
   .fight,.layoutStage{
     --span:calc(2*var(--solo-key) + var(--solo-gap));
@@ -801,14 +801,24 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 }
 .panel.layout:before{display:none}
 .panel.layout .round{
-  right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));
+  right:max(10px,env(safe-area-inset-right) + 4px);top:max(10px,env(safe-area-inset-top) + 3px);
   width:44px;height:44px;font-size:16px;z-index:1;
 }
 .layout h2{margin:0;font-size:1.55em}
-.layoutTools{width:min(90%,25em);text-align:center}
-.orientation{display:block;color:var(--blue);font-size:.86em;margin:.2em 0 1.4em}
-.layoutTools p{font-size:1.02em;text-wrap:balance}
-.layoutTools label{display:flex;align-items:center;gap:.7em;margin:1em 0}
+.layoutTools{width:min(91%,25em);text-align:center;display:grid;align-items:center;gap:.8em}
+.orientation{display:block;color:var(--blue);font-size:.86em;margin-top:.2em}
+.layoutModes{display:grid;grid-template-columns:1fr 1.95fr;gap:.35em}
+.layoutModes button{
+  min-height:44px;border:1px solid #78b7d87a;border-radius:.55em;
+  font-size:.94em;color:#cbe6ff;background:#0a192c;
+}
+.layoutModes [aria-pressed=true]{
+  color:#b6fffc;border-color:#77f3ff;background:#104467;
+  box-shadow:inset 0 0 12px #81f6ff2b;
+}
+.layoutTools p{text-wrap:balance}
+.layoutHint{display:grid;place-items:center;min-height:2.8em;line-height:1.4}
+.layoutTools label{display:flex;align-items:center;gap:.7em}
 .layoutTools input{flex:1;min-width:0;height:40px}
 .layoutTools output{min-width:3em;text-align:right}
 .layoutActions{display:flex;gap:.6em}
@@ -826,14 +836,40 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 .previewPad [data-cluster]{pointer-events:auto;touch-action:none;cursor:grab}
 .previewPad [data-cluster] *{pointer-events:none!important}
 .previewPad [data-cluster].dragging{cursor:grabbing;filter:drop-shadow(0 0 6px #80faff)}
+.reorder .previewPad [data-cluster]{cursor:default}
+[data-stick] .reorder .previewPad .joystick,
+#game:not([data-stick]) .reorder .previewPad .padkey:disabled{opacity:.35}
+.reorder .previewPad .padkey:enabled{pointer-events:auto!important;cursor:grab}
+.reorder .previewPad [data-cluster]:has([aria-pressed=true],.moving) .padkey:enabled{
+  outline:1px dashed #84f9ff;outline-offset:2px;
+}
+.reorder .previewPad .padkey:is([aria-pressed=true],.dropHere){
+  color:#122137;background:#ffcb71;border-color:#fff4ab;box-shadow:0 0 15px #ffd45cbf;
+}
+.reorder .previewPad .moving{opacity:.42}
+.layout .dragIcon{
+  pointer-events:none;position:absolute;z-index:2;transform:translate(-50%,-112%);
+  display:grid;place-items:center;width:46px;height:46px;border-radius:50%;
+  border:2px solid #d0ffff;background:#185270;color:#affeff;box-shadow:0 0 18px #00dfff77;
+}
+.dragIcon svg{width:26px;height:26px}
+@media(max-height:520px),(min-aspect-ratio:9/10) {
+  .layoutTools{
+    width:min(650px,100vw - max(12px,env(safe-area-inset-left),env(safe-area-inset-right))*2 - 14px);
+    grid-template-columns:minmax(0,1fr) minmax(186px,1.07fr);gap:.33em 1em
+  }
+  .layout .orientation{grid-column:1/-1}
+  .layoutModes{grid-column:1/-1;width:min(77%,24em);justify-self:center}
+  .layoutTools p{font-size:.9em}
+  .layoutHint{grid-column:1/-1;min-height:2.5em;line-height:1.25}
+  .layoutTools .rotateTip{display:none}
+}
 @media(max-height:520px) {
   .panel.layout{padding-top:max(4px,env(safe-area-inset-top))}
-  .layout h2{font-size:1.25em}
-  .layoutTools{width:min(78%,460px);display:grid;grid-template-columns:auto 1fr;gap:.25em .6em;align-items:center}
-  .orientation{margin:0;text-align:right}
-  .layoutTools p{font-size:.9em}
-  .layoutTools label,.layoutActions{grid-column:1/-1;margin:0}
-  .layoutTools input{height:32px}
+  .layout h2,.layout .orientation{display:none}
+}
+@media(min-height:521px) and (max-height:675px) {
+  .layoutTools{gap:.45em}
 }
 .previewPad .boundary{--zone:#9be6ff;border-color:var(--zone)}
 .previewPad .boundary:before{
@@ -844,10 +880,8 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 .previewPad .boundary:nth-child(2),[data-mirror] .previewPad .boundary:first-child{--zone:#ffbe86}
 [data-mirror] .previewPad .boundary:nth-child(2){--zone:#9be6ff}
 [data-mirror] .previewPad .boundary:nth-child(2):before{content:'Движение'}
-.layoutTools .rotateTip{font-size:.91em;color:#c5dcf3;margin:1.35em auto 0;max-width:21em}
+.layoutTools .rotateTip{font-size:.91em;color:#c5dcf3;margin:.25em auto 0;max-width:21em}
 @media(max-height:520px) {
-  .layoutTools .rotateTip{display:none}
-  .layoutTools p{justify-self:center}
   .previewPad .boundary:before{font-size:12px;bottom:calc(100% + 3px)}
 }
 @media(max-aspect-ratio:9/10) {

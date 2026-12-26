@@ -37,7 +37,15 @@ const assert=require('node:assert/strict');
           const keys=[{},{}];keys[side].special=true;
           step(1/120,keys);
           for(let i=0;i<ticks;i++) step(1/120,[{},{}]);
-          drawFight();
+          const paint=forestWeather;
+          let calls=0;
+          forestWeather=(stage,time,dx)=>{
+            if (stage!==arenas[match.arena].id || time!==match.clock) throw Error('Unexpected weather');
+            calls++;
+            paint(stage,time,dx);
+          };
+          try {drawFight();} finally {forestWeather=paint;}
+          if (calls!==1) throw Error('Missing or duplicate forestWeather');
           const {left,zoom}=fightLens(match,portraitFight.matches);
           function visible(x,margin) {
             if (Math.max(0,x-margin)<left-.1 || Math.min(1280,x+margin)>left+1280/zoom+.1)

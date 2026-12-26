@@ -1,7 +1,7 @@
 'use strict';
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
-const series=['fox','steam','circus'].find(id=>process.env[id.toUpperCase()]==='1') || 'neon';
+const series=['fleet','fox','steam','circus'].find(id=>process.env[id.toUpperCase()]==='1') || 'neon';
 
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'});
@@ -56,6 +56,8 @@ const series=['fox','steam','circus'].find(id=>process.env[id.toUpperCase()]==='
           if (match.winner===0 && trial.earned(match)) {
             if (trial.id==='resonance' && (!match.stats[0].absorbs || !match.stats[0].resonances))
               throw Error('Expected absorption and a boosted hit in '+scenario);
+            if (trial.id==='returnfire' && (!match.stats[0].reflects || !match.stats[0].returns))
+              throw Error('Expected a reflection and a returned hit in '+scenario);
             wins.push({seed,hp:player.hp,seconds:Math.round((stormRules.time-match.time)*10)/10,
               report:trial.report(match)});
           }
@@ -63,11 +65,11 @@ const series=['fox','steam','circus'].find(id=>process.env[id.toUpperCase()]==='
         return {id:trial.id,starWins:wins.length,first:wins[0]};
       });
     },series);
-    const ids={fox:['trail','bell','resonance'],steam:['spin','buffer','fullsteam'],
+    const ids={fleet:['skip','breakwater','returnfire'],fox:['trail','bell','resonance'],steam:['spin','buffer','fullsteam'],
       circus:['bigtop','ace','vault'],neon:['skid','circuit','under']};
     assert.deepEqual(results.map(r=>r.id),ids[series]);
     for (const {id,starWins,first} of results) {
-      const minimum=series==='steam' || series==='fox'?3:1;
+      const minimum=['steam','fox','fleet'].includes(series)?3:1;
       assert.ok(starWins>=minimum,id+' needs at least '+minimum+' wins with a star on seeds 1–20');
       assert.ok(first.hp>0 && first.hp<=100,id+' winner must still have health');
       console.log(id,starWins+'/20 wins with a star',first);
