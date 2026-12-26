@@ -36,7 +36,7 @@ function enableSound() {
   if (!unlocked) {
     unlocked=true;
     syncMusic();
-  }
+  } else wharfScore.retryBlocked();
 }
 function syncMusic() {
   const audible=unlocked && !document.hidden && !save.muted;

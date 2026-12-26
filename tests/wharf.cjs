@@ -26,6 +26,13 @@ const {chromium}=require('playwright');
       window.files={};
       window.Audio=class extends Audio {
         constructor(url) { super(window.localURLs?.[url] || url); files[url]=this; }
+        play() {
+          if (this.src.startsWith('blob:') && !this.refusedOnce) {
+            this.refusedOnce=true;
+            return Promise.reject(new DOMException('Gesture required','NotAllowedError'));
+          }
+          return super.play();
+        }
       };
     });
     await page.goto(process.env.GAME_URL || 'http://127.0.0.1:4173/');
@@ -144,9 +151,16 @@ const {chromium}=require('playwright');
     await page.close();
 
     const file=await setup(true);
+    await file.waitForFunction(()=>files['assets/wharf.mp3']?.blocked);
+    await file.keyboard.press('Space');
     await file.waitForFunction(()=>files['assets/wharf.mp3']?.currentTime>0);
     await file.evaluate(()=>{match.wins=[1,1];syncMusic();});
-    await file.waitForFunction(()=>files['assets/wharf-metal.mp3']?.currentTime>.08);
+    await file.waitForFunction(()=>files['assets/wharf-metal.mp3']?.blocked);
+    await file.keyboard.press('Space');
+    await file.waitForFunction(()=>{
+      const metal=files['assets/wharf-metal.mp3'];
+      return !metal.paused && metal.currentTime>.08;
+    });
     const corrected=await file.evaluate(async()=>{
       const base=files['assets/wharf.mp3'], metal=files['assets/wharf-metal.mp3'];
       await new Promise(done=>{

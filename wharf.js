@@ -84,12 +84,22 @@ const wharfScore=(()=>{
     return files[key];
   }
   function play(track) {
-    if (!track.paused || track.failed) return;
+    if (!track.paused || track.failed || track.blocked) return;
     track.play().catch(error=>{
       if (error.name==='AbortError') return;
+      if (error.name==='NotAllowedError') {
+        track.blocked=true;
+        return;
+      }
       track.failed=true;
       syncMusic();
     });
+  }
+  // A decoder error is permanent. An autoplay refusal needs a user gesture.
+  function retryBlocked() {
+    if (!files.base?.blocked && !files.metal?.blocked) return;
+    for (const track of Object.values(files)) track.blocked=false;
+    syncMusic();
   }
   function align(s) {
     if (!s.base || !s.metal || s.metal.failed || s.metal.readyState<2) return;
@@ -155,5 +165,5 @@ const wharfScore=(()=>{
     const decisive=['versus','duel','story'].includes(match.mode) && match.wins.every(n=>n===1);
     return session.native ? native(session,decisive,volume):decoded(session,decisive);
   }
-  return {sync};
+  return {sync,retryBlocked};
 })();
