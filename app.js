@@ -1,0 +1,723 @@
+'use strict';
+
+const $=selector=>document.querySelector(selector);
+const screenEl=$('#screen'), overlay=$('#overlay'), game=$('#game'), backdrop=$('#backdrop');
+const save={music:54,fx:75,muted:false,shake:true,chapter:0,started:false,finals:[],level:1,records:[0,0,0]};
+const slot='eclipse-v1';
+try { Object.assign(save,JSON.parse(localStorage.getItem(slot))); } catch {}
+// Older eclipse-v1 slots used only chapter numbers. Keep writing both forms.
+function chapterNumber(id,legacy) {
+  const index=chapters.findIndex(chapter=>chapter.id===id);
+  return index>=0 ? index : clamp(Number.isInteger(legacy) ? legacy : 0,0,chapters.length-1);
+}
+save.chapter=chapterNumber(save.chapterId,save.chapter);
+if (save.resume) {
+  save.resume.chapter=chapterNumber(save.resume.chapterId,save.resume.chapter);
+  const lines=chapters[save.resume.chapter].lines;
+  if (!lines[save.resume.line]) save.resume.line=0;
+}
+function persist() {
+  save.chapterId=chapters[save.chapter].id;
+  try { localStorage.setItem(slot,JSON.stringify(save)); } catch {}
+}
+const icons={
+  sound:'<path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/>',
+  mute:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/>',
+  expand:'<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>',
+  settings:'<path d="M10 2h4l.7 2.5 2 .9 2.4-1.2 2.2 3.4-1.8 2 .3 2.4 2 1.5-1.1 4-2.7.1-1.7 1.6-.4 2.4H8.1l-.4-2.4L6 17.6l-2.7-.1-1.1-4 2-1.5.3-2.4-1.8-2 2.2-3.4 2.4 1.2 2-.9z"/><circle cx="12" cy="12" r="3.5"/>',
+  story:'<path fill="currentColor" stroke="none" d="M6 3.5Q6 2 7.5 3l13 8q1.5 1 0 2l-13 8Q6 22 6 20z"/>',
+  survival:'<path d="M6 3h12v5c0 5-3 7-6 7s-6-2-6-7zM6 5H2v2q0 5 6 5m10-7h4v2q0 5-6 5m-4 3v5m-5 1h10"/>',
+  duel:'<path d="M3 3l4 1 11 12-2 2L4 7zM14 19l5-5m-2 3 4 4M14 8l3-4 4-1-1 4-4 4M5 14l5 5m-3-2-4 4m3-5 3-3"/>',
+  versus:'<circle cx="9" cy="8" r="3.4"/><path d="M2 20v-2q0-5 7-5t7 5v2m-1-15q5 0 4 4-.4 2-3 2m2 3q4 1 4 5v1"/>',
+  training:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>',
+  arrow:'<path d="m9 5 7 7-7 7"/>',
+  back:'<path d="M21 12H3m7-7-7 7 7 7"/>',
+  controls:'<path d="M6 6h12q3 0 4 11 .2 5-6-1H8q-6 6-6 1Q3 6 6 6zM6 11h4m-2-2v4m7-1h.2M18 10h.2"/>',
+  close:'<path d="m5 5 14 14M5 19 19 5"/>',
+  health:'<path fill="currentColor" stroke="none" d="M12 22 3 13Q-3 4 6 2q3 0 6 3 3-3 6-3 9 2 3 11Z"/>',
+  pause:'<path stroke-width="4" d="M8 5v14m8-14v14"/>',
+  left:'<path d="m15 5-7 7 7 7"/>',
+  right:'<path d="m9 5 7 7-7 7"/>',
+  jump:'<path d="m5 14 7-7 7 7M12 7v14"/>',
+  block:'<path d="m12 2 8 3v6q0 6-8 11-8-5-8-11V5z"/>',
+  light:'<path d="m7 14 11-11 3-1-1 4L9 17m-5-5 8 8m-5-4-5 5"/>',
+  heavy:'<path d="m5 12 12-10h5v5L12 18m-9-8 11 11m-7-5-5 5m9-10 6-5"/>',
+  dash:'<path d="m4 5 7 7-7 7M13 5l7 7-7 7"/>',
+  special:'<path d="M14 2 4 14h7l-1 8 10-13h-7z"/>'
+};
+const icon=id=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${icons[id]}</svg>`;
+const roundBtn=(id,label,img=id)=>`<button class="round" data-do="${id}" aria-label="${label}" title="${label}">${icon(img)}</button>`;
+const btn=(id,label,primary=false,img='')=>`<button class="bar ${primary?'gold':''}" data-do="${id}">${img?icon(img):''}<span>${label}</span>${icon('arrow')}</button>`;
+const toolset=()=>`<div class="tools">${roundBtn('sound',save.muted?'Включить звук':'Выключить звук',save.muted?'mute':'sound')}${roundBtn('settings','Настройки')}${document.fullscreenEnabled ? roundBtn('expand','Полный экран'):''}</div>`;
+const helpBtn=`<button class="plain help" data-do="controls">${icon('controls')} Управление</button>`;
+const emblem=`<svg viewBox="0 0 300 64" class="emblem" fill="currentColor" aria-hidden="true">
+  <path d="M0 32l117-1 10 2H25zm300 0-117-1-10 2h102zM106 26l20 1 3 2zM194 26l-20 1-3 2z"/>
+  <path d="M144 11a21 21 0 0 0-8 37l2-4a18 18 0 0 1 6-33M156 11a21 21 0 0 1 8 37l-2-4a18 18 0 0 0-6-33"/>
+  <path d="M150 0l4 31 11 24-15-11-15 11 11-24zm-3 50 3 14 3-14-3-2z"/>
+  </svg>`;
+let view='',dialog='',mode='duel',ids=[heroIndex('reina'),heroIndex('nox')],arena=0,selecting=0,match=null;
+let sceneLine=0,ending=-1,previousDialog='',loadToken=0;
+let run=null;
+const inputs=[{},{}], fingers=new Map();
+const heldKeys=new Set();
+const taps=[{},{}];
+function clearInput() {
+  inputs[0]={};
+  inputs[1]={};
+  taps[0]={};
+  taps[1]={};
+  fingers.clear();
+  heldKeys.clear();
+  for (const p of match?.f||[]) p.buffer='';
+  document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'));
+}
+function change(next,html,bg='cover') {
+  if (view==='scene' && next!=='scene') backdrop.getAnimations().forEach(animation=>animation.cancel());
+  loadToken++;
+  view=next;
+  game.className=next;
+  clearInput();
+  backdrop.style.backgroundImage=bg ? 'url("assets/'+bg+'.webp")':'none';
+  canvas.hidden=view!=='fight';
+  screenEl.innerHTML=html;
+  closeDialog();
+}
+function closeDialog() {
+  dialog='';
+  last=null;
+  acc=0;
+  overlay.hidden=true;
+  overlay.innerHTML='';
+  screenEl.inert=false;
+  syncMusic();
+}
+function home() {
+  match=null;
+  change('home',`<div class="top">${toolset()}</div>
+    <div class="menu">
+      <h1>${emblem}<span>Клинки</span><b>Затмения</b></h1>
+      <nav>${btn('story','Кампания',true,'story')}${btn('duel','Дуэль с ИИ',false,'duel')}${btn('versus','Два игрока',false,'versus')}${btn('survival','Выживание',false,'survival')}${btn('training','Тренировка',false,'training')}</nav>
+    </div>${helpBtn}`);
+}
+function panel(name,title,content,closable=true) {
+  clearInput();
+  dialog=name;
+  screenEl.inert=true;
+  overlay.hidden=false;
+  overlay.innerHTML=`<div role="dialog" aria-label="${title}" class="panel ${name}">
+    ${closable?roundBtn('close','Закрыть','close'):''}<h2>${title}</h2>${content}</div>`;
+  syncMusic();
+}
+function controls() {
+  previousDialog=dialog;
+  const names=['Влево','Вправо','Прыжок','Блок','Удар','Тяжёлый удар','Рывок','Спецприём'];
+  panel('controls','Управление',`<div class="guide">
+    <div class="keys"><div>Приём<b>Игр. 1</b><b>Игр. 2</b></div>
+    ${names.map((name,i)=>`<div>${icon(actions[i])}${name}<kbd>${labels[0][i]}</kbd><kbd>${labels[1][i]}</kbd></div>`).join('')}</div>
+    <div class="tips"><h3>Тактика боя</h3>
+    <p>Три быстрых удара подбросят врага. Замени третий удар тяжёлым для «Раскола». Одновременные удары клинков отбросят обоих.</p>
+    <p>Держи блок для защиты. Тяжёлый удар пробивает её. Нажми блок при золотой вспышке, чтобы парировать.</p>
+    <p>Рывок даёт краткую неуязвимость. Три стрелки под здоровьем показывают его готовность.</p>
+    <p>Спецприём стоит 60 энергии. Полоса под здоровьем станет золотой, когда он готов.</p>
+    <p>Пауза — Esc. Вдвоём можно играть на одной клавиатуре или сенсорном экране.</p></div></div>`);
+}
+function settings() {
+  previousDialog=dialog;
+  panel('settings','Настройки',`<div class="preferences">
+    ${[['music','Музыка'],['fx','Эффекты']].map(([key,text])=>`<label>${text}<input type="range" data-option="${key}" value="${save[key]}" min="0" max="100"><output>${save[key]}</output></label>`).join('')}
+    <label>Звук<input type="checkbox" data-option="muted" ${!save.muted?'checked':''}></label>
+    <label>Тряска камеры<input type="checkbox" data-option="shake" ${save.shake?'checked':''}></label>
+    </div>${btn('close','Готово',true)}`);
+}
+function pause() {
+  if (view!=='fight' || match.done) return;
+  const restart=mode==='survival'?btn('run','Новая серия'):btn('retry','Начать заново');
+  const free=match.practice ? btn('exercises','Упражнения') : '';
+  panel('pause','Пауза',`${btn('close','Продолжить',true,'story')}${restart}${free}${btn('controls','Управление')}${btn('settings','Настройки')}${btn('home','Главное меню')}`);
+}
+function exercises() {
+  previousDialog=dialog;
+  panel('exercises','Упражнения',btn('parry','Парирование · 3 из 5',true)+
+    btn('series','Два быстрых удара')+btn('free','Свободный бой')+btn('retry','Все уроки'));
+}
+function wharfUnlocked() {
+  const required=chapters.findIndex(c=>c.id===wharfChapter.after);
+  return (required>=0 && save.chapter>required) || save.choiceReady || save.finals.length>0;
+}
+function journal() {
+  if (!save.wharfLog) return;
+  change('journal',`<header>${roundBtn('campaign','К главам','back')}<h2>Журнал экипажа</h2></header>
+    <article><div><h3>Сайра · Верфь фонарей</h3><p>${wharfChapter.log}</p></div>
+    <aside>${btn('campaign','К главам',true)}</aside></article>`,wharfChapter.cover);
+}
+function campaign() {
+  mode='story';
+  chapterIndex=save.chapter;
+  const episode=wharfUnlocked() ? `<div class="episode">
+    <button data-do="sideStory"><img src="assets/${wharfChapter.cover}.webp" alt="">
+      <span>${save.wharfLog?'Пройдено':'Эпизод'}</span><strong>${wharfChapter.title}</strong>${icon('arrow')}</button>
+    ${save.wharfLog?btn('journal','Журнал'):''}</div>` : '';
+  change('campaign',`<header>${roundBtn('home','Главное меню','back')}<h2>Кампания</h2>${toolset()}</header>
+    <div class="chapters${episode?' extra':''}" style="--count:${chapters.length}">
+    ${chapters.map((chapter,i)=>`<button class="chapter ${i===save.chapter?'current':''}" data-do="chapter:${i}" ${i>save.chapter?'disabled':''}>
+      <img src="assets/${chapter.cover}.webp" style="object-position:${chapter.focus}% center"><span>Глава ${i+1}</span><strong>${chapter.title}</strong>
+      <small>${i>save.chapter?'Закрыто':i<save.chapter || save.choiceReady?'Пройдено':save.started?'Продолжить':'Начать'}</small></button>`).join('')}</div>
+    ${episode}
+    <footer>${difficulty()}<div class="endings">Открыто финалов <b>${save.finals.length} / ${endings.length}</b></div>${btn('continue','К финалу',true)}</footer>`, 's0');
+  const next=$('[data-do="continue"]');
+  if (!save.finals.length && !save.choiceReady) {
+    next.querySelector('span').textContent=save.started?'Продолжить':'Начать';
+  }
+}
+let chapterIndex=0;
+const currentChapter=()=>chapterIndex===null ? wharfChapter : chapters[chapterIndex];
+function startChapter(i,resume=false) {
+  chapterIndex=i;
+  const chapter=currentChapter();
+  if (i!==null) save.started=true;
+  const checkpoint=resume && save.resume?.chapter===i ? save.resume:null;
+  sceneLine=checkpoint?.line??0;
+  ending=-1;
+  ids=[heroIndex('reina'),heroIndex(chapter.enemy)];
+  arena=arenaIndex(chapter.stage);
+  if (checkpoint?.battle) launch();
+  else scene();
+}
+function saveChapter(battle) {
+  if (mode!=='story' || chapterIndex===null || chapterIndex!==save.chapter || save.choiceReady) return;
+  save.resume={chapter:chapterIndex,chapterId:chapters[chapterIndex].id,line:sceneLine,battle};
+  persist();
+}
+function scene() {
+  if (ending===-1) saveChapter(false);
+  const chapter=currentChapter();
+  const choice=ending===-2;
+  const current=choice ? endingIntro:ending>=0 ? endings[ending][sceneLine]:chapter.lines[sceneLine];
+  const [pic,speaker,text]=current;
+  const title=choice ? 'Последний выбор':ending>=0 ? 'Эпилог':
+    chapterIndex===null ? chapter.title : `Глава ${chapterIndex+1} · ${chapter.title}`;
+  const last=ending>=0 && sceneLine===endings[ending].length-1;
+  const count=choice?0:ending>=0?endings[ending].length:chapter.lines.length;
+  const previous=sceneLine>0 && !choice ? roundBtn('previous','Предыдущая реплика','left'):'';
+  const progress=count ? `<div class="sceneProgress">${Array.from({length:count},(_,i)=>`<i class="${i<=sceneLine?'lit':''}"></i>`).join('')}</div>`:'';
+  const changed=view!=='scene' || backdrop.dataset.pic!==String(pic);
+  change('scene',`<header>${roundBtn('campaign','К главам','back')}<span>${title}</span>
+    ${ending===-1?'<button class="plain" data-do="battle">К бою '+icon('dash')+'</button>':''}</header>
+    <article><div>${progress}<h3>${speaker}</h3><p>${text}</p></div>
+    <aside>${choice ? btn('final:0','Отпустить',true)+btn('final:1','Остаться'):`<div class="sceneNav">${previous}${btn('next',last?'К главам':'Далее',true)}</div>`}</aside></article>`,'s'+pic);
+  backdrop.dataset.pic=pic;
+  if (changed) {
+    sound([1,9,10].includes(pic)?'memory':'reveal');
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      backdrop.getAnimations().forEach(animation=>animation.cancel());
+      backdrop.animate([{opacity:.25,transform:'scale(1)'},{opacity:1,offset:.055},{opacity:1,transform:'scale(1.105)'}],{duration:11500,fill:'forwards'});
+    }
+  }
+  if (!choice && sceneLine+1<count) {
+    const lines=ending>=0 ? endings[ending]:chapter.lines;
+    loadArt('s'+lines[sceneLine+1][0]);
+  }
+}
+function nextScene() {
+  if (ending===-2) return;
+  sceneLine++;
+  if (ending>=0 && sceneLine>=endings[ending].length) campaign();
+  else if (ending===-1 && sceneLine>=currentChapter().lines.length) launch();
+  else scene();
+}
+function difficulty() {
+  return `<div class="level"><small>Сложность</small><button data-do="level">${levels[save.level]} ${icon('arrow')}</button></div>`;
+}
+function select() {
+  const hero=heroes[ids[selecting]];
+  const survival=mode==='survival';
+  const player=mode==='versus'?'Игрок '+(selecting+1):selecting ? 'Соперник':'Ваш боец';
+  change('select',`<header>${roundBtn('home','Назад','back')}<h2>${modes[mode]}</h2>${toolset()}</header>
+    <div class="choices"><div class="roster">
+      ${survival ? `<div class="rules">Один раунд на соперника. После победы +18 здоровья. <strong>Рекорд · ${save.records[save.level]}</strong></div>`:
+      `<div class="tabs">${ids.map((id,i)=>`<button class="${i===selecting?'active':''}" data-do="player:${i}">${mode==='versus'?'Игрок '+(i+1):i?'Соперник':'Ваш боец'} <b>${heroes[id].name}</b></button>`).join('')}</div>`}
+      <div class="faces" style="--cols:${Math.ceil(heroes.length/2)}">${heroes.map((h,i)=>`<button class="face ${ids[selecting]===i?'picked':''}" data-do="hero:${i}">
+        <img src="assets/${h.portrait}.webp"><span>${h.name}</span>${ids.map((id,j)=>id===i && (!survival || !j)?'<b class="mark m'+j+'">'+(j+1)+'</b>':'').join('')}</button>`).join('')}</div>
+    </div>
+    <div class="profile" style="--hero:${hero.color}">
+      <img src="assets/${hero.portrait}.webp">
+      <div><small>${player} · ${hero.title}</small><h2>${hero.name}</h2>
+      <h3>${icon('special')}${hero.special}</h3><p>${hero.skill}</p></div>
+    </div></div>
+    <footer>${mode==='duel'||survival?difficulty():helpBtn}${survival?btn('run','Начать серию',true):btn('arena','Выбор арены',true)}</footer>`, arenas[arena].art);
+}
+function stages() {
+  change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${toolset()}</header>
+    <div class="maps" style="--cols:${Math.ceil(arenas.length/2)}">${arenas.map(({name,art,thumb=art},i)=>`<button class="${i===arena?'picked':''}" data-do="stage:${i}"><img src="assets/${thumb}.webp"><span>${name}</span></button>`).join('')}</div>
+    <footer><h3>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</h3>${btn('battle','Начать бой',true,'duel')}</footer>`, arenas[arena].art);
+}
+function pad(i) {
+  return `<div class="pad pad${i}">${actions.map((action,k)=>`<button data-control="${action}" data-side="${i}" class="padkey ${action}" aria-label="${action}">${icon(action)}<small>${labels[i][k]}</small></button>`).join('')}</div>`;
+}
+const portraitFight=matchMedia('(max-aspect-ratio: 9/10)');
+function duelBanner() {
+  const sides=ids.map(id=>`<div class="vitals">
+    <div class="identity"><img alt="" src="assets/${heroes[id].portrait}.webp">
+      <div><b>${heroes[id].name}</b><small>${heroes[id].special}</small></div>
+    </div>
+    <div class="meters">
+      <span class="hp" role="meter" aria-label="Здоровье">${icon('health')}<b></b></span>
+      <span class="energy" role="meter" aria-label="Энергия">${icon('special')}<b></b></span>
+      <span class="speed" role="meter" aria-valuemax="3" aria-label="Рывок">${icon('arrow').repeat(3)}</span>
+    </div>
+    <div class="lifeTrack"><i></i></div><div class="powerTrack"><i></i></div>
+  </div>`);
+  return `<div class="duelBanner">${sides[0]}
+    <div class="fightTime"><b></b><small></small></div>${sides[1]}</div>`;
+}
+function updateBanner() {
+  const clock=$('.fightTime b');
+  const time=match.practice?'∞':String(Math.ceil(match.time));
+  if (clock.textContent!==time) {
+    clock.textContent=time;
+    clock.classList.toggle('urgent',match.time<=10);
+  }
+  const score=mode==='survival'?'Бой '+match.round:match.practice?'':match.wins.join(' : ');
+  if (clock.nextElementSibling.textContent!==score) clock.nextElementSibling.textContent=score;
+  const sides=document.querySelectorAll('.vitals');
+  match.f.forEach((p,i)=>{
+    const side=sides[i], energy=Math.floor(p.energy), trail=Math.ceil(p.trailHp);
+    const dash=dashSegments(p);
+    const values=[p.hp,trail,energy,dash].join(',');
+    if (side.dataset.values===values) return;
+    side.dataset.values=values;
+    const hp=side.querySelector('.hp'),power=side.querySelector('.energy'),speed=side.querySelector('.speed');
+    hp.querySelector('b').textContent=p.hp;
+    power.querySelector('b').textContent=energy;
+    hp.setAttribute('aria-valuenow',p.hp);
+    power.setAttribute('aria-valuenow',energy);
+    speed.setAttribute('aria-valuenow',dash);
+    side.classList.toggle('critical',p.hp<=25);
+    side.classList.toggle('charged',energy>=60);
+    side.style.setProperty('--hp',p.hp+'%');
+    side.style.setProperty('--trail',trail+'%');
+    side.style.setProperty('--energy',energy+'%');
+    speed.querySelectorAll('svg').forEach((el,n)=>el.classList.toggle('lit',n<dash));
+  });
+}
+function drawFight() {
+  if (portraitFight.matches) updateBanner();
+  drawMatch(match,save.shake,portraitFight.matches);
+}
+portraitFight.addEventListener('change',()=>{
+  if (view!=='fight') return;
+  clearInput();
+  drawFight();
+});
+function startRun() {
+  run={wins:0,hp:100,energy:40,order:[],best:save.records[save.level]};
+  nextOpponent();
+}
+function nextOpponent() {
+  if (!run.order.length) {
+    run.order=heroes.map((_,i)=>i).filter(id=>id!==ids[0]);
+    for (let i=run.order.length-1;i>0;i--) {
+      const j=Math.floor(Math.random()*(i+1));
+      [run.order[i],run.order[j]]=[run.order[j],run.order[i]];
+    }
+    if (run.wins>0 && run.order.at(-1)===ids[1]) run.order.reverse();
+  }
+  ids=[ids[0],run.order.pop()];
+  arena=(arenaIndex('garden')+run.wins)%arenas.length;
+  launch();
+}
+async function launch() {
+  change('loading',`<div class="loadingText">${emblem}<h2>${arenas[arena].name}</h2><p>Подготовка арены…</p></div>`,arenas[arena].art);
+  const token=loadToken;
+  const sprites=[arenas[arena].art,...ids.map(id=>heroes[id].sheet),...ids.map(id=>heroes[id].portrait)].map(loadArt);
+  try {
+    await Promise.all(sprites.map(img=>img.decode()));
+  } catch {
+    if (token===loadToken) {
+      for (const key in art) if (!ready(art[key])) delete art[key];
+      panel('error','Ошибка загрузки',btn('battle','Повторить',true)+btn('home','Главное меню'),false);
+    }
+    return;
+  }
+  if (loadToken!==token) return;
+  saveChapter(true);
+  match=new Match(mode,ids,arena,save.level,sound,mode==='survival'?run:null);
+  change('fight',`<div class="battleTools">${roundBtn('pause','Пауза','pause')}</div>${duelBanner()}
+    ${mode==='training'?'<div class="lesson"></div>':''}
+    <div id="pads" class="${mode==='versus'?'double':''}">${pad(0)}${mode==='versus'?pad(1):''}</div>`,arenas[arena].art);
+  adjustResolution(0);
+  drawFight();
+  if (document.hidden) pause();
+}
+function results() {
+  const win=match.winner===0;
+  const story=mode==='story';
+  const title=mode==='versus'?'Победа игрока '+(match.winner+1):win?'Победа':'Поражение';
+  const wharfWin=story && win && chapterIndex===null;
+  if (wharfWin) {
+    save.wharfLog=true;
+    persist();
+  } else if (story && win) {
+    if (chapterIndex===save.chapter) delete save.resume;
+    save.chapter=Math.max(save.chapter,Math.min(chapterIndex+1,chapters.length-1));
+    if (chapterIndex===chapters.length-1) save.choiceReady=true;
+    persist();
+  }
+  const rows=[['hits','Попадания'],['best','Лучшая серия'],['parries','Парирования'],['specials','Спецприёмы']];
+  const summary=`<div class="score">${heroes[ids[0]].name} <strong>${match.wins.join(' : ')}</strong> ${heroes[ids[1]].name}</div>
+    <div class="stats">${rows.map(([key,name])=>`<div><b>${match.stats[0][key]}</b>${name}<b>${match.stats[1][key]}</b></div>`).join('')}</div>`;
+  if (mode==='survival') {
+    if (win) {
+      run.wins++;
+      run.hp=Math.min(100,match.f[0].hp+18);
+      run.energy=match.f[0].energy;
+      save.records[save.level]=Math.max(run.wins,save.records[save.level]);
+      persist();
+    }
+    const record=run.wins>run.best ? 'Новый рекорд':'Побед подряд';
+    panel('result',win?'Победа':'Серия окончена',`${summary}
+      <h3>${record} · ${run.wins}</h3>
+      ${win?`<p>Здоровье в следующем бою · ${run.hp}</p>`+btn('advance','Следующий бой',true):btn('run','Новая серия',true)}
+      ${btn('home','Главное меню')}`,false);
+    return;
+  }
+  const primary=wharfWin ? btn('journal','Журнал экипажа',true) :
+    story && win ? btn('after',chapterIndex===chapters.length-1?'Финал':'Следующая глава',true) : btn('retry','Реванш',true);
+  panel('result',title,`${summary}
+    ${primary}
+    ${story ? btn('campaign','К главам'):btn('select','Выбрать бойцов')}${btn('home','Главное меню')}`,false);
+}
+function dismiss() {
+  if (['error','result'].includes(dialog)) return;
+  if (['controls','settings','exercises'].includes(dialog) && previousDialog==='pause') pause();
+  else closeDialog();
+}
+function back() {
+  if (dialog) dismiss();
+  else if (view==='fight') pause();
+  else if (view==='stages') select();
+  else if (view==='scene' || view==='journal') campaign();
+  else if (view!=='home') home();
+}
+function refreshSound() {
+  const button=$('[data-do="sound"]');
+  if (button) button.outerHTML=roundBtn('sound',save.muted?'Включить звук':'Выключить звук',save.muted?'mute':'sound');
+  syncMusic();
+  persist();
+}
+function finalChoice() {
+  ending=-2;
+  scene();
+}
+function activate(command) {
+  const [action,index]=command.split(':');
+  const n=Number(index);
+  switch (action) {
+    case 'home': home(); break;
+    case 'expand':
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen().catch(()=>{});
+      break;
+    case 'sound': save.muted=!save.muted; refreshSound(); break;
+    case 'controls': controls(); break;
+    case 'settings': settings(); break;
+    case 'close': dismiss(); break;
+    case 'pause': pause(); break;
+    case 'story':
+    case 'campaign': campaign(); break;
+    case 'chapter': startChapter(n); break;
+    case 'sideStory': if (wharfUnlocked()) startChapter(null); break;
+    case 'journal': journal(); break;
+    case 'continue':
+      if (save.choiceReady || save.finals.length) finalChoice();
+      else startChapter(save.chapter,true);
+      break;
+    case 'next': nextScene(); break;
+    case 'previous': if (sceneLine>0 && ending!==-2) {sceneLine--;scene();} break;
+    case 'after':
+      if (chapterIndex===chapters.length-1) finalChoice();
+      else startChapter(chapterIndex+1);
+      break;
+    case 'final':
+      ending=n;
+      sceneLine=0;
+      if (!save.finals.includes(n)) save.finals.push(n);
+      persist();
+      scene();
+      break;
+    case 'level':
+      save.level=(save.level+1)%3;
+      persist();
+      $('.level').outerHTML=difficulty();
+      if (mode==='survival') $('.rules strong').textContent='Рекорд · '+save.records[save.level];
+      break;
+    case 'exercises': exercises(); break;
+    case 'resumeLesson':
+      match.startDrill(null);
+      match.lesson=match.resumeLesson;
+      delete match.resumeLesson;
+      closeDialog();
+      break;
+    case 'parry':
+    case 'series':
+    case 'free':
+      if (dialog==='challenge') match.resumeLesson=match.lesson;
+      else if (action!=='parry') delete match.resumeLesson;
+      clearInput();
+      match.startDrill(action==='free' ? null : action);
+      closeDialog();
+      break;
+    case 'run': startRun(); break;
+    case 'advance': nextOpponent(); break;
+    case 'duel':
+    case 'versus':
+    case 'survival':
+    case 'training':
+      mode=action;
+      ids=[heroIndex('reina'),heroIndex(mode==='training' ? 'ion':'nox')];
+      selecting=0;
+      arena=0;
+      select();
+      break;
+    case 'player': selecting=n; select(); break;
+    case 'hero':
+      ids[selecting]=n;
+      select();
+      break;
+    case 'select': select(); break;
+    case 'arena': stages(); break;
+    case 'stage': arena=n; stages(); break;
+    case 'retry':
+    case 'battle': launch(); break;
+  }
+}
+game.addEventListener('click',event=>{
+  const button=event.target.closest('[data-do]');
+  if (button && !button.disabled) {
+    enableSound();
+    sound('click');
+    const previous=view;
+    activate(button.dataset.do);
+    if (!event.detail && previous===view && !button.isConnected) {
+      (dialog ? overlay:screenEl).querySelector('[data-do="'+button.dataset.do+'"]')?.focus();
+    }
+  } else if (event.target===overlay) dismiss();
+});
+game.addEventListener('pointerover',event=>{
+  if (event.pointerType==='mouse' && event.target.closest('.bar') && !event.relatedTarget?.closest('.bar')) sound('tick');
+});
+game.addEventListener('input',event=>{
+  const el=event.target,key=el.dataset.option;
+  if (!key) return;
+  save[key]=el.type==='range'?Number(el.value):key==='muted'?!el.checked:el.checked;
+  if (el.type==='range') el.nextElementSibling.value=el.value;
+  refreshSound();
+});
+function keyState(side,action,down) {
+  if (!down && (heldKeys.has(mappings[side][actions.indexOf(action)]) ||
+      Array.from(fingers.values()).some(pair=>pair[0]===side && pair[1]===action))) return;
+  inputs[side][action]=down;
+  if (down && match.intro<=0 && match.outro<=0) taps[side][action]=true;
+  const button=$('[data-side="'+side+'"][data-control="'+action+'"]');
+  if (button) button.classList.toggle('held',down);
+}
+function navigateMenu(code) {
+  const root=dialog ? overlay:screenEl;
+  const controls=[...root.querySelectorAll('button:enabled,input')];
+  const active=document.activeElement;
+  if (!controls.includes(active)) {
+    const first=root.querySelector('.bar.gold')||root.querySelector('.active,.current,.picked')||controls[0];
+    first?.focus();
+    return;
+  }
+  const horizontal=code==='ArrowLeft'||code==='ArrowRight';
+  const sign=code==='ArrowDown'||code==='ArrowRight'?1:-1;
+  const center=el=>{
+    const r=el.getBoundingClientRect();
+    return horizontal?[r.x+r.width/2,r.y+r.height/2]:[r.y+r.height/2,r.x+r.width/2];
+  };
+  const [from,axis]=center(active);
+  let closest=null,best=Infinity;
+  for (const control of controls) {
+    const [to,offset]=center(control);
+    const distance=(to-from)*sign;
+    if (distance<1) continue;
+    const score=distance+Math.abs(offset-axis)*2;
+    if (score<best) {
+      best=score;
+      closest=control;
+    }
+  }
+  closest?.focus();
+}
+function keyboard(event) {
+  const down=event.type==='keydown';
+  if (down && event.repeat) return;
+  if (down) enableSound();
+  if (event.code==='Escape' && down) {
+    back();
+    return;
+  }
+  if (view==='scene' && !dialog && down && ending!==-2 && !event.target.closest?.('button')) {
+    if (['Space','Enter','ArrowRight','ArrowLeft'].includes(event.code)) {
+      event.preventDefault();
+      activate(event.code==='ArrowLeft'?'previous':'next');
+    }
+    return;
+  }
+  if (view!=='fight' || dialog) {
+    if (!down || event.target.type==='range') return;
+    if (event.code.startsWith('Arrow')) {
+      event.preventDefault();
+      navigateMenu(event.code);
+    } else if (event.code==='Enter' && event.target===document.body) {
+      event.preventDefault();
+      (dialog ? overlay:screenEl).querySelector('.bar.gold')?.click();
+    }
+    return;
+  }
+  mappings.forEach((map,side)=>{
+    const k=map.indexOf(event.code);
+    if (k<0 || (side && mode!=='versus')) return;
+    event.preventDefault();
+    if (down) heldKeys.add(event.code);
+    else heldKeys.delete(event.code);
+    keyState(side,actions[k],down);
+  });
+}
+window.addEventListener('keydown',keyboard);
+window.addEventListener('keyup',keyboard);
+game.addEventListener('pointerdown',event=>{
+  // Browsers do not emit a click for the second finger while the first holds a pad.
+  if (event.pointerType==='touch' && !event.isPrimary && !dialog && event.target.closest('[data-do="pause"]')) {
+    event.preventDefault();
+    pause();
+    return;
+  }
+  const button=event.target.closest('[data-control]');
+  if (!button || dialog) return;
+  event.preventDefault();
+  enableSound();
+  button.setPointerCapture(event.pointerId);
+  const pair=[Number(button.dataset.side),button.dataset.control];
+  fingers.set(event.pointerId,pair);
+  keyState(...pair,true);
+});
+game.addEventListener('pointermove',event=>{
+  const pair=fingers.get(event.pointerId);
+  if (!pair || !['left','right'].includes(pair[1])) return;
+  const el=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-control]');
+  if (!el || Number(el.dataset.side)!==pair[0]) return;
+  const action=el.dataset.control;
+  if (action===pair[1] || !['left','right'].includes(action)) return;
+  fingers.set(event.pointerId,[pair[0],action]);
+  releaseControl(pair,true);
+  keyState(pair[0],action,true);
+});
+function releaseControl([side,action],discardTap) {
+  // keyState keeps the action held if another finger or a keyboard key owns it.
+  keyState(side,action,false);
+  if (discardTap && !inputs[side][action]) delete taps[side][action];
+}
+function release(event) {
+  const pair=fingers.get(event.pointerId);
+  fingers.delete(event.pointerId);
+  if (pair) releaseControl(pair,event.type==='pointercancel');
+}
+game.addEventListener('lostpointercapture',release);
+game.addEventListener('pointerup',release);
+game.addEventListener('pointercancel',release);
+game.addEventListener('contextmenu',e=>e.preventDefault());
+function blurGame() {
+  clearInput();
+  if (view==='fight' && !dialog) pause();
+}
+window.addEventListener('blur',blurGame);
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden) blurGame();
+  syncMusic();
+});
+const effects=$('#effects'),fx=effects.getContext('2d');
+function resize() {
+  effects.width=game.clientWidth;
+  effects.height=game.clientHeight;
+}
+window.addEventListener('resize',resize);
+function embers(t) {
+  const w=effects.width,h=effects.height;
+  fx.clearRect(0,0,w,h);
+  for (let i=0;i<65;i++) {
+    const x=(w*1.3+i*149.47-t*(10+i%7))%w;
+    const y=h-((i*183.7+t*(12+i%23))%h);
+    const size=(1+i%3)*h/1050;
+    fx.fillStyle=i%5 ? '#ff9c43':'#9eefff';
+    fx.globalAlpha=(.45+.38*Math.sin(i+t*2))*(x<w*.4 ? .35:1);
+    fx.fillRect(x,y,size*1.6,size);
+  }
+}
+function showLesson() {
+  const lesson=$('.lesson');
+  const index=match.lesson;
+  const key=[index,match.drill,match.tries,match.seriesStage].join('-');
+  if (lesson.dataset.step===key) return;
+  lesson.dataset.step=key;
+  const step=lessons[index];
+  if (step) {
+    const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
+    lesson.innerHTML=`<b>${index+1}/${lessons.length}</b>${keys}<span>${step.text}</span>`;
+    if (lesson.dataset.goal==='parry' && step.goal==='power') {
+      panel('challenge','Парирование',`<p>Точно в цель! Сможешь отразить три удара из пяти?</p>
+        ${btn('parry','Пройти испытание',true)}${btn('close','К следующему уроку')}`,false);
+    }
+  } else if (match.drill==='series') {
+    const cue=match.seriesStage==='stun' ? 'Оглушение · зажми блок' :
+      match.seriesStage==='ready' ? 'Блок доступен!' : 'Пропусти первый, парируй второй';
+    const score=match.tries ? `Успехи · ${match.successes}/${match.tries}` : 'Два быстрых удара';
+    lesson.innerHTML=`<b>${score}</b><kbd>${icon('block')}${labels[0][actions.indexOf('block')]}</kbd><span>${match.feedback || cue}</span>`;
+  } else if (match.drill==='parry') {
+    lesson.innerHTML=`<b>${match.tries}/5 · Успехи ${match.successes}</b><span>${match.feedback || 'Блок на золотой вспышке'}</span>`;
+    if (match.tries===5) {
+      panel('result',match.successes>=3?'Испытание пройдено':'Попробуй ещё',
+        `<p>Парирования · ${match.successes} из 5</p><p>${match.feedback}</p>`+
+        (match.resumeLesson!=null ? btn('resumeLesson','К следующему уроку',true) : '')+
+        btn('parry','Повторить',match.resumeLesson==null)+btn('free','Свободный бой'),false);
+    }
+  } else lesson.innerHTML='Свободный бой <button class="plain" data-do="exercises">Упражнения ›</button>';
+  lesson.dataset.goal=step?.goal||'';
+  document.querySelectorAll('.padkey').forEach(button=>{
+    button.classList.toggle('hint',Boolean(step?.keys.includes(button.dataset.control) ||
+        (button.dataset.control==='block' &&
+          (match.drill==='parry' || ['stun','ready'].includes(match.seriesStage)))));
+  });
+}
+let last=null,acc=0;
+function animate(now) {
+  if (view==='fight' && !dialog) {
+    const previousClock=match.clock;
+    // Keep the 120 Hz simulation in sync even when rendering misses frames.
+    const elapsed=last===null ? 0:Math.min(1,(now-last)/1000);
+    last=now;
+    if (elapsed>0) adjustResolution(elapsed);
+    acc+=elapsed;
+    while (acc>=1/120 && !match.done) {
+      const round=match.round;
+      if (match.freeze>0 || match.intro>0 || match.outro>0) match.step(1/120,inputs);
+      else {
+        match.step(1/120,[{...inputs[0],...taps[0]},{...inputs[1],...taps[1]}]);
+        taps[0]={};
+        taps[1]={};
+      }
+      if (round!==match.round) syncMusic();
+      acc-=1/120;
+    }
+    if (arenas[match.arena].id==='wharf' && !match.done && match.outro<=0 && match.intro<=0 &&
+        !match.f.some(p=>moves[p.action])) wharfAmbience(previousClock,match.clock);
+    drawFight();
+    if (mode==='training') showLesson();
+    if (match.done) results();
+  } else if (view==='home' || view==='scene') embers(now/1000);
+  requestAnimationFrame(animate);
+}
+resize();
+home();
+requestAnimationFrame(animate);
