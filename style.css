@@ -229,7 +229,7 @@ input{accent-color:var(--sun)}
 .routeTabs button{
   touch-action:pan-x;scroll-snap-align:start;min-height:clamp(46px,9.2dvh,82px);flex:1 0 calc((100% + 5px)/var(--shown,3) - 5px);
   flex-direction:column;gap:.32em;padding:.32em .12em;border:1px solid #879db179;border-radius:6px;
-  background:linear-gradient(#0613203d,#020816e8 96%),var(--scenery) center 40%/cover;
+  background:linear-gradient(#0613203d,#020816e8 96%),var(--scenery,none) center 40%/cover #0f2033;
   color:#ecf5ff;font:clamp(13px,1.21vw,18px) Russo,Arial,sans-serif;text-shadow:0 1px 4px #000,0 2px 7px #000;
 }
 .routeTabs button:focus-visible{outline-offset:-3px}

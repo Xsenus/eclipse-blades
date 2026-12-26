@@ -717,7 +717,7 @@ function stormMenu() {
     const name=r.title.includes(r.short)?r.title:r.short+' · '+r.title;
     const marks=r.stages.map(t=>`<i class="${grade(t)===2?'earned':grade(t)?'won':''}">${icon('star')}</i>`).join('');
     const image=arenaPreview(arenas[arenaIndex(r.stages[0].stage)]);
-    return `<button data-do="route:${r.id}" style="--scenery:url(assets/${image}.webp)" aria-pressed="${route===r}"
+    return `<button data-do="route:${r.id}" data-scenery="${image}" aria-pressed="${route===r}"
       aria-label="${name}, звёзд ${earned} из ${r.stages.length}">
       <span>${r.title}</span><span class="compactRoute">${r.short}</span>
       <span class="routeProgress" aria-hidden="true">${marks}</span></button>`;
@@ -738,6 +738,15 @@ function stormMenu() {
   const update=()=>{
     const left=rail.scrollLeft<=1;
     const right=rail.scrollLeft+rail.clientWidth>=rail.scrollWidth-1;
+    // Only fetch art for visible series and one neighbour on each side.
+    const shown=Number(rail.style.getPropertyValue('--shown'));
+    const offset=rail.scrollLeft*shown/(rail.clientWidth+5);
+    const last=Math.min(rail.children.length,Math.ceil(offset+shown)+1);
+    for (let i=Math.max(0,Math.floor(offset)-1);i<last;i++) {
+      const tile=rail.children[i];
+      if (!tile.style.getPropertyValue('--scenery'))
+        tile.style.setProperty('--scenery','url(assets/'+tile.dataset.scenery+'.webp)');
+    }
     // Transfer focus before disabling the button at either end.
     if (left && document.activeElement===prev) rail.firstElementChild.focus({preventScroll:true});
     if (right && document.activeElement===next) rail.lastElementChild.focus({preventScroll:true});

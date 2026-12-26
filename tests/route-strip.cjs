@@ -6,7 +6,8 @@ const assert=require('node:assert/strict');
   try {
     const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:320,height:568}});
     const c=await p.context().newCDPSession(p);
-    const errors=[];
+    const errors=[],images=new Set();
+    p.on('request',request=>images.add(request.url().split('/assets/').at(-1)));
     p.on('pageerror',e=>errors.push(e.message));
     await p.goto((process.env.GAME_URL||'http://127.0.0.1:4173/')+'#trials/hunt');
     const rail=p.locator('.routeTabs');
@@ -14,6 +15,8 @@ const assert=require('node:assert/strict');
     const active=()=>p.evaluate(()=>document.activeElement.dataset.do);
     await rail.waitFor();
     assert.ok(await next.isDisabled());
+    const distant=await rail.locator('[data-do="route:masks"]').getAttribute('data-scenery')+'.webp';
+    assert.ok(!images.has(distant));
     const box=await rail.boundingBox();
     const swipe=(type,fraction)=>c.send('Input.dispatchTouchEvent',{type,touchPoints:fraction?
       [{x:box.x+box.width*fraction,y:box.y+box.height*.5,id:1}]:[]});
@@ -33,7 +36,9 @@ const assert=require('node:assert/strict');
     assert.equal(await active(),'route:fleet');
     await p.keyboard.press('Home');
     assert.equal(await active(),'route:storm');
+    await p.waitForFunction(()=>$('.routePrev').disabled);
     await p.keyboard.press('ArrowRight');
+    assert.ok(images.has(distant));
     assert.equal(await active(),'route:tide');
     await p.keyboard.press('Enter');
     assert.equal(await p.evaluate(()=>route.id),'tide');
