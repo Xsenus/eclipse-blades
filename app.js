@@ -123,7 +123,7 @@ function pause() {
 }
 function exercises() {
   panel('exercises','Упражнения',btn('parry','Парирование · 3 из 5',true)+
-    btn('free','Свободный бой')+btn('retry','Все уроки'));
+    btn('series','Два быстрых удара')+btn('free','Свободный бой')+btn('retry','Все уроки'));
 }
 function campaign() {
   mode='story';
@@ -410,6 +410,7 @@ function activate(command) {
       break;
     case 'exercises': exercises(); break;
     case 'parry':
+    case 'series':
     case 'free':
       clearInput();
       match.startDrill(action==='free' ? null : action);
@@ -604,13 +605,18 @@ function embers(t) {
 function showLesson() {
   const lesson=$('.lesson');
   const index=match.lesson;
-  const key=[index,match.drill,match.tries].join('-');
+  const key=[index,match.drill,match.tries,match.seriesStage].join('-');
   if (lesson.dataset.step===key) return;
   lesson.dataset.step=key;
   const step=lessons[index];
   if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
     lesson.innerHTML=`<b>${index+1}/${lessons.length}</b>${keys}<span>${step.text}</span>`;
+  } else if (match.drill==='series') {
+    const cue=match.seriesStage==='stun' ? 'Оглушение · зажми блок' :
+      match.seriesStage==='ready' ? 'Блок доступен!' : 'Пропусти первый, парируй второй';
+    const score=match.tries ? `Успехи · ${match.successes}/${match.tries}` : 'Два быстрых удара';
+    lesson.innerHTML=`<b>${score}</b><kbd>${icon('block')}${labels[0][actions.indexOf('block')]}</kbd><span>${match.feedback || cue}</span>`;
   } else if (match.drill==='parry') {
     lesson.innerHTML=`<b>${match.tries}/5 · Успехи ${match.successes}</b><span>${match.feedback || 'Блок на золотой вспышке'}</span>`;
     if (match.tries===5) {
@@ -621,7 +627,8 @@ function showLesson() {
   } else lesson.innerHTML='Свободный бой <button class="plain" data-do="exercises">Упражнения ›</button>';
   document.querySelectorAll('.padkey').forEach(button=>{
     button.classList.toggle('hint',Boolean(step?.keys.includes(button.dataset.control) ||
-        (match.drill==='parry' && button.dataset.control==='block')));
+        (button.dataset.control==='block' &&
+          (match.drill==='parry' || ['stun','ready'].includes(match.seriesStage)))));
   });
 }
 let last=0,acc=0;

@@ -40,7 +40,7 @@ class Match {
     this.stats=ids.map(()=>({hits:0, best:0, parries:0, specials:0}));
     this.reset();
   }
-  reset() {
+  reset(announce=true) {
     this.f=this.ids.map(fighter);
     this.time=75;
     this.freeze=0;
@@ -62,7 +62,7 @@ class Match {
       this.f[1].x=705;
       this.drillTime=0;
     }
-    this.sound('round');
+    if (announce) this.sound('round');
   }
   effect(type,p,color=p.hero.color,x=p.x,y=p.y+100) {
     this.effects.push({type,x,y,color,dir:p.dir,age:0,seed:Math.random()*10});
@@ -79,14 +79,44 @@ class Match {
   get goal() {
     return this.practice ? this.drill || lessons[this.lesson]?.goal : null;
   }
-  startDrill(name) {
-    this.reset();
+  startDrill(name,repeat=false) {
+    this.reset(!repeat);
     this.lesson=lessons.length;
     this.drill=name;
-    this.tries=0;
-    this.successes=0;
+    if (!repeat) this.tries=this.successes=0;
     this.feedback='';
+    this.seriesStage=name==='series' ? 'wait':null;
+    if (this.seriesStage) this.f[0].x=565;
     this.f[1].x=this.f[0].x+150;
+  }
+  seriesResult(message,success=false) {
+    this.tries++;
+    if (success) this.successes++;
+    this.feedback=message;
+    this.seriesStage='result';
+    this.drillTime=0;
+  }
+  updateSeries() {
+    if (this.seriesStage==='wait') return;
+    if (this.seriesStage==='result') {
+      if (this.drillTime>=1.4) this.startDrill('series',true);
+      return;
+    }
+    const [player,trainer]=this.f;
+    if (this.seriesStage==='first') {
+      if (trainer.action==='light' && !trainer.struck) return;
+      if (trainer.action!=='light' || player.action!=='hurt') return this.seriesResult('Пропусти первый удар');
+      this.parriesBeforeSecond=this.stats[0].parries;
+      this.seriesStage='stun';
+    }
+    if (this.seriesStage==='stun' && !player.stun && !player.y &&
+        ['idle','walk','block'].includes(player.action)) {
+      this.seriesStage='ready';
+      this.sound('guardCue');
+    }
+    if (trainer.action==='light' || (trainer.action==='second' && !trainer.struck)) return;
+    if (this.stats[0].parries>this.parriesBeforeSecond) this.seriesResult('Второй удар парирован!',true);
+    else this.seriesResult('Зажми блок сразу после первого');
   }
   parryResult(message,success) {
     if (this.goal!=='parry') return;
@@ -105,6 +135,16 @@ class Match {
     if (this.goal==='power') this.f[0].energy=100;
   }
   trainer(p,o,dt) {
+    if (this.drill==='series') {
+      this.drillTime+=dt;
+      if (this.feedback || this.drillTime<1.5) return {};
+      if (this.seriesStage==='wait') {
+        this.seriesStage='first';
+        return {light:true};
+      }
+      // Hold through the first attack so the real input buffer starts the second.
+      return {light:p.action==='light'};
+    }
     if (!this.goal || this.goal==='walk') return {};
     const distance=Math.abs(o.x-p.x);
     if (distance>183 && p.action!=='heavy') return o.x<p.x ? {left:true}:{right:true};
@@ -203,7 +243,7 @@ class Match {
       else this.complete(p.action);
     }
     if (blocking && this.goal!=='parry') this.say(o,'ПРОБОЙ');
-    else if (p.chain>1) this.say(p,p.chain+' × КОМБО');
+    else if (p.chain>1) this.say(p,p.chain+' × СЕРИЯ');
     this.effect('sparks',o,p.hero.color,o.x+o.dir*32);
     this.effects.push({type:'damage',x:o.x,y:o.y+193,color:p.hero.color,age:0,damage});
     this.shake=damage>=15 ? 13:6;
@@ -442,7 +482,7 @@ class Match {
     this.zoom+=(target-this.zoom)*dt*4;
     this.shake=Math.max(0,this.shake-52*dt);
     this.effects=this.effects.filter(effect=>(effect.age+=dt)<.52);
-    if (this.done || this.tries===5) return;
+    if (this.done || (this.drill==='parry' && this.tries===5)) return;
     if (this.intro>0) {
       this.intro-=dt;
       if (this.intro<=0) this.sound('fight');
@@ -481,6 +521,7 @@ class Match {
       return bolt.x>0 && bolt.x<1280;
     });
     if (this.practice) {
+      if (this.drill==='series') this.updateSeries();
       for (const p of this.f) {
         if (p.hp===0 || (p.action==='idle' && p.time>1.6)) p.hp=100;
       }
