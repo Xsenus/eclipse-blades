@@ -8,7 +8,7 @@ const moves = {
   heavy:  { wind:.37, end:.76, range:257, damage:20, push:480, breaker:true },
   air:    { wind:.12, end:.46, range:233, damage:14, push:330 },
   special:{ wind:.35, end:.81, range:300, damage:24, push:410 },
-  bolt:   { damage:8, push:70 }
+  bolt:   { damage:8, push:70, speed:830, radius:54 }
 };
 const specialTimings={thunder:thunderSpec,geyser:geyserSpec,aegis:aegisSpec};
 const windSounds={quake:'iceWind',thunder:'thunderWind',crescent:'windCast',geyser:'geyserWind',aegis:'aegisWind'};
@@ -184,6 +184,33 @@ class Match {
     this.drillTime=0;
     return this.goal==='guard' ? {light:true}:{heavy:true};
   }
+  canIntercept(p,o,d) {
+    // A cast that places a marker or launches a projectile has no direct hit.
+    // Use the actual hazard's clock and position once it exists.
+    const guard=aegisSpec.guard;
+    if (o.beacon && Math.abs(p.x-o.beacon.x)<=beaconSpec.radius && p.y<=beaconSpec.height &&
+        beaconSpec.delay-o.beacon.elapsed<=guard) return true;
+    const c=o.crescent;
+    if (c && !c.touched) {
+      const gap=(p.x-c.x)*c.dir;
+      const travel=Math.abs((c.returning ? c.start:c.turn)-c.x);
+      if (gap>=-crescentSpec.radius && gap<=travel+crescentSpec.radius &&
+          c.delay+Math.max(0,gap-crescentSpec.radius)/crescentSpec.speed<=guard) return true;
+    }
+    if (this.bolts.some(b=>{
+      const gap=(p.x-b.x)*b.dir;
+      return b.p===o && gap>=-moves.bolt.radius && p.y<b.y+12 &&
+        Math.max(0,b.delay)+(gap-moves.bolt.radius)/moves.bolt.speed<=guard;
+    })) return true;
+    const attack=attackFor(o);
+    if (!attack || o.struck || attack.wind-o.time>guard) return false;
+    if (o.action==='special') {
+      const plan=this.ability(o,p);
+      return !!plan.hit && !plan.unblockable;
+    }
+    return (p.x-o.x)*o.dir>=0 && d<=attack.range+140*(attack.wind-o.time) &&
+      Math.abs(p.y-o.y)<(o.action==='air'?216:152);
+  }
   ai(p,o,dt,random=Math.random) {
     if (this.practice) return this.trainer(p,o,dt);
     p.think-=dt;
@@ -194,8 +221,16 @@ class Match {
     const move=dir=>dir===1 ? 'right':'left';
     const intent={};
     const placing=p.hero.ability==='beacon';
+    const geyser=o.geyserX!=null && !o.struck;
+    if (geyser && Math.abs(p.x-o.geyserX)>geyserSpec.radius) {
+      // Keep the safe position until the mark bursts or the cast is interrupted.
+      p.think=Math.min(p.think,geyserSpec.wind-o.time);
+      p.intent=intent;
+      return intent;
+    }
     const specialChance=p.hero.ability==='thunder' && o.action==='block' ? .85 :
-      p.hero.ability==='aegis' ? (d<=aegisSpec.range ? .16:0) :
+      p.hero.ability==='aegis' ? (d<=aegisSpec.range && !attackFor(o) && !o.beacon &&
+        !o.crescent && !this.bolts.length ? .16:0) :
       p.hero.ability==='geyser' ? (d>300 ? .68:.14) :
       p.hero.ability==='crescent' ? (d>300 ? .7:.18):.48;
     const threat=o.beacon && Math.abs(p.x-o.beacon.x)<=beaconSpec.radius;
@@ -204,10 +239,8 @@ class Match {
       Math.abs(p.x-blade.x)<320;
     const thunder=o.hero.ability==='thunder' && o.action==='special' && !o.struck &&
       (p.x-o.x)*o.dir>0 && d<=o.hero.aiRange;
-    const geyser=o.geyserX!=null && !o.struck && Math.abs(p.x-o.geyserX)<=geyserSpec.radius;
-    const attack=attackFor(o);
     const counter=p.hero.ability==='aegis' && p.energy>=60 && d<=aegisSpec.boostRange &&
-      (incoming || (attack && !o.struck && !aegisOpen(o) && attack.wind-o.time<aegisSpec.guard));
+      this.canIntercept(p,o,d);
     if (counter && random()<[.25,.54,.8][level]) {
       intent.special=true;
     } else if (geyser && random()<[.2,.5,.8][level]) {
@@ -701,9 +734,9 @@ class Match {
     this.separate();
     this.bolts=this.bolts.filter(bolt=>{
       if ((bolt.delay-=dt)>0) return true;
-      bolt.x+=dt*830*bolt.dir;
+      bolt.x+=dt*moves.bolt.speed*bolt.dir;
       const target=this.f[1-bolt.p.side];
-      if (Math.abs(target.x-bolt.x)<54 && target.y<bolt.y+12) {
+      if (Math.abs(target.x-bolt.x)<moves.bolt.radius && target.y<bolt.y+12) {
         this.hit(bolt.p,target,moves.bolt);
         return false;
       }

@@ -253,6 +253,71 @@ test('ИИ реагирует на метку, использует Гейзер
   assert.equal(bait.stats[0].catches,1);
 });
 
+test('Оррен не возвращается на метку до выброса воды в обеих ориентациях',()=>{
+  for (const swap of [false,true]) {
+    const m=ready([neri,id('orren')],250);
+    const [o,p]=m.f;
+    if (swap) [o.x,p.x]=[p.x,o.x];
+    m.level=2;
+    step(m,1,special);
+    for (let i=1;i<=72;i++) {
+      const intent=m.ai(p,o,1/120,()=>.6);
+      step(m,1,{},intent);
+      if (i>=49) assert.ok(Math.abs(p.x-o.geyserX)>94,'шаг '+i);
+    }
+    assert.equal(p.hp,100);
+    assert.equal(m.stats[0].geysers,0);
+    p.think=0;
+    assert.ok(m.ai(p,o,1/120,()=>.6)[swap?'right':'left']);
+  }
+});
+
+test('Баст бережёт щит при установке маяка и перехватывает третий гудок',()=>{
+  const m=ready([id('saira'),bast],260);
+  const [o,p]=m.f;
+  const think=()=>{
+    p.think=0;
+    return m.ai(p,o,1/120,()=>.1);
+  };
+  step(m,1,special);
+  assert.ok(!think().special);
+  step(m,42);
+  assert.ok(o.beacon);
+  assert.ok(!think().special);
+  step(m,36);
+  const shield=think();
+  assert.equal(shield.special,true);
+  step(m,1,{},shield);
+  step(m,35);
+  assert.equal(m.stats[1].catches,1);
+  assert.equal(p.hp,100);
+});
+
+test('Баст не тратит щит на обход блока, подготовку броска и удар вне досягаемости',()=>{
+  for (const [name,distance,input] of [['vespa',150,special],['lumi',200,special],
+    ['tai',200,special],['saira',200,special],['reina',280,light]]) {
+    const m=ready([id(name),bast],distance);
+    step(m,1,input);
+    const [o,p]=m.f;
+    assert.ok(!m.ai(p,o,1/120,()=>0).special,name);
+  }
+});
+
+test('Баст перехватывает снаряды Тая и Люми после выпуска',()=>{
+  for (const name of ['tai','lumi']) {
+    const m=ready([id(name),bast],260);
+    step(m,1,special);
+    step(m,42);
+    const [o,p]=m.f;
+    const shield=m.ai(p,o,1/120,()=>.1);
+    assert.equal(shield.special,true);
+    step(m,1,{},shield);
+    step(m,20);
+    assert.equal(m.stats[1].catches,1);
+    assert.equal(p.hp,100);
+  }
+});
+
 test('В испытании статистика струй и перехватов очищается при переигровке',()=>{
   for (const hero of [neri,bast]) {
     const m=duel([hero,0],170,'storm');
