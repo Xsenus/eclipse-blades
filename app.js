@@ -100,7 +100,7 @@ function clearInput() {
     if (!p.side || match.mode==='versus') {
       p.tempoDown=false;
       p.pearlDown=false;
-      p.pepperDown=p.prismDown=false;
+      p.pepperDown=p.prismDown=p.pollenDown=false;
     }
   }
   combatPads.forEach(pad=>queueCue(pad,''));
@@ -1511,7 +1511,7 @@ function select() {
 const portraitSizes=new Map([
   ...['p0','p1','p2','p3','p4','p5','p6','p7','p8','p9','p10'].map(key=>[key,216]),
   ...['p11','p12','p13','p14','p15','p16'].map(key=>[key,184]),
-  ...Array.from({length:38},(_,i)=>['p'+(17+i),208]) // p17–p54
+  ...Array.from({length:40},(_,i)=>['p'+(17+i),208]) // p17–p56
 ]);
 function fighterArtKeys() {
   // Allow for a rotation, the 16px canvas grid and the 500/504 portrait crop.
@@ -1700,12 +1700,16 @@ function updatePadCues(pad,i) {
       ability==='javelin' || ability==='stomp' || ability==='scarab' || ability==='jaws' ||
       ability==='graffiti' || ability==='uppercut' || ability==='flock' || ability==='vaultFall' ||
       ability==='bunny' || ability==='spring' || ability==='pepper' || ability==='wok' ||
-      ability==='prism' || ability==='shell') {
+      ability==='prism' || ability==='shell' || ability==='pollen' || ability==='antler') {
     // These hints use the current positions. The enemy can still dodge or defend.
     const o=match.f[1-i],gap=Math.abs(o.x-p.x);
     let cue='';
     if (!match.outro && p.energy>=60 && !p.y && !p.stun &&
         (p.action==='idle' || p.action==='walk')) {
+      if (ability==='antler' && gap<=antlerSpec.range && o.y<=antlerSpec.height)
+        cue=' · можно перебросить';
+      if (ability==='pollen' && !p.pollen && gap<=pollenSpec.reach+pollenSpec.radius && o.y<=pollenSpec.height)
+        cue=' · на пути пыльцы';
       if (ability==='prism' && !p.prism && gap<=prismSpec.reach+prismSpec.radius && o.y<=prismSpec.height)
         cue=' · на пути призмы';
       if (ability==='shell' && !p.rootTime && gap<=shellSpec.advance+shellSpec.range && o.y<=shellSpec.height)
@@ -1757,6 +1761,11 @@ function updatePadCues(pad,i) {
         }
       }
     }
+    if (p.pollenReady && p.pollen) {
+      const distance=Math.abs(o.x-p.pollen.x);
+      cue=o.y>pollenSpec.height || distance>pollenSpec.radius ? ' · дождись сближения':
+        distance<=pollenSpec.core ? ' · в центре, взорви сейчас':' · можно взорвать';
+    }
     if (ability==='prism') {
       if (p.prismReady) cue=' · нажми ещё раз';
       else if (p.prism?.boosted) cue=' · усилена';
@@ -1772,6 +1781,10 @@ function updatePadCues(pad,i) {
     if (pad.lock!==cue) {
       if (ability==='bunny' || ability==='spring')
         pad.special.classList.toggle('direct',cue===' · второй прыжок' || cue===' · на кончике');
+      if (ability==='pollen') {
+        pad.special.classList.toggle('pollenWait',cue===' · дождись сближения');
+        pad.special.classList.toggle('pollenCore',cue===' · в центре, взорви сейчас');
+      }
       if (ability==='shell') pad.special.classList.toggle('direct',cue===' · с разгоном');
       if (ability==='wok') pad.special.classList.toggle('direct',cue===' · пробой блока');
       if (ability==='flock') pad.special.classList.toggle('healing',cue===' · лечение');
@@ -1794,7 +1807,7 @@ function updatePadCues(pad,i) {
     }
   }
   const confirmed=(p.tempoQueued && !p.struck) || p.pepper?.boosted || p.prism?.boosted;
-  const beat=p.tempoReady || p.pepperReady || p.prismReady ? 1:confirmed ? 2:0;
+  const beat=p.tempoReady || p.pepperReady || p.prismReady || p.pollenReady ? 1:confirmed ? 2:0;
   if (beat!==pad.beat) {
     pad.special.classList.toggle('repeat',beat===1);
     pad.special.classList.toggle('confirmed',beat===2);
@@ -2248,7 +2261,7 @@ function keyState(side,action,down,pointerId) {
     match.f[side].drawLatched=false;
     match.f[side].tempoDown=false;
     match.f[side].pearlDown=false;
-    match.f[side].pepperDown=match.f[side].prismDown=false;
+    match.f[side].pepperDown=match.f[side].prismDown=match.f[side].pollenDown=false;
     if (!side) cancelledOpening=false;
   }
   if (down && inputs[side][action] && (strikeKeys.includes(action) ||
@@ -2802,7 +2815,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(lessonKey).join('');
-    const powers={prism:'Усиль призму на ×2',shell:'Начни разгон издали',
+    const powers={pollen:'Взорви пыльцу на золотом ×2',antler:'Подойди вплотную и нажми молнию',
+      prism:'Усиль призму на ×2',shell:'Начни разгон издали',
       pepper:'Усиль бросок на ×2',wok:'Подбрось соперника воком',
       bunny:'Запусти зайца издали',spring:'Достань цель перчаткой',
       flock:'Попади роем летучих мышей',vaultFall:'Брось глыбу с расстояния',
@@ -2952,7 +2966,7 @@ function requestDash(heading,pointerId) {
 function movementInput(p,input,jump,dash,heading) {
   // Keep cast latches until the real release. A false release here can
   // detonate a pearl or trigger a second special after the queued move.
-  const special=input.special && (p.hammerLatched || p.drawLatched || p.tempoDown || p.pearlDown || p.pepperDown || p.prismDown || !!p.prism || !!p.pearl);
+  const special=input.special && (p.hammerLatched || p.drawLatched || p.tempoDown || p.pearlDown || p.pepperDown || p.prismDown || p.pollenDown || !!p.pollen || !!p.prism || !!p.pearl);
   return {...input,light:false,heavy:false,special,jump,dash,dashDirection:heading};
 }
 function playerControls(side,attack,withTaps) {
@@ -2997,8 +3011,8 @@ function playerControls(side,attack,withTaps) {
   const repeat=!defend && !p.buffer && elapsed+1/120>=attack.end;
   // Keep a held, buffered pearl latched until the physical release. A
   // filtered frame here would turn the hold into a second tap at launch.
-  const cast=p.drawLatched || p.tempoDown || p.pearlDown || p.pepperDown || p.prismDown || !!p.prism || !!p.pearl || (p.action==='special' &&
-    (doubleTap(p) || p.hero.ability==='pearl' || p.hero.ability==='pepper' || p.hero.ability==='prism' || p.hammerLatched));
+  const cast=p.drawLatched || p.tempoDown || p.pearlDown || p.pepperDown || p.prismDown || p.pollenDown || !!p.pollen || !!p.prism || !!p.pearl || (p.action==='special' &&
+    (doubleTap(p) || p.hero.ability==='pearl' || p.hero.ability==='pepper' || p.hero.ability==='prism' || p.hero.ability==='pollen' || p.hammerLatched));
   // On normal timing Siv can also call the quick cut during a successful reel.
   const reel=save.attackBuffer===190 && p.harpoon?.hooked && !defend && fresh.light;
   const out=fresh ? input:{...input};

@@ -517,6 +517,12 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 #pads .special.detonate::before{content:'ЕЩЁ';font:.78em Russo,Arial,sans-serif}
 #pads .special.primed::before{content:'✓';font:bold 1.2em Arial,sans-serif}
 #pads .special.repeat{background:#ffe08b;color:#321a08;box-shadow:0 0 1.2em #ffae2a;border-color:white}
+#pads .special.repeat.pollenWait{background:#17364d;color:#b4fff8;box-shadow:none;border-color:#72e5db}
+#pads .special.repeat.pollenWait::before{content:'···'}
+#pads .special.repeat.pollenCore{
+  color:#351707;background:#ffca35;border-color:#fff7c7;
+  box-shadow:0 0 0 .09em #6d3212,0 0 0 .16em #ffed85,0 0 1.3em #ff942b;
+}
 #pads .special.confirmed{background:#8affe1;color:#072838;border-color:white}
 #pads .special:is(.repeat,.confirmed) svg{display:none}
 #pads .special:is(.repeat,.confirmed)::before{content:'×2';font:1.12em Russo,Arial,sans-serif}
