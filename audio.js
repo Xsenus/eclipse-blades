@@ -220,6 +220,27 @@ function arenaIntro(stage) {
       tone('sine',f,f*.977,.191,.083,t+.016,pan,.005);
       tone('sine',f*2.47,f*2.43,.151,.047,t+.039,pan,.004);
     }
+  } else if (stage==='geode') {
+    // A drop lands on a hollow crystal. Reflections cross the cave and
+    // lose their brightest overtones as they recede.
+    tone('noise',255,732,.946,.149,.025,.12,.317);
+    tone('noise',879,286,.854,.151,.321,-.29,.234);
+    tone('sine',523,1961,.104,.091,.236,-.43,.005);
+    for (const [t,pan,gain] of [[.267,-.42,1],[.418,.56,.56],[.649,-.25,.31]]) {
+      tone('sine',1107,1102,.643,.083*gain,t,pan,.006);
+      tone('sine',1114,1110,.493,.042*gain,t+.007,pan,.008);
+      tone('sine',2877,2860,.325,.058*gain*gain,t+.002,pan,.004);
+    }
+  } else if (stage==='terrace') {
+    // Water pours over staggered stone ledges, then bubbles in the pool below.
+    for (const [t,pan,f] of [[.014,-.52,3020],[.217,0,1770],[.431,.47,1160]]) {
+      tone('noise',f,f*.27,.926,.163,t,pan,.189);
+      tone('noise',f*.53,f*1.34,.73,.132,t+.038,pan,.251);
+    }
+    for (const [t,f] of [[.657,427],[.714,576],[.851,302],[.946,493]]) {
+      tone('sine',f,f*2.19,.121,.069,t,.34,.008);
+      tone('noise',3390,682,.092,.114,t+.012,.43,.006);
+    }
   }
 }
 function sound(name) {
@@ -228,6 +249,105 @@ function sound(name) {
     case 'success':
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
+      break;
+    case 'prismWind':
+      // The two crystal edges meet, then start to resonate as the arm draws back.
+      tone('triangle',603,253,.103,.156,0,0,.003);
+      tone('noise',3850,778,.117,.245,.005,-.24,.005);
+      tone('sine',1491,1441,.213,.138,.012,.17,.005);
+      tone('sine',3740,3538,.164,.077,.016,-.27,.007);
+      tone('noise',543,4170,.249,.302,.005,.26,.118);
+      tone('triangle',373,1086,.218,.147,.017,0,.104);
+      break;
+    case 'prismThrow':
+    case 'prismTurn': {
+      // A rotating edge cuts the air in pulses. On the way home the
+      // gaps close, the whistle rises and the stereo trajectory reverses.
+      const back=name==='prismTurn';
+      if (back) {
+        tone('sine',1140,397,.138,.155,0,0,.005);
+        tone('noise',4260,763,.121,.248,.003,.25,.011);
+      } else {
+        tone('triangle',312,127,.137,.174,0,0,.006);
+        tone('noise',720,3490,.157,.298,.004,-.21,.023);
+      }
+      // Leave room for the confirmation chime while the prism hovers.
+      const pulses=back ? [.148,.301,.408,.49]:[.009,.108,.235,.392];
+      for (const [i,t] of pulses.entries()) {
+        const edge=back ? 3-i:i;
+        const f=941-127*edge,pan=.26-.18*edge;
+        tone('sine',f,f*.68,.128,.111,t,pan,.015);
+        tone('noise',f*3.6,f*.92,.126,.231,t+.008,pan,.013);
+      }
+      break;
+    }
+    case 'prismBoost':
+      // The second press locks the facets together in a bright, beating ring.
+      tone('noise',1540,6110,.142,.253,0,.27,.016);
+      tone('triangle',591,1493,.147,.156,.002,0,.007);
+      tone('sine',1630,1626,.367,.134,.041,-.16,.005);
+      tone('sine',1641,1635,.316,.097,.048,.19,.006);
+      tone('sine',3728,3721,.239,.07,.044,.25,.006);
+      break;
+    case 'prismHit':
+    case 'prismReturn':
+      // A thin double cut above the game's hit transient. The return
+      // buries the heavier end of the blade and scatters small shards.
+      tone('triangle',1483,418,.104,.153,.009,0,.004);
+      tone('noise',5730,947,.116,.276,.017,.25,.004);
+      tone('sine',2178,1256,.179,.119,.047,-.18,.004);
+      if (name==='prismReturn') {
+        tone('triangle',337,78,.254,.173,.051,0,.009);
+        for (const [t,pan,f] of [[.079,.34,2443],[.132,-.35,1728],[.227,.24,2997]]) {
+          tone('noise',4410,1350,.089,.183,t,pan,.003);
+          tone('sine',f,f*.93,.207,.126,t+.003,pan,.004);
+        }
+      }
+      break;
+    case 'shellWind':
+      // Overlapping plates fold shut, ending with the underside hitting stone.
+      for (const [t,pan,f] of [[0,-.27,905],[.071,.21,651],[.12,0,392]]) {
+        tone('triangle',f,f*.43,.111,.178,t,pan,.004);
+        tone('noise',f*3.89,f*.68,.113,.277,t+.004,pan,.005);
+      }
+      tone('sine',226,64,.159,.186,.124,0,.01);
+      break;
+    case 'shellRoll':
+      // A low rumble rises beneath the accelerating tread of the shell.
+      tone('triangle',114,328,.362,.182,0,0,.029);
+      tone('noise',358,1609,.319,.294,.004,-.23,.083);
+      for (const [i,t] of [0,.091,.158,.212,.257].entries()) {
+        tone('triangle',368,125,.105,.165,t,0,.004);
+        tone('noise',2067,377,.094,.241,t+.009,i%2 ? .18:-.18,.005);
+      }
+      break;
+    case 'shellReady':
+      // The jade ridges vibrate together when the roll reaches full power.
+      tone('triangle',217,574,.237,.17,0,0,.013);
+      tone('sine',731,836,.246,.136,.007,-.19,.011);
+      tone('sine',748,847,.221,.107,.01,.24,.009);
+      tone('noise',721,3050,.224,.274,.02,.14,.068);
+      break;
+    case 'shellSlip':
+      tone('noise',4810,615,.195,.333,0,-.39,.009);
+      tone('sine',1160,179,.168,.141,.005,0,.008);
+      tone('noise',1540,5250,.156,.246,.037,.42,.018);
+      break;
+    case 'shellHit':
+    case 'shellGold':
+      // A hollow knock followed by loose gravel. At speed, the outer
+      // plates rebound against one another after the initial impact.
+      tone('triangle',614,126,.142,.178,.013,0,.005);
+      tone('noise',2930,393,.173,.282,.021,-.19,.004);
+      tone('sine',178,55,.279,.187,.038,0,.011);
+      tone('noise',477,2099,.198,.255,.045,.21,.041);
+      if (name==='shellGold') {
+        tone('triangle',313,98,.236,.172,.09,0,.006);
+        for (const [t,pan,f] of [[.099,-.31,978],[.159,.27,736],[.248,-.19,556]]) {
+          tone('noise',3411,612,.132,.239,t,pan,.004);
+          tone('sine',f,f*.79,.173,.119,t+.006,pan,.004);
+        }
+      }
       break;
     case 'pepperWind':
       // A knife hits the board and strikes a spark off the blade.
