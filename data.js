@@ -87,6 +87,10 @@ const scarabSpec={wind:.25, end:.7, offset:60, reach:780, speed:900, radius:48,
   y:42, rise:300, peak:480, land:660, height:178, damage:16, boostDamage:26, push:220};
 const jawsSpec={start:.15, wind:.55, land:.65, end:1, advance:320, range:200,
   peak:130, height:210, damage:20, boostDamage:29, push:435, launch:230};
+const graffitiSpec={wind:.325, end:.8, reach:580, height:55, life:2.5, fade:.25,
+  damage:21, push:80, slow:1.25, speedScale:.45};
+const uppercutSpec={start:.15, wind:.4, end:.85, advance:150, range:190, height:325,
+  damage:21, boostDamage:30, push:340, launch:570};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -222,7 +226,13 @@ const heroes = [
     special:'Скарабей', skill:'Жук летит низко и взмывает на средней дистанции. На взлёте он наносит 26 урона вместо 16. Поставь блок или уйди рывком.' },
   { id:'sebek', portrait:'p44', sheet:'f44', ability:'jaws', aiRange:jawsSpec.advance+jawsSpec.range,
     name:'Себек', title:'Страж Нила', color:'#55f59b', speed:322, power:1,
-    special:'Мёртвая хватка', skill:'Бросается вперёд и кусает. По падающей цели урон растёт с 20 до 29. Встреть наскок блоком или парируй укус.' }
+    special:'Мёртвая хватка', skill:'Бросается вперёд и кусает. По падающей цели урон растёт с 20 до 29. Встреть наскок блоком или парируй укус.' },
+  { id:'zoe', portrait:'p45', sheet:'f45', ability:'graffiti', aiRange:graffitiSpec.reach,
+    name:'Зои', title:'Уличная художница', color:'#ff509a', speed:350, power:.91,
+    special:'Граффити', skill:'Полоса краски один раз наносит 19 урона и замедляет ходьбу на 1,25 с. Поставь блок или проскочи рывком.' },
+  { id:'roc', portrait:'p46', sheet:'f46', ability:'uppercut', aiRange:uppercutSpec.advance+uppercutSpec.range,
+    name:'Рок', title:'Боксёр', color:'#42f4ee', speed:344, power:1,
+    special:'Апперкот', skill:'Подбрось соперника ударом с шагом вперёд. На подъёме прыжка урон растёт с 21 до 30. Заблокируй удар или парируй.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -269,7 +279,9 @@ const arenas = [
   {id:'summit', name:'Вершина Олимпа', art:'a41', thumb:'thumbs/a41'},
   {id:'maze', name:'Лабиринт Миноса', art:'a42', thumb:'thumbs/a42'},
   {id:'delta', name:'Нил на закате', art:'a43', thumb:'thumbs/a43'},
-  {id:'crypt', name:'Храм затмения', art:'a44', thumb:'thumbs/a44'}
+  {id:'crypt', name:'Храм затмения', art:'a44', thumb:'thumbs/a44'},
+  {id:'yard', name:'Двор граффити', art:'a45', thumb:'thumbs/a45'},
+  {id:'rooftop', name:'Ринг на крыше', art:'a46', thumb:'thumbs/a46'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
@@ -485,6 +497,17 @@ const nileLevels=[
     hint:'Выпусти жука с места, пока Шэнь готовит Рык.',
     goal:'Попади на взлёте',report:m=>'Попадания на взлёте · '+m.stats[0].sunHits,earned:m=>m.stats[0].sunHits>0}
 ];
+const streetLevels=[
+  {id:'mural',title:'Первый штрих',player:'zoe',enemy:'golem',stage:'yard',startGap:450,
+    hint:'Нажми молнию на сигнале «БОЙ!».',
+    goal:'Попади краской',report:m=>'Попадания краской · '+m.stats[0].paints,earned:m=>m.stats[0].paints>0},
+  {id:'boxing',title:'Удар снизу',player:'roc',enemy:'lyra',stage:'rooftop',startGap:250,openingCast:true,
+    hint:'Нажми молнию с места и поймай Лиру на взлёте.',
+    goal:'Попади Апперкотом',report:m=>'Апперкоты · '+m.stats[0].uppercuts,earned:m=>m.stats[0].uppercuts>0},
+  {id:'followup',title:'Пока не высохло',player:'zoe',enemy:'roc',stage:'yard',startGap:185,openingCast:true,
+    hint:'Жми молнию. После брызг зажми быстрый удар.',
+    goal:'Ударь Рока в краске',report:m=>'Удары по краске · '+m.stats[0].paintHits,earned:m=>m.stats[0].paintHits>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
@@ -504,7 +527,8 @@ const trialRoutes=[
   {id:'dragon',title:'Сердце дракона',short:'Дракон',stages:dragonLevels},
   {id:'west',title:'Дикий Запад',short:'Запад',stages:westLevels},
   {id:'olympus',title:'Гроза Олимпа',short:'Олимп',stages:olympusLevels},
-  {id:'nile',title:'Тайны Нила',short:'Нил',stages:nileLevels}
+  {id:'nile',title:'Тайны Нила',short:'Нил',stages:nileLevels},
+  {id:'street',title:'Ритм улиц',short:'Улицы',stages:streetLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},
