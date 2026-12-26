@@ -59,6 +59,14 @@ const wk=process.env.WEBKIT==='1';
       await open(kind);
       await input.fill(id);
       await tap('pick:'+await index(kind,id));
+      if (kind==='hero') {
+        await p.evaluate(()=>document.fonts.ready);
+        assert.ok(await p.locator('.profile').evaluate(el=>{
+          const card=el.getBoundingClientRect();
+          const text=el.querySelector('div').getBoundingClientRect();
+          return text.top>=card.top && text.bottom<=card.bottom;
+        }),id+' profile clipped');
+      }
     };
     const check=async(kind,id,on)=>{
       const item=key(kind+':'+await index(kind,id));

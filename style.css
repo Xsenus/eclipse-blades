@@ -442,6 +442,10 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .select .profile p{font-size:11px}
   .maps button{padding:.45em}
 }
+@media(max-aspect-ratio:9/10) and (max-height:700px){
+  .select .profile{padding-block:.45em}
+  .select .profile p{line-height:1.22}
+}
 .loadingText{margin:auto;text-align:center}
 .loadingText .emblem{margin:auto auto 1em}
 .loadingText p{margin-top:1em}

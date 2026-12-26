@@ -267,10 +267,10 @@ const heroes = [
   { id:'bao', portrait:'p52', bannerTop:12, sheet:'f52', ability:'wok', aiRange:wokSpec.advance+wokSpec.range,
     name:'Бао', title:'Панда-повар', color:'#6decc5', speed:332, power:1,
     special:'Удар воком', skill:'Выпад с подбрасыванием наносит 20 урона. Против обычного блока урон растёт до 28. Парируй удар или отступи.' },
-  { id:'ameta', portrait:'p53', bannerTop:24, sheet:'f53', ability:'prism', aiRange:prismSpec.reach+prismSpec.radius,
+  { id:'ameta', portrait:'p53', bannerTop:103, sheet:'f53', ability:'prism', aiRange:prismSpec.reach+prismSpec.radius,
     name:'Амета', title:'Чародейка', color:'#db80ff', speed:318, power:.93,
     special:'Призма', skill:'Вперёд — 13 урона, на возврате — 22. Жми молнию на ×2 для второго удара (+17). Парирование разбивает призму.' },
-  { id:'onyx', portrait:'p54', bannerTop:10, sheet:'f54', ability:'shell', aiRange:shellSpec.advance+shellSpec.range,
+  { id:'onyx', portrait:'p54', bannerTop:99, sheet:'f54', ability:'shell', aiRange:shellSpec.advance+shellSpec.range,
     name:'Оникс', title:'Броненосец', color:'#44ffb7', speed:322, power:1,
     special:'Нефритовый каток', skill:'Панцирь прокатывается под высокими снарядами. Вблизи наносит 18 урона, после разгона — 26. Перепрыгни или блокируй.' }
 ];
