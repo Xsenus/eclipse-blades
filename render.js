@@ -6,18 +6,20 @@ const fullWidth=canvas.width;
 const phoneBattle=matchMedia('(pointer:coarse),(max-width:950px)');
 let slowFrames=0;
 function fitBattleCanvas() {
-  // object-fit: contain can leave bars on either axis. Size the backing store
-  // to the visible arena, in device pixels, keeping a whole 16:9 grid.
-  let target=fullWidth;
-  if (phoneBattle.matches) {
-    const rect=canvas.getBoundingClientRect();
-    target=Math.min(rect.width,rect.height*16/9)*devicePixelRatio;
-  }
   const limit=game.classList.contains('reduced') ? 960:fullWidth;
-  const width=clamp(Math.ceil(target/16)*16,768,limit);
-  if (canvas.width!==width) {
+  let width=limit,height=width*9/16;
+  if (phoneBattle.matches || portraitFight.matches) {
+    const rect=canvas.getBoundingClientRect();
+    const ratio=portraitFight.matches ? Math.max(9/16,rect.height/rect.width):9/16;
+    // Retain the same pixel budget even when the stage is almost square.
+    const maxWidth=Math.floor(limit*Math.sqrt((9/16)/ratio)/16)*16;
+    const pixels=Math.min(rect.width,rect.height/ratio)*devicePixelRatio;
+    width=clamp(Math.ceil(pixels/16)*16,portraitFight.matches?720:768,maxWidth);
+    height=Math.round(width*ratio);
+  }
+  if (canvas.width!==width || canvas.height!==height) {
     canvas.width=width;
-    canvas.height=width*9/16;
+    canvas.height=height;
   }
 }
 function adjustResolution(elapsed) {
@@ -40,6 +42,9 @@ const ready=image=>image.complete && image.naturalWidth>0;
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  astra:[[100,76],[105,79],[121,77],[109,52],[74,49],[129,61],[133,120],[104,26],[79,23],[90,141],[130,86],[96,82],[64,98],[91,140],[121,55],[28,59]],
+  echo:[[109,77],[109,78],[124,78],[112,52],[73,51],[131,63],[131,122],[105,27],[82,24],[94,142],[131,82],[102,84],[59,99],[99,139],[123,54],[29,62]],
+
   rin:[[108,78],[109,82],[125,80],[112,59],[75,53],[125,66],[130,125],[111,30],[81,28],[96,142],[130,90],[103,86],[66,101],[92,141],[120,59],[44,66]],
   golem:[[104,74],[107,74],[130,70],[114,47],[65,42],[134,59],[134,137],[112,18],[70,14],[82,140],[137,81],[102,78],[54,93],[85,139],[121,51],[23,63]],
   neri:[[106,75],[112,76],[128,73],[114,52],[76,44],[130,59],[132,118],[109,24],[83,23],[96,141],[133,83],[104,81],[62,97],[94,141],[130,52],[36,56]],
@@ -71,6 +76,18 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if(p.hero.ability==='dive'){
+        if(n<.10) return [9,-.25];
+        if(n<diveSpec.apex) return [2,-1.18];
+        if(n<.45) return [8,-.93+(n-diveSpec.apex)*10];
+        if(n<diveSpec.wind) return [10,.45];
+        return n<.87?[6,.16]:[1,-.53];
+      }
+      if(p.hero.ability==='phantom'){
+        if(n<.13) return [3,-1.25];
+        if(n<phantomSpec.wind) return [14,-.25];
+        return n<.44?[4,-2.18]:[1,-.54];
+      }
       if (p.hero.ability==='fans') {
         if(n<.10) return [4,-2.08];
         if(n<.235) return [10,-1.2];
@@ -353,7 +370,134 @@ function sunWave(u,color,type) {
     ctx.lineWidth=f===1?5:2;ctx.strokeStyle=f===1?color:'#fffadb';ctx.stroke();
   }
 }
-// Angle is relative to the grip stored with each of Rin's poses.
+function skyBlade(ability,color) {
+  const lance=ability==='dive';
+  if (lance) {
+    line(-37,0,78,0,6,'#1d2435');
+    line(-37,0,78,0,2.5,'#ffd685');
+    line(-40,0,-30,0,5,color);
+  }
+  const foot=lance?55:12,tip=lance?114:98;
+  ctx.save();
+  ctx.translate(foot,0);
+  ctx.lineJoin='round';
+  const length=tip-foot;
+  ctx.beginPath();
+  ctx.moveTo(-5,0);ctx.lineTo(13,-8);ctx.lineTo(6,-17);ctx.lineTo(29,-7);
+  ctx.lineTo(length,0);ctx.lineTo(29,7);ctx.lineTo(6,17);ctx.lineTo(13,8);ctx.closePath();
+  ctx.fillStyle=lance?'#8e591f':'#411565';ctx.fill();
+  ctx.strokeStyle='#110e1e';ctx.lineWidth=5;ctx.stroke();
+  ctx.strokeStyle=color;ctx.lineWidth=2.1;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(6,0);ctx.lineTo(27,-5);ctx.lineTo(length,0);ctx.closePath();
+  ctx.fillStyle='#fff8e9';ctx.fill();
+  line(7,0,length-3,0,2,color);
+  glow(17,0,22,color+'ab');
+  ctx.restore();
+}
+// The three fins pivot from the harness instead of scaling the character.
+function wingFins(p,color) {
+  const lift=Math.min(1,p.time/.22);
+  const dive=clamp((p.time-diveSpec.apex)/(diveSpec.wind-diveSpec.apex),0,1);
+  ctx.save();
+  ctx.translate(-18,-87);
+  for(let i=0;i<3;i++) {
+    const size=(89-i*11)*(1-.38*dive);
+    ctx.save();
+    ctx.rotate(Math.PI+(.98-i*.54)*lift-.43+dive*.62);
+    ctx.beginPath();
+    ctx.moveTo(0,0);ctx.lineTo(27,-8);ctx.lineTo(size,-10);ctx.lineTo(39,5);
+    ctx.lineTo(12,6);ctx.closePath();
+    ctx.fillStyle=i%2?'#31425c':'#845026';ctx.fill();
+    ctx.lineWidth=2;ctx.strokeStyle='#ffe6a0';ctx.stroke();
+    line(17,0,size-6,-8,3,color);
+    line(34,-4,size,-10,1.6,'#fff');
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function diveMark(p,color) {
+  const {radius,wind,apex}=diveSpec;
+  const progress=clamp(p.time/wind,0,1),r=radius*(1-progress);
+  const turn=p.time>=apex;
+  ctx.save();
+  ctx.translate(p.dive.x,floorY);
+  ctx.fillStyle=color+'47';
+  ctx.strokeStyle=turn?'#fff6b9':color;
+  ctx.lineWidth=4;
+  ctx.beginPath();ctx.ellipse(0,0,radius,19,0,0,TAU);ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.ellipse(0,0,r,r*.22,0,0,TAU);ctx.stroke();
+  for (const sign of [-1,1]) {
+    const x=sign*radius;
+    line(x,4,x,-34,3,color);line(x,-34,x-sign*9,-24,3,'#fff8c9');
+    line(0,-44-r*1.6,sign*16,-60-r*1.6,5,'#fff6bb');
+  }
+  if (turn) {
+    const g=ctx.createLinearGradient(0,0,0,-260);
+    g.addColorStop(0,color+'80');g.addColorStop(1,color+'00');
+    ctx.fillStyle=g;ctx.fillRect(-radius,-260,radius*2,260);
+  }
+  ctx.restore();
+}
+function ghostArt(p,color) {
+  const c=p.phantom;
+  const u=c?clamp(c.elapsed/phantomSpec.delay,0,1):0;
+  const x=c?c.x:p.phantomX,dir=c?c.dir:p.dir;
+  ctx.save();ctx.translate(x,floorY);ctx.scale(dir,1);
+  const reach=phantomSpec.range;
+  line(0,0,reach,0,3,color);
+  line(reach,0,reach,-phantomSpec.height,3,color);
+  for(let i=0;i<4;i++){
+    const v=reach*((u+i)/4);
+    line(v-14,-17,v,-10,3,color);line(v-14,-3,v,-10,3,color);
+  }
+  const frame=c?(u<.72?4:10):1;
+  glow(0,-93,148,color+'83');
+  ctx.globalAlpha=c ? .48+u*.39:.32;
+  ctx.globalCompositeOperation='lighter';
+  ctx.drawImage(art[p.hero.sheet],frame%4*384,Math.floor(frame/4)*384,384,384,-117,-230,234,234);
+  ctx.globalCompositeOperation='source-over';
+  ctx.globalAlpha=1;
+  const ring=37*(1-u)+9;
+  ctx.beginPath();ctx.arc(49,-106,ring,0,TAU);
+  ctx.strokeStyle=u>.62?'#fff5a4':color;ctx.lineWidth=3;ctx.stroke();
+  line(49,-106,80+135*u,-106,5,color);
+  line(49,-106,80+135*u,-106,2,'#fff');
+  ctx.restore();
+}
+function skyBurst(type,u,dir,color) {
+  ctx.scale(dir,1);
+  if (type==='phantomStrike') {
+    const r=phantomSpec.range,h=7+60*(1-u);
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(190,-h*.6);
+    ctx.lineTo(r,0);ctx.lineTo(190,h*.6);ctx.closePath();
+    ctx.fillStyle=color+'9d';ctx.fill();
+    ctx.lineWidth=3;ctx.strokeStyle='#efdfff';ctx.stroke();
+    line(0,0,r,0,8,color);
+    line(30,0,r,0,3,'#fff');
+    glow(167,0,93,color+'be');
+  } else if (type==='diveLand' || type==='diveLift') {
+    const hit=type==='diveLand';
+    ctx.beginPath();
+    ctx.ellipse(0,0,diveSpec.radius*(.4+1.3*u),19+12*u,0,0,TAU);
+    ctx.lineWidth=6*(1-u);ctx.strokeStyle=color;ctx.stroke();
+    for(let i=-8;i<=8;i++) {
+      const end=i*(6+u*14);
+      const y=-(hit?224:115)*(1-.09*Math.abs(i))*Math.sin(Math.PI*(.2+.79*u));
+      line(i*4,0,end,y,i%2?2:4,i%3?color:'#fff4db');
+    }
+    glow(0,-50,145,color+'d3');
+  } else {
+    const turn=type==='diveTurn';
+    const size=turn?90:117;
+    for(let i=0;i<10;i++) {
+      const a=TAU*i/10+u;
+      const x=size*Math.cos(a)*(.55+u),y=size*Math.sin(a)*(.55+u);
+      ctx.beginPath();ctx.moveTo(x,y-16);ctx.lineTo(x+5,y);ctx.lineTo(x,y+15);
+      ctx.lineTo(x-5,y);ctx.closePath();ctx.fillStyle=i%2?color:'#fff9eb';ctx.fill();
+    }
+    if(turn) glow(0,0,97,'#fffbd683');
+  }
+}
 function paperFan(p,color) {
   const attacking=p.action==='special';
   const open=attacking ? .2+.8*clamp(p.time/.22,0,1) :
@@ -483,6 +627,11 @@ function blade(p,frame,angle,color) {
   line(-13,0,14,0,3,'#9ba2ae');
   line(-8,0,5,0,5,'#20252e');
   line(11,-6,11,6,3,'#e9e5d9');
+  if (p.hero.ability==='dive' || p.hero.ability==='phantom') {
+    skyBlade(p.hero.ability,color);
+    ctx.restore();
+    return;
+  }
   if (p.hero.ability==='geyser' || p.hero.ability==='aegis') {
     tideWeapon(p,color);
     ctx.restore();
@@ -559,6 +708,7 @@ function fighterArt(p,t,mirror) {
     ctx.fill();
     ctx.stroke();
   }
+  if (p.dive) wingFins(p,color);
   const flashing=p.flash>0 && p.action==='hurt';
   if (flashing) ctx.filter='brightness(2.8)';
   ctx.drawImage(sheet,frame%4*384,Math.floor(frame/4)*384,384,384,-75,-148,150,150);
@@ -668,7 +818,22 @@ function particles(effect) {
   ctx.save();
   ctx.translate(x,floorY-y);
   ctx.globalAlpha=1-u;
-  if (type==='fanOpen' || type==='fanFinish') {
+  if (type==='dodge') {
+    ctx.scale(effect.dir,1);
+    const shift=140*u;
+    for (let i=-2;i<=2;i++) {
+      const y=i*27;
+      const x=shift-14*Math.abs(i);
+      line(x-135,y,x,y,3*(1-u),i%2?'#ffdb75':'#92faff');
+    }
+    for (let i=0;i<3;i++) {
+      const x=shift-i*35;
+      const tint=i===0?'#ffdb75':'#d4ffff';
+      for (const side of [-1,1]) line(x-22,side*34,x,0,7*(1-u),tint);
+    }
+  } else if (type.startsWith('dive') || type.startsWith('phantom')) {
+    skyBurst(type,u,effect.dir,color);
+  } else if (type==='fanOpen' || type==='fanFinish') {
     fanSweep(u,effect.dir,color,type==='fanFinish');
   } else if (type==='ridgeBreak' || type==='ridgeLaunch') {
     rockSpray(u,color,type==='ridgeBreak');
@@ -799,14 +964,14 @@ function skyLantern(x,y,scale,tilt,alpha) {
   glow(0,6,10,'#fff8c0ee');
   ctx.restore();
 }
-function wharfBackdrop(bg,match,dx) {
+function wharfBackdrop(bg,match,dx,portrait=false) {
   const still=reduceWharfMotion.matches;
   const t=still ? 0:match.clock;
   const age=wharfPhase(match);
   const open=clamp(age/.95,0,1);
   ctx.save();
-  if (still) ctx.setTransform(canvas.width/1280,0,0,canvas.height/720,0,0);
-  else ctx.translate(-dx,0);
+  if (still && !portrait) ctx.setTransform(canvas.width/1280,0,0,canvas.height/720,0,0);
+  else if (!still) ctx.translate(-dx,0);
   // Frame both boats. Split at the waterline and quay to keep the skyline
   // proportional while bringing the deck up behind the fighters' feet.
   ctx.drawImage(bg,0,0,1912,386,-247,-8,1660,366);
@@ -997,7 +1162,60 @@ function maskWeather(stage,t,dx) {
   }
   ctx.restore();
 }
+// Air currents and crystal motes share the fight clock. The portal ring
+// and sun are fixed in the panorama, while nearby particles have parallax.
+function skyWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  ctx.save();
+  if (stage==='clouds') {
+    const x=961-dx;
+    ctx.globalAlpha=.5+.2*Math.sin(t*1.8);
+    glow(x,114,121,'#fffba9c9');
+    ctx.globalAlpha=.65;
+    ctx.beginPath();
+    for(let i=0;i<9;i++) {
+      const u=(t*24+i*971)%1610-214;
+      const v=284+42*Math.sin(t*.6+i)+Math.sin(3*i)*59;
+      const span=5+3*Math.cos(i),flap=span*Math.sin(t*5+i);
+      ctx.moveTo(u-span,v-flap);
+      ctx.quadraticCurveTo(u-1,v-1-flap,u,v);
+      ctx.quadraticCurveTo(u+2,v-1-flap,u+span,v-flap);
+    }
+    ctx.lineWidth=2;ctx.strokeStyle='#26354c';ctx.stroke();
+    ctx.beginPath();
+    for(let i=0;i<23;i++) {
+      const x=(i*601+t*(91+11*(i%6)))%1512-110-dx*.7;
+      const y=234+i*103%346+Math.sin(i+t*.91)*9;
+      ctx.moveTo(x,y);ctx.lineTo(x+14+i%7*3,y-2);
+    }
+    ctx.lineWidth=1.7;ctx.strokeStyle='#fff8e177';ctx.stroke();
+  } else {
+    const x=1075-dx;
+    ctx.globalAlpha=.47+.2*Math.sin(2*t);
+    glow(x,247,154,'#d79affb8');
+    for(let i=0;i<28;i++) {
+      const y=586-(t*(19+i%11)+163*i)%584;
+      const cx=(i*2053%1320)-dx*.6+Math.sin(i+t*.61)*17;
+      const r=2+i%5;
+      ctx.fillStyle=i%2?'#ffbcff':'#a6dbff';
+      ctx.beginPath();
+      ctx.moveTo(cx,y-r*1.9);ctx.lineTo(cx+r*.72,y);
+      ctx.lineTo(cx,y+r*1.9);ctx.lineTo(cx-r*.72,y);ctx.fill();
+    }
+    ctx.globalAlpha=.78;
+    ctx.strokeStyle='#f7dfffbd';ctx.lineWidth=1.6;
+    ctx.beginPath();
+    for(let i=0;i<17;i++) {
+      const cx=x+62*Math.sin(i*9+t*.95),y=488+i*5;
+      ctx.moveTo(cx-8,y);
+      ctx.lineTo(cx+10+7*Math.sin(t+i),y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 function weather(stage,t,dx) {
+  if (stage==='clouds' || stage==='prism') return skyWeather(stage,t,dx);
   if (stage==='festival' || stage==='jade') return maskWeather(stage,t,dx);
   if (stage==='sun' || stage==='lagoon') return tideWeather(stage,t,dx);
   if (stage==='forge' || stage==='heights') return mountainWeather(stage,t);
@@ -1032,14 +1250,15 @@ function weather(stage,t,dx) {
     ctx.stroke();
   }
 }
-function caption(text,x,y,size,color='#fff',align='center') {
+function caption(text,x,y,size,color='#fff',align='center',maxWidth) {
   ctx.font=size+'px Russo, sans-serif';
   ctx.fillStyle=color;
   ctx.textAlign=align;
   ctx.shadowColor='#03050c';
   if (canvas.width===fullWidth) ctx.shadowBlur=6;
   else ctx.shadowOffsetY=1;
-  ctx.fillText(text,x,y);
+  if (maxWidth) ctx.fillText(text,x,y,maxWidth);
+  else ctx.fillText(text,x,y);
   ctx.shadowBlur=0;
   ctx.shadowOffsetY=0;
 }
@@ -1072,7 +1291,7 @@ function powerBanner(p,compact) {
   line(0,83,430,83,3,color);
   ctx.translate(310,0);
   if (p.side) ctx.scale(-1,1);
-  caption(p.hero.special.toUpperCase(),0,51,p.hero.special.length>13?21:24,color);
+  caption(p.hero.special.toUpperCase(),0,51,compact?28:(p.hero.special.length>13?21:24),color,'center',244);
   ctx.restore();
 }
 function dashSegments(p) {
@@ -1143,7 +1362,8 @@ function drawMeters(match,p,i,digits) {
 const meterShade=ctx.createLinearGradient(0,0,0,160);
 meterShade.addColorStop(0,'#040914fb');
 meterShade.addColorStop(1,'#04091400');
-function hud(match,portrait,lens) {
+function hud(match,portrait,lens,height) {
+  const hasBanner=portrait && match.f.some(p=>p.action==='special' && p.time<.61);
   // On phones in portrait, the DOM above the arena has room for full-size meters.
   if (!portrait) {
     ctx.fillStyle=meterShade;
@@ -1155,9 +1375,9 @@ function hud(match,portrait,lens) {
     if (p.action==='special' && p.time<.61) powerBanner(p,portrait);
     else if (p.labelTime>0 && !match.outro) {
       const x=(p.x-lens.left)*lens.zoom;
-      const y=portrait ? 156-p.y-i*40 : 286-p.y-i*30;
-      const margin=portrait?205:135;
-      caption(p.label,clamp(x,margin,1280-margin),Math.max(portrait?75:155,y),portrait?32:21,'#fff2c9');
+      const y=portrait ? (hasBanner?172:78+i*53) : Math.max(155,286-p.y-i*30);
+      const margin=portrait?285:135;
+      caption(p.label,clamp(x,margin,1280-margin),y,portrait?39:21,'#fff2c9','center',portrait?540:undefined);
     }
   });
   if (!portrait) caption(match.practice ? '∞':Math.ceil(match.time),640,83,54,match.time<=10?'#ff8155':'#fff');
@@ -1167,43 +1387,92 @@ function hud(match,portrait,lens) {
     const msg=match.intro>0 ? (match.intro>.6 ? intro:'БОЙ!'):
       (match.winner===-1 ? 'НИЧЬЯ':match.f[match.winner].hero.name.toUpperCase()+' ПОБЕЖДАЕТ');
     ctx.fillStyle='#04091495';
-    ctx.fillRect(0,243,1280,105);
-    caption(msg,640,317,56,'#fff1d7');
+    const top=portrait?Math.round(height*.41-53):243;
+    ctx.fillRect(0,top,1280,105);
+    caption(msg,640,top+74,56,'#fff1d7','center',1220);
   }
 }
-// On narrow displays use the space around the fighters, keeping both bodies
-// and returning attacks in view even at opposite ends of the stage.
-function fightLens(match,portrait) {
+// Keep camera state out of the simulation. Use the match clock, not paint count,
+// so a pause or the 30 Hz mode cannot change the speed of the camera.
+const portraitCameras=new WeakMap();
+function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
   if (!portrait) return {left:match.focus*(1-1/match.zoom),zoom:match.zoom};
-  if (reduceWharfMotion.matches) return {left:0,zoom:1};
-  const [a,b]=match.f;
-  let left=Math.min(a.x,b.x)-120,right=Math.max(a.x,b.x)+120;
-  for (const p of match.f) {
-    const object=p.crescent||p.beacon||p.ridge;
-    if (object) {
-      left=Math.min(left,object.x-74);
-      right=Math.max(right,object.x+74);
-    }
+  if (reduceWharfMotion.matches) {
+    portraitCameras.delete(match);
+    return {left:0,zoom:1};
   }
-  left=Math.max(0,left);
-  right=Math.min(1280,right);
-  const width=Math.max(right-left,1280/(match.zoom+.2));
-  const start=clamp(match.focus-width/2,Math.max(0,right-width),Math.min(1280-width,left));
-  return {left:start,zoom:1280/width};
+  let low=1280,high=0,peak=0;
+  function include(x,margin) {
+    if (!Number.isFinite(x)) return;
+    low=Math.min(low,x-margin);
+    high=Math.max(high,x+margin);
+  }
+  for (const p of match.f) {
+    include(p.x,121);
+    // A short look ahead starts the pullback before the head reaches the top.
+    peak=Math.max(peak,(p.y||0)+Math.max(0,p.vy||0)*.11);
+    include(p.crescent?.x,86);
+    include(p.beacon?.x,beaconSpec.radius);
+    include(p.ridge?.x,86);
+    if (!p.struck) include(p.geyserX,geyserSpec.radius);
+    include(p.dive?.x,100);
+    include(p.phantomX,121);
+    include(p.phantom?.x,121);
+  }
+  for (const bolt of match.bolts||[]) {
+    if (bolt.x>=0 && bolt.x<=1280) include(bolt.x,55);
+  }
+  for (const effect of match.effects||[]) {
+    if (effect.type==='phantomStrike') include(effect.x,121);
+  }
+  low=Math.max(0,low);
+  high=Math.min(1280,high);
+  const floor=height*floorY/720;
+  const required=Math.min(1280,Math.max(high-low,1280*(peak+309)/floor));
+  const target=Math.min(1280,Math.max(592,high-low+86,1280*(peak+350)/floor));
+  const center=(low+high)*.5;
+  const previous=portraitCameras.get(match);
+  const dt=previous ? match.clock-previous.time:Infinity;
+  let width=target,focus=center;
+  if (dt>=0 && dt<.5 && previous.fighters===match.f && previous.height===height) {
+    // Ease in slowly. On rapid retreats the hard bounds always win over easing.
+    width=target+(previous.width-target)*Math.exp(-dt*(target>previous.width ? 10:4.5));
+    focus=center+(previous.focus-center)*Math.exp(-dt*8);
+  }
+  width=Math.max(required,width);
+  const left=clamp(focus-width/2,Math.max(0,high-width),Math.min(1280-width,low));
+  portraitCameras.set(match,{time:match.clock,fighters:match.f,height,width,focus:left+width/2});
+  return {left,zoom:1280/width};
 }
 function drawMatch(match,shake,portrait=false) {
-  ctx.setTransform(canvas.width/1280,0,0,canvas.height/720,0,0);
+  const height=portrait ? 1280*canvas.height/canvas.width:720;
+  ctx.setTransform(canvas.width/1280,0,0,canvas.height/height,0,0);
   ctx.save();
-  const j=shake ? match.shake:0;
+  const j=shake && !reduceWharfMotion.matches ? match.shake:0;
   ctx.translate((Math.random()-.5)*j,(Math.random()-.5)*j);
-  const lens=fightLens(match,portrait);
-  ctx.translate(0,floorY);
+  const lens=fightLens(match,portrait,height);
+  ctx.translate(0,floorY*height/720);
   ctx.scale(lens.zoom,lens.zoom);
   ctx.translate(-lens.left,-floorY);
+  // Cover the taller viewport with scenery without stretching or moving the floor.
+  ctx.save();
+  if (portrait && height>720*lens.zoom) {
+    const center=lens.left+640/lens.zoom;
+    const fill=height/(720*lens.zoom);
+    ctx.translate(center,floorY);
+    ctx.scale(fill,fill);
+    ctx.translate(-center,-floorY);
+  }
   const stage=arenas[match.arena];
   const bg=art[stage.art];
-  const dx=(match.focus-640)*.21;
-  if (stage.id==='wharf') wharfBackdrop(bg,match,dx);
+  const dx=portrait && reduceWharfMotion.matches ? 0:(match.focus-640)*.21;
+  if (stage.id==='wharf') wharfBackdrop(bg,match,dx,portrait);
+  else if (stage.id==='clouds' || stage.id==='prism') {
+    const left=(stage.id==='clouds'?-238:-383)-dx;
+    const edge=stage.id==='clouds'?508:519;
+    ctx.drawImage(bg,0,0,bg.width,edge,left,-8,1878,584);
+    ctx.drawImage(bg,0,edge,bg.width,bg.height-edge,left,576,1878,152);
+  }
   else if (stage.id==='festival' || stage.id==='jade') {
     const left=(stage.id==='festival'?-156:-324)-dx;
     ctx.drawImage(bg,0,0,bg.width,520,left,-8,1878,584);
@@ -1221,7 +1490,11 @@ function drawMatch(match,shake,portrait=false) {
   ctx.fillStyle=charging?'#04071294':'#04071238';
   ctx.fillRect(-10,-10,1300,740);
   if (stage.id!=='wharf') weather(stage.id,match.clock,dx);
+  ctx.restore();
   for (const p of match.f) {
+    const tint=p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color;
+    if (p.dive) diveMark(p,tint);
+    if (p.phantom || p.phantomX!=null) ghostArt(p,tint);
     if (p.hero.ability==='ridge' && p.action==='special' && !p.struck) {
       const u=clamp(p.time/ridgeSpec.wind,0,1);
       const color=p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color;
@@ -1256,5 +1529,5 @@ function drawMatch(match,shake,portrait=false) {
     line(b.x,floorY-b.y,b.x-b.dir*45,floorY-b.y,7,'#fff8c2');
   }
   ctx.restore();
-  hud(match,portrait,lens);
+  hud(match,portrait,lens,height);
 }
