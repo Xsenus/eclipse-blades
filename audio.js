@@ -162,6 +162,25 @@ function arenaIntro(stage) {
     tone('sine',832,826,.748,.095,.384,.25,.004);
     tone('sine',1982,1964,.49,.057,.387,.28,.005);
     tone('sine',839,828,.497,.044,.444,-.38,.012);
+  } else if (stage==='castle') {
+    // Crosswind over the bridge. A chain strains, then the links settle.
+    tone('noise',361,1810,.956,.167,.012,-.48,.277);
+    tone('noise',1230,267,.766,.148,.353,.45,.219);
+    tone('sine',269,511,.587,.052,.091,.25,.251);
+    tone('triangle',512,317,.267,.063,.438,.27,.031);
+    for (const [t,pan,f] of [[.563,.34,1820],[.634,.18,1113],[.776,-.26,1509]]) {
+      tone('noise',4210,823,.088,.124,t,pan,.003);
+      tone('sine',f,f*.97,.265,.058,t+.004,pan,.005);
+    }
+  } else if (stage==='chapel') {
+    // The window rattles in its frame. Thin glass resonances cross the nave.
+    tone('noise',615,263,.985,.123,.036,.29,.36);
+    tone('triangle',175,117,.74,.052,.074,0,.194);
+    for (const [t,pan,gain] of [[.305,-.38,1],[.473,.52,.57],[.762,-.27,.28]]) {
+      tone('noise',5160,1014,.143,.156*gain,t,pan,.005);
+      tone('sine',1373,1365,.582,.075*gain,t+.008,pan,.013);
+      tone('sine',3107,3102,.346,.038*gain,t+.014,pan,.009);
+    }
   }
 }
 function sound(name) {
@@ -170,6 +189,80 @@ function sound(name) {
     case 'success':
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
+      break;
+    case 'flockWind':
+      // An inward breath, with a pair of short calls from opposite sides.
+      tone('triangle',358,162,.286,.139,0,0,.013);
+      tone('noise',629,2820,.287,.297,.006,-.16,.123);
+      tone('sine',193,290,.264,.116,.029,0,.144);
+      tone('sine',2910,1720,.083,.075,.126,.33,.007);
+      tone('sine',3440,2280,.071,.071,.212,-.27,.006);
+      break;
+    case 'flockLaunch':
+      // Overlapping wing beats. The bats scatter in both directions.
+      tone('triangle',381,126,.166,.132,0,0,.007);
+      for (const [t,pan,f] of [[0,-.28,1430],[.046,.27,2920],[.126,-.35,1890],[.164,.41,2530],[.252,-.16,1520]]) {
+        tone('noise',f,347,.119,.352,t,pan,.016);
+      }
+      tone('noise',412,1720,.287,.262,.023,.17,.073);
+      tone('sine',3560,2010,.086,.078,.081,.25,.008);
+      tone('sine',2510,3210,.073,.067,.211,-.28,.005);
+      break;
+    case 'flockHit':
+      tone('triangle',1480,346,.143,.129,.009,0,.005);
+      tone('noise',4530,524,.121,.279,.014,-.25,.003);
+      tone('noise',3540,722,.164,.251,.052,.28,.005);
+      tone('sine',899,310,.146,.119,.06,0,.012);
+      break;
+    case 'flockHeal':
+      // Life returns as a double pulse under a rising shimmer.
+      tone('noise',542,2300,.279,.214,0,.18,.09);
+      tone('sine',328,1073,.385,.124,.014,0,.142);
+      for (const [t,gain] of [[.062,1],[.199,.78]]) {
+        tone('sine',196,76,.161,.169*gain,t,0,.014);
+        tone('triangle',503,262,.134,.118*gain,t+.007,0,.012);
+      }
+      tone('sine',1640,1762,.221,.072,.178,-.21,.017);
+      break;
+    case 'vaultWind':
+      // Drag a slab out of its socket, loose chips falling away.
+      tone('triangle',158,67,.348,.173,0,0,.014);
+      tone('noise',1179,316,.288,.362,.002,-.19,.028);
+      tone('noise',470,2243,.287,.294,.105,.23,.097);
+      tone('triangle',174,396,.325,.118,.038,0,.157);
+      for (const [t,pan,f] of [[.057,.27,746],[.191,-.25,568],[.286,.23,957]])
+        tone('triangle',f,216,.106,.109,t,pan,.003);
+      break;
+    case 'vaultThrow':
+      // Rush of air curves up and falls back with the rock.
+      tone('noise',794,3310,.237,.373,0,-.31,.032);
+      tone('triangle',438,183,.156,.156,.008,0,.012);
+      tone('sine',144,68,.224,.134,.012,0,.023);
+      tone('noise',2617,476,.349,.257,.108,.27,.094);
+      tone('triangle',190,393,.293,.104,.044,0,.157);
+      tone('triangle',391,164,.238,.093,.251,0,.062);
+      break;
+    case 'vaultHit':
+      // Direct impact stays centred. Only a ground strike scatters shards.
+      tone('triangle',343,97,.173,.209,.012,0,.006);
+      tone('noise',2720,257,.243,.367,.025,0,.007);
+      tone('sine',159,45,.308,.203,.043,0,.014);
+      tone('triangle',924,614,.235,.116,.085,0,.009);
+      tone('noise',709,279,.281,.228,.104,0,.029);
+      break;
+    case 'vaultShatter':
+      tone('sine',244,47,.275,.184,0,0,.011);
+      tone('noise',3410,391,.26,.378,.006,0,.014);
+      for (const [t,pan,f] of [[.034,-.32,890],[.077,.36,1290],[.161,-.47,1581],[.25,.51,742]]) {
+        tone('triangle',f,f*.49,.114,.108,t,pan,.004);
+        tone('noise',f*3,627,.141,.205,t+.006,pan,.005);
+      }
+      break;
+    case 'vaultSplash':
+      tone('triangle',627,218,.136,.159,.01,0,.005);
+      tone('noise',4890,931,.145,.277,.021,-.24,.007);
+      tone('noise',2070,472,.183,.267,.072,.25,.006);
+      tone('triangle',1970,1014,.175,.104,.098,0,.007);
       break;
     case 'graffitiWind':
       // The mixing ball rattles against opposite ends of the spray can.
