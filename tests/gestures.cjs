@@ -136,6 +136,26 @@ const {chromium}=require('playwright');
     await p.waitForFunction(()=>match.f[0].heading===-1 && match.f[0].cooldown>0);
     await touch('touchEnd');
     await p.waitForFunction(()=>!match.f[0].cooldown);
+    // Walk away, then flick after the initial 220 ms. Pin simulation time so
+    // the finger lifts before the first step that could consume the dash.
+    const walking={...outside,x:outside.x+30};
+    await touch('touchStart',center);
+    await touch('touchMove',walking);
+    await p.waitForFunction(()=>inputs[0].left && !taps[0].left);
+    timestamp+=.5;
+    await p.evaluate(()=>{
+      match.f[0].x=360;
+      match.f[1].x=840;
+      match.freeze=4;
+    });
+    await touch('touchMove',outside);
+    await touch('touchEnd');
+    await released();
+    assert.ok(await p.evaluate(()=>taps[0].dash && taps[0].dashDirection===-1));
+    await p.evaluate(()=>{match.freeze=0;});
+    await p.waitForFunction(()=>match.f[0].cooldown>0);
+    assert.equal(await p.evaluate(()=>match.f[0].heading),-1);
+    await p.waitForFunction(()=>!match.f[0].cooldown);
     await p.locator('.pad0 .jump').tap();
     await p.waitForFunction(()=>match.f[0].y>0);
     await p.evaluate(()=>{match.freeze=5;});

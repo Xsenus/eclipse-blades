@@ -954,22 +954,42 @@ function resetStick() {
   stick.track.style.removeProperty('--offset');
   stick=null;
 }
+// Detect the flick at the edge, including after a long walk. A stationary
+// finger emits no move events, so keep the last position as the next origin.
+function dashFlick(swipe,x,y,time) {
+  const points=swipe.samples;
+  while (points.length>1 && time-points[0].time>220) points.shift();
+  const last=points.at(-1);
+  if (last && time-last.time>220) last.time=time;
+  const crossing=last && Math.abs(last.x)<swipe.edge && Math.abs(x)>=swipe.edge;
+  const flick=crossing && points.some(point=>{
+    const dx=x-point.x,distance=Math.abs(dx);
+    return dx*x>0 && Math.abs(y-point.y)<distance*.5 &&
+      distance>=Math.max(swipe.travel,(time-point.time)*.33);
+  });
+  points.push({x,y,time});
+  return flick;
+}
 function moveStick(event) {
   const {id,center,swipeY,swipe}=stick;
   const keys=fingers.get(id);
   const x=event.clientX-center;
   if (swipe) {
     const dx=event.clientX-swipe.x,up=swipe.y-event.clientY;
-    const distance=Math.abs(dx),elapsed=event.timeStamp-swipe.start;
+    const distance=Math.abs(dx);
     const jump=up>=swipe.lift && up>=distance*.55;
-    const dash=Math.abs(x)>=swipe.edge && dx*x>0 && Math.abs(up)<distance*.5 &&
-      elapsed<=220 && distance>=Math.max(swipe.travel,elapsed*.33);
+    const dash=!swipe.action && dashFlick(swipe,x,event.clientY,event.timeStamp);
     if (!swipe.action && (jump || dash)) {
       // A diagonal can cross the full threshold in one touch sample.
       // Submit the direction first, then queue one tap for the next step.
       steerStick(keys,x);
       swipe.action=jump?'jump':'dash';
-      if (match.intro<=0 && match.outro<=0) taps[0][swipe.action]=true;
+      if (match.intro<=0 && match.outro<=0) {
+        taps[0][swipe.action]=true;
+        // A finger can lift or recenter before the buffered action executes.
+        if (!jump) taps[0].dashDirection=Math.sign(x);
+        else if (keys[1]) taps[0][keys[1]]=true;
+      }
       return;
     }
     if (event.clientY>=swipeY) steerStick(keys,x);
@@ -1017,8 +1037,8 @@ game.addEventListener('pointerdown',event=>{
     stick={track,id:event.pointerId,center:left+width/2,limit:(width-height)/2,
       dead:clamp(width*.075,6,11),swipeY:Math.min(top+height*.34,event.clientY-height*.16)};
     if (save.padGestures===true && event.pointerType==='touch') {
-      stick.swipe={x:event.clientX,y:event.clientY,start:event.timeStamp,
-        lift:clamp(height*.48,22,36),edge:width/2+3,travel:width*.24};
+      stick.swipe={x:event.clientX,y:event.clientY,samples:[],
+        lift:clamp(height*.48,22,36),edge:width/2+3,travel:Math.min(width*.2,24)};
     }
     fingers.set(event.pointerId,[0]);
     track.setPointerCapture(event.pointerId);
@@ -1069,7 +1089,10 @@ function release(event) {
   fingers.delete(event.pointerId);
   if (stick?.id===event.pointerId) {
     const action=stick.swipe?.action;
-    if (event.type!=='pointerup' && action && !inputs[0][action]) delete taps[0][action];
+    if (event.type!=='pointerup' && action) {
+      if (action==='dash') delete taps[0].dashDirection;
+      if (!inputs[0][action]) delete taps[0][action];
+    }
     resetStick();
   }
   if (pair) releaseControl(pair,event.type!=='pointerup');

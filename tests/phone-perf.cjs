@@ -1,6 +1,7 @@
 'use strict';
 // node tests/phone-perf.cjs [pairs=3] [report.json]
 // PHONE_BASELINE=33f582c STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
+// PHONE_CONTROL=844 or 390 repeats just the paired arena at that screen width.
 // Without the variable, compare 98a8a4f to the working tree as before.
 // Same-origin in-memory snapshots. No running game server or checkout switch required.
 const {chromium}=require('playwright');
@@ -18,6 +19,9 @@ const compareHead=Boolean(process.env.PHONE_BASELINE);
 // Optional dwell time accounts for a player reading the map list before tapping.
 const dwell=Number(process.env.STAGE_HOLD_MS||0);
 assert.ok(Number.isFinite(dwell)&&dwell>=0);
+const control=Number(process.env.PHONE_CONTROL||0);
+const sizes=[[390,844],[844,390]].filter(([w])=>!control || w===control);
+assert.ok([0,390,844].includes(control),'Expected PHONE_CONTROL=390 or 844');
 const pairs=Number(process.argv[2]||3);
 assert.ok(Number.isInteger(pairs)&&pairs>0,'Expected a positive number of pairs');
 const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.ttf':'font/ttf','.webp':'image/webp','.mp3':'audio/mpeg','.png':'image/png','.webmanifest':'application/manifest+json'};
@@ -158,9 +162,9 @@ function summary(rows) {
   let browser;
   try {
     browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'});
-    const meta={baseline,head,compareHead,dirty:git('status','--porcelain').toString(),chromium:browser.version(),pairs,dwell,dpr:2};
+    const meta={baseline,head,compareHead,dirty:git('status','--porcelain').toString(),chromium:browser.version(),pairs,dwell,control,dpr:2};
     const rows={},stats={};
-    for (const [width,height] of [[390,844],[844,390]]) {
+    for (const [width,height] of sizes) {
       for (let i=0;i<pairs;i++) for (const key of (i%2?['after','before']:['before','after'])) {
         const label=width+'×'+height+' '+key;
         const sample=await measure(browser,key,{width,height});
@@ -169,7 +173,7 @@ function summary(rows) {
       }
     }
     assert.equal(new Set(Object.values(rows).flat().map(row=>row.damage)).size,1,'Mismatched damage during test');
-    for (const [width,height] of [[390,844],[844,390]]) {
+    if (!control) for (const [width,height] of sizes) {
       for (let i=0;i<pairs;i++) for (const [stage,{damage}] of Object.entries(scenes)) {
         if (stage==='roofs') continue;
         const label=width+'×'+height+' '+stage;

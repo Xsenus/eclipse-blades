@@ -58,7 +58,7 @@ function fighter(id,side) {
   return {
     id, side, hero:heroes[id], x:side ? 940:340, y:0, dir:side ? -1:1, vx:0, vy:0,
     hp:100, trailHp:100, energy:40, action:'idle', time:0, cooldown:0, combo:0, comboTime:0,
-    stun:0, buffer:'', bufferTime:0, chain:0, chainTime:0, flash:0, shield:0, geyserX:null, caught:false,
+    stun:0, buffer:'', bufferTime:0, bufferHeading:0, chain:0, chainTime:0, flash:0, shield:0, geyserX:null, caught:false,
     think:0, intent:{}, invincible:0, heading:0, label:'', labelTime:0, lastBlock:0, fanPhase:0, ridge:null,
     dive:null, phantomX:null, phantom:null, thorn:null, rootTime:0,
     hammerHold:false, hammerCharged:false, hammerLatched:false
@@ -839,6 +839,7 @@ class Match {
     const pressed=keys.find(key=>input[key] && !(key==='special' && (p.hammerLatched || rootedSpecial(p))));
     if (pressed) {
       p.buffer=pressed;
+      p.bufferHeading=pressed==='dash' ? input.dashDirection||0:0;
       p.bufferTime=.19;
     }
     if (p.stun>0) return;
@@ -877,7 +878,7 @@ class Match {
     const key=p.buffer;
     p.buffer='';
     if (key==='dash' && !p.cooldown) {
-      p.heading=direction||p.dir;
+      p.heading=p.bufferHeading||direction||p.dir;
       p.invincible=dashGuard;
       p.cooldown=.86;
       this.set(p,'dash');
@@ -976,12 +977,18 @@ class Match {
     left.x=clamp(left.x,70,1210);
     right.x=clamp(right.x,70,1210);
     if (right.x-left.x<100 && Math.abs(left.y-right.y)<155) {
-      // Landings and close approaches must not move a bound opponent.
-      if ((right.rootTime || (left.dive && !right.dive)) && right.x>=170) {
+      // Land on the far side of a rooted fighter if the wall leaves no room.
+      if (left.rootTime || right.rootTime) {
+        if (left.rootTime && right.rootTime) return;
+        if (left.rootTime) right.x=left.x+(left.x<=1110?100:-100);
+        else left.x=right.x+(right.x>=170?-100:100);
+        return;
+      }
+      if (left.dive && !right.dive && right.x>=170) {
         left.x=right.x-100;
         return;
       }
-      if ((left.rootTime || (right.dive && !left.dive)) && left.x<=1110) {
+      if (right.dive && !left.dive && left.x<=1110) {
         right.x=left.x+100;
         return;
       }

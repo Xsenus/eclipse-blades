@@ -193,6 +193,37 @@ test('Связанный боец сразу может блокировать �
   }
 });
 
+test('У обеих стен приземление Ивы за любого игрока не сдвигает связанную цель',()=>{
+  for (const wall of [70,1210]) for (const side of [0,1]) {
+    const m=duel(side?[0,iva]:[iva,0]);
+    const p=m.f[side],o=m.f[1-side],dir=wall===70?1:-1;
+    const act=keys=>step(m,1,...(side?[{},keys]:[keys,{}]));
+    p.x=wall+dir*240;
+    o.x=wall;
+    p.energy=60;
+    act(special);
+    step(m,93);
+    assert.ok(o.rootTime>0);
+    act(jump);
+    let overhead=false;
+    for (let i=0;i<83;i++) {
+      act(dir===1?{left:true}:{right:true});
+      if (p.x===wall && p.y>155) overhead=true;
+      assert.ok(o.rootTime>0);
+      assert.equal(o.x,wall);
+    }
+    assert.ok(overhead);
+    assert.equal(p.x,wall+dir*100);
+    for (const gap of [1,99,100]) {
+      p.x=wall;
+      o.x=wall+dir*gap;
+      m.separate();
+      assert.equal(o.x,wall+dir*gap);
+      assert.equal(p.x,gap<100?o.x+dir*100:wall);
+    }
+  }
+});
+
 test('Мобильные приёмы не вырывают из лоз. Стойка Баста остаётся доступной',()=>{
   for (const name of ['reina','astra','vespa','echo','raik','rin','bast']) {
     const m=bind(id(name),340);
