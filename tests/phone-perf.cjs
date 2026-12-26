@@ -1,6 +1,7 @@
 'use strict';
 // node tests/phone-perf.cjs [pairs=3] [report.json]
-// PHONE_BASELINE=ddfcff5 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
+// PHONE_BASELINE=33f582c STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
+// PHONE_CONTROL=844 or 390 repeats just the paired arena at that screen width.
 // Without the variable, compare 98a8a4f to the working tree as before.
 // Same-origin in-memory snapshots. No running game server or checkout switch required.
 const {chromium}=require('playwright');
@@ -18,6 +19,9 @@ const compareHead=Boolean(process.env.PHONE_BASELINE);
 // Optional dwell time accounts for a player reading the map list before tapping.
 const dwell=Number(process.env.STAGE_HOLD_MS||0);
 assert.ok(Number.isFinite(dwell)&&dwell>=0);
+const control=Number(process.env.PHONE_CONTROL||0);
+const sizes=[[390,844],[844,390]].filter(([w])=>!control || w===control);
+assert.ok([0,390,844].includes(control),'Expected PHONE_CONTROL=390 or 844');
 const pairs=Number(process.argv[2]||3);
 assert.ok(Number.isInteger(pairs)&&pairs>0,'Expected a positive number of pairs');
 const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.ttf':'font/ttf','.webp':'image/webp','.mp3':'audio/mpeg','.png':'image/png','.webmanifest':'application/manifest+json'};
@@ -48,7 +52,9 @@ const scenes={
   festival:{pair:'rin/golem',gap:400,damage:26},
   jade:{pair:'golem/rin',gap:600,damage:24},
   clouds:{pair:'astra/echo',gap:600,damage:25},
-  prism:{pair:'echo/astra',gap:400,damage:23}
+  prism:{pair:'echo/astra',gap:400,damage:23},
+  caldera:{pair:'magn/iva',gap:300,damage:32,hold:true},
+  grove:{pair:'iva/magn',gap:600,damage:15}
 };
 async function measure(browser,key,viewport,stage='roofs') {
   const page=await browser.newPage({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:2});
@@ -57,7 +63,7 @@ async function measure(browser,key,viewport,stage='roofs') {
     page.on('pageerror',e=>errors.push(e.message));
     page.on('response',r=>{if(!r.ok() && r.url().includes('/assets/')) errors.push(r.url());});
     await page.goto('http://127.0.0.1:'+server.address().port+'/'+key+'/index.html');
-    const sample=await page.evaluate(async ({stage,dwell,pair,gap,counter})=>{
+    const sample=await page.evaluate(async ({stage,dwell,pair,gap,counter,hold})=>{
       const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
       const ready=async()=>{
         await document.fonts.ready;
@@ -101,7 +107,8 @@ async function measure(browser,key,viewport,stage='roofs') {
       else {
         if (counter) taps[1].light=true;
         match.f[0].energy=100;
-        taps[0].special=true;
+        if (hold) inputs[0].special=true;
+        else taps[0].special=true;
       }
       let writes=0;
       const observer=new MutationObserver(records=>writes+=records.length);
@@ -155,9 +162,9 @@ function summary(rows) {
   let browser;
   try {
     browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'});
-    const meta={baseline,head,compareHead,dirty:git('status','--porcelain').toString(),chromium:browser.version(),pairs,dwell,dpr:2};
+    const meta={baseline,head,compareHead,dirty:git('status','--porcelain').toString(),chromium:browser.version(),pairs,dwell,control,dpr:2};
     const rows={},stats={};
-    for (const [width,height] of [[390,844],[844,390]]) {
+    for (const [width,height] of sizes) {
       for (let i=0;i<pairs;i++) for (const key of (i%2?['after','before']:['before','after'])) {
         const label=width+'×'+height+' '+key;
         const sample=await measure(browser,key,{width,height});
@@ -166,7 +173,7 @@ function summary(rows) {
       }
     }
     assert.equal(new Set(Object.values(rows).flat().map(row=>row.damage)).size,1,'Mismatched damage during test');
-    for (const [width,height] of [[390,844],[844,390]]) {
+    if (!control) for (const [width,height] of sizes) {
       for (let i=0;i<pairs;i++) for (const [stage,{damage}] of Object.entries(scenes)) {
         if (stage==='roofs') continue;
         const label=width+'×'+height+' '+stage;

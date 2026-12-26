@@ -84,6 +84,7 @@ const smallDisplay=matchMedia('(max-width:950px)');
 function change(next,html,bg=smallDisplay.matches?'cover-phone':'cover') {
   clearTimeout(portraitTimer);
   if (next!=='stages') clearTimeout(fighterTimer);
+  if (view==='fight') combatPads=[];
   if (view==='scene' && next!=='scene') backdrop.getAnimations().forEach(animation=>animation.cancel());
   loadToken++;
   view=next;
@@ -104,6 +105,7 @@ function closeDialog() {
   overlay.hidden=true;
   overlay.innerHTML='';
   screenEl.inert=false;
+  if (view==='fight') combatFeedback(true);
   syncMusic();
   requestDraw();
 }
@@ -142,13 +144,14 @@ function controls() {
     <p>Держи блок для защиты. Тяжёлый удар пробивает её. Нажми блок при золотой вспышке, чтобы парировать.</p>
     <p>Рывок даёт краткую неуязвимость. Пройди сквозь удар и получи 15 энергии. Три стрелки под здоровьем показывают готовность рывка.</p>
     <p>Спецприём стоит 60 энергии. Полоса под здоровьем станет золотой, когда он готов.</p>
-    <p>Веди палец со стрелки или джойстика на прыжок или рывок. Положение кнопок меняется в настройках. Пауза — Esc.</p></div></div>`);
+    <p>${save.padStick && save.padGestures ? 'На джойстике веди вверх для прыжка или резко за боковой край для рывка.':'Веди палец со стрелки или джойстика на прыжок или рывок.'} Раскладка меняется в настройках. Пауза — Esc.</p></div></div>`);
 }
 function applyPadOptions() {
   save.padSize=clamp(Number(save.padSize)||100,85,115);
   game.style.setProperty('--pad-scale',save.padSize/100);
   game.toggleAttribute('data-mirror',save.padMirror===true);
   game.toggleAttribute('data-stick',save.padStick===true);
+  game.toggleAttribute('data-gestures',save.padGestures===true);
 }
 applyPadOptions();
 // Coordinates are fractions of each safe zone, so resizing never pushes a pad offscreen.
@@ -189,20 +192,20 @@ function editLayout() {
     <div class="layoutStage">
       <div class="previewPad"><div class="boundary"></div><div class="boundary"></div>${pad(0,true)}</div>
     </div>`);
-  // After captured drags Chromium may suppress the next synthetic click.
-  $('.layout').addEventListener('touchend',event=>{
-    const button=event.target.closest('[data-do]');
-    if (!button || event.touches.length) return;
-    event.preventDefault();
-    const {clientX,clientY}=event.changedTouches[0];
-    if (button.contains(document.elementFromPoint(clientX,clientY))) button.click();
-  },{passive:false});
   $('.layout input').oninput=event=>{
     padDraft[layoutKey()].opacity=Number(event.target.value);
     displayLayout();
   };
   displayLayout();
 }
+// After captured drags Chromium may suppress the next synthetic click.
+game.addEventListener('touchend',event=>{
+  const button=event.target.closest('.layout [data-do],.battleTools [data-do=pause]');
+  if (!button || event.touches.length) return;
+  event.preventDefault();
+  const {clientX,clientY}=event.changedTouches[0];
+  if (button.contains(document.elementFromPoint(clientX,clientY))) button.click();
+},{passive:false});
 function finishLayout(commit) {
   if (commit) {
     save.padLayout=padDraft;
@@ -225,6 +228,7 @@ function endDrag(event) {
   padDrag=null;
 }
 tallScreen.addEventListener('change',()=>{
+  if (stick) clearInput();
   endDrag();
   displayLayout();
 });
@@ -259,11 +263,14 @@ function settings() {
     <label>Звук<input type="checkbox" data-option="muted" ${!save.muted?'checked':''}></label>
     <label>Тряска камеры<input type="checkbox" data-option="shake" ${save.shake?'checked':''}></label>
     <label>Энергосбережение · 30 FPS<input type="checkbox" data-option="eco" ${save.eco===true?'checked':''}></label>
+    ${typeof navigator.vibrate==='function' ? `<label>Вибрация в бою<input type="checkbox" data-option="vibration" ${save.vibration===true?'checked':''}></label>`:''}
     </div><div class="preferences padOptions">
     <h3>Кнопки · 1 игрок</h3>
     <label>Размер<input type="range" data-option="padSize" value="${save.padSize}" min="85" max="115" step="5"><output>${save.padSize}%</output></label>
     <label>Движение справа<input type="checkbox" data-option="padMirror" ${save.padMirror===true?'checked':''}></label>
     <label>Виртуальный джойстик<input type="checkbox" data-option="padStick" ${save.padStick===true?'checked':''}></label>
+    <label class="gestureOption"><span>Жесты джойстика<small>Вверх — прыжок, резко за край — рывок</small></span>
+      <input type="checkbox" data-option="padGestures" ${save.padGestures===true?'checked':''}></label>
     ${btn('layout','Раскладка',false,'controls')}
     </div></div>${btn('close','Готово',true)}`);
 }
@@ -391,11 +398,12 @@ function stormMenu() {
       <span class="bonus ${grade(t)===2?'earned':''}">${icon('star')}${t.goal}</span>
     </button>`;
   }).join('');
-  const tabs=trialRoutes.map(r=>`<button data-do="route:${r.id}" aria-pressed="${route===r}">${r.title}</button>`).join('');
+  const tabs=trialRoutes.map(r=>`<button data-do="route:${r.id}" aria-pressed="${route===r}" aria-label="${r.title}">
+    <span>${r.title}</span><span class="compactRoute">${r.short}</span></button>`).join('');
   change('storm',`<header>${roundBtn('home','Главное меню','back')}
     <div role="group" aria-label="Испытания" class="routeTabs">${tabs}</div>
     </header>
-    <div class="trialRules">1 раунд · ${stormRules.time} с · ${stormRules.energy} энергии
+    <div class="trialRules"><div><b class="compactRoute">${route.title}</b>1 раунд · ${stormRules.time} с · ${stormRules.energy} энергии</div>
     <div class="starCount">${icon('star')}${route.stages.filter(t=>grade(t)===2).length} / ${route.stages.length}</div></div>
     <div class="trials">${cards}</div>
     <footer>${difficulty()}${helpBtn}</footer>`,arenaPreview(arenas[arenaIndex(route.stages[0].stage)]));
@@ -451,13 +459,28 @@ function select() {
   const profile=$('.profile img');
   portraitTimer=setTimeout(()=>{profile.src='assets/'+hero.portrait+'.webp';},150);
 }
+const portraitSizes=new Map();
 function fighterArtKeys() {
-  return ids.flatMap(id=>[heroes[id].sheet,heroes[id].portrait]);
+  // Allow for a rotation, the 16px canvas grid and the 500/504 portrait crop.
+  // The 189-unit special banner needs more detail than either player's HUD.
+  const short=Math.min(innerWidth,innerHeight);
+  const landscape=Math.ceil(short*devicePixelRatio/9)*16;
+  const required=Math.max(landscape,720*1.25)*189/1280*504/500;
+  return ids.flatMap(id=>{
+    const {sheet,portrait}=heroes[id];
+    const small=smallDisplay.matches && portraitSizes.get(portrait)>=required;
+    return [sheet,small?'thumbs/'+portrait:portrait];
+  });
 }
 function keepArt(keys) {
   for (const key in art) if (!keys.has(key)) delete art[key];
 }
 function stages() {
+  // Remember only the sizes of loaded thumbnails. No extra fetch or retained DOM.
+  if (view==='select') for (const id of ids) {
+    const thumb=$('.faces [data-do="hero:'+id+'"] img');
+    if (thumb?.naturalWidth) portraitSizes.set(heroes[id].portrait,thumb.naturalWidth);
+  }
   // The pair is already settled, even when the player is browsing arenas.
   // Skip very short visits, metered data saving and slow cellular networks.
   if (view!=='stages') fighterTimer=setTimeout(()=>{
@@ -492,7 +515,7 @@ function pad(i,preview=false) {
 const portraitFight=matchMedia('(max-aspect-ratio: 9/10)');
 function duelBanner() {
   const sides=ids.map(id=>`<div class="vitals">
-    <div class="identity"><img alt="" src="assets/${heroes[id].portrait}.webp">
+    <div class="identity"><img alt="" src="${fightPortrait(heroes[id]).src}">
       <div><b>${heroes[id].name}</b><small>${heroes[id].special}</small></div>
     </div>
     <div class="meters">
@@ -564,7 +587,27 @@ function updateBanner() {
     }
   });
 }
+// Use simulation time for the ring and restrictions, even in 30 FPS mode.
+let combatPads=[];
+function updatePadCues(pad,i) {
+  const p=match.f[i];
+  const rooted=p.rootTime>0;
+  const charge=p.hammerCharged && !p.struck ? 12:
+    p.hammerHold ? Math.min(11,Math.floor(12*p.time/hammerSpec.hold)):0;
+  if (rooted!==pad.rooted) {
+    pad.el.classList.toggle('bound',rooted);
+    pad.special.classList.toggle('immobile',rootedSpecial(p));
+    pad.rooted=rooted;
+  }
+  if (charge!==pad.charge) {
+    pad.special.classList.toggle('ignited',charge===12);
+    if (charge) pad.special.style.setProperty('--heat',charge*30+'deg');
+    else pad.special.style.removeProperty('--heat');
+    pad.charge=charge;
+  }
+}
 function drawFight() {
+  combatPads.forEach(updatePadCues);
   const portrait=portraitFight.matches;
   if (portrait) updateBanner();
   // Project the wave from its current position, including either direction.
@@ -618,6 +661,9 @@ async function launch() {
     ${mode==='training'?'<div class="lesson"></div>':''}
     ${mode==='storm'?`<div class="trialGoal"><span>${icon('star')}${match.trial.goal}</span><p>${match.trial.hint}</p></div>`:''}
     <div id="pads" class="${mode==='versus'?'double':''}">${pad(0)}${mode==='versus'?pad(1):''}</div>`,arenas[arena].art);
+  combatPads=Array.from(screenEl.querySelectorAll('.pad'),el=>({
+    el,special:el.querySelector('.special'),charge:0,rooted:false
+  }));
   adjustResolution(0);
   drawFight();
   if (document.hidden) pause();
@@ -821,10 +867,10 @@ game.addEventListener('input',event=>{
   if (!key) return;
   save[key]=el.type==='range'?Number(el.value):key==='muted'?!el.checked:el.checked;
   if (el.type==='range') el.nextElementSibling.value=el.value+(key==='padSize'?'%':'');
-  if (key==='padSize' || key==='padMirror' || key==='padStick') {
+  if (['padSize','padMirror','padStick','padGestures'].includes(key)) {
     applyPadOptions();
     persist();
-  } else if (key==='eco' || key==='shake') persist();
+  } else if (['eco','shake','vibration'].includes(key)) persist();
   else refreshSound();
 });
 function keyState(side,action,down) {
@@ -908,9 +954,47 @@ function resetStick() {
   stick.track.style.removeProperty('--offset');
   stick=null;
 }
+// Detect the flick at the edge, including after a long walk. A stationary
+// finger emits no move events, so keep the last position as the next origin.
+function dashFlick(swipe,x,y,time) {
+  const points=swipe.samples;
+  while (points.length>1 && time-points[0].time>220) points.shift();
+  const last=points.at(-1);
+  if (last && time-last.time>220) last.time=time;
+  const crossing=last && Math.abs(last.x)<swipe.edge && Math.abs(x)>=swipe.edge;
+  const flick=crossing && points.some(point=>{
+    const dx=x-point.x,distance=Math.abs(dx);
+    return dx*x>0 && Math.abs(y-point.y)<distance*.5 &&
+      distance>=Math.max(swipe.travel,(time-point.time)*.33);
+  });
+  points.push({x,y,time});
+  return flick;
+}
 function moveStick(event) {
-  const {track,id,center,limit,dead,swipeY}=stick;
+  const {id,center,swipeY,swipe}=stick;
   const keys=fingers.get(id);
+  const x=event.clientX-center;
+  if (swipe) {
+    const dx=event.clientX-swipe.x,up=swipe.y-event.clientY;
+    const distance=Math.abs(dx);
+    const jump=up>=swipe.lift && up>=distance*.55;
+    const dash=!swipe.action && dashFlick(swipe,x,event.clientY,event.timeStamp);
+    if (!swipe.action && (jump || dash)) {
+      // A diagonal can cross the full threshold in one touch sample.
+      // Submit the direction first, then queue one tap for the next step.
+      steerStick(keys,x);
+      swipe.action=jump?'jump':'dash';
+      if (match.intro<=0 && match.outro<=0) {
+        taps[0][swipe.action]=true;
+        // A finger can lift or recenter before the buffered action executes.
+        if (!jump) taps[0].dashDirection=Math.sign(x);
+        else if (keys[1]) taps[0][keys[1]]=true;
+      }
+      return;
+    }
+    if (event.clientY>=swipeY) steerStick(keys,x);
+    return;
+  }
   // Lock the horizontal direction early on an upward swipe, even on a diagonal.
   if (event.clientY<swipeY) {
     const button=document.elementFromPoint(event.clientX,event.clientY)?.closest('.solo .jump,.solo .dash');
@@ -921,7 +1005,10 @@ function moveStick(event) {
     return;
   }
   if (keys.includes('jump') || keys.includes('dash')) releaseControl([0,keys.pop()],true);
-  const x=event.clientX-center;
+  steerStick(keys,x);
+}
+function steerStick(keys,x) {
+  const {track,limit,dead}=stick;
   // A smaller release threshold prevents chatter near the edge of the dead zone.
   const side=x<0?'left':'right';
   const direction=Math.abs(x)<(keys[1]===side ? dead*.6 : dead) ? null : side;
@@ -949,6 +1036,10 @@ game.addEventListener('pointerdown',event=>{
     const {left,width,height,top}=track.getBoundingClientRect();
     stick={track,id:event.pointerId,center:left+width/2,limit:(width-height)/2,
       dead:clamp(width*.075,6,11),swipeY:Math.min(top+height*.34,event.clientY-height*.16)};
+    if (save.padGestures===true && event.pointerType==='touch') {
+      stick.swipe={x:event.clientX,y:event.clientY,samples:[],
+        lift:clamp(height*.48,22,36),edge:width/2+3,travel:Math.min(width*.2,24)};
+    }
     fingers.set(event.pointerId,[0]);
     track.setPointerCapture(event.pointerId);
     track.classList.add('engaged');
@@ -996,7 +1087,14 @@ function releaseControl([side,...keys],discardTap) {
 function release(event) {
   const pair=fingers.get(event.pointerId);
   fingers.delete(event.pointerId);
-  if (stick?.id===event.pointerId) resetStick();
+  if (stick?.id===event.pointerId) {
+    const action=stick.swipe?.action;
+    if (event.type!=='pointerup' && action) {
+      if (action==='dash') delete taps[0].dashDirection;
+      if (!inputs[0][action]) delete taps[0][action];
+    }
+    resetStick();
+  }
   if (pair) releaseControl(pair,event.type!=='pointerup');
 }
 game.addEventListener('lostpointercapture',release);
@@ -1092,6 +1190,29 @@ function requestDraw() {
     pendingDraw=requestAnimationFrame(animate);
   }
 }
+// Hits belong to the attacker. Only a human target receives impact feedback.
+// Prime on resume so enabling vibration midway through a fight is silent.
+const feedback={hits:0,parries:0,dodges:0};
+function combatFeedback(prime=false) {
+  if (save.vibration!==true || typeof navigator.vibrate!=='function' || dialog ||
+      view!=='fight' || document.hidden || match.done) return;
+  const [a,b]=match.stats,both=mode==='versus';
+  const hits=b.hits+(both?a.hits:0);
+  const parries=a.parries+(both?b.parries:0);
+  const dodges=a.dodges+(both?b.dodges:0);
+  const duration=parries>feedback.parries?18:dodges>feedback.dodges?10:hits>feedback.hits?30:0;
+  feedback.hits=hits;
+  feedback.parries=parries;
+  feedback.dodges=dodges;
+  if (!prime && duration) {
+    // Browser policy and the OS may deny vibration, even after user input.
+    try { navigator.vibrate(duration); } catch {}
+  }
+}
+function hasTaps() {
+  for (const side of taps) for (const key in side) if (side[key]) return true;
+  return false;
+}
 function animate(now) {
   pendingDraw=null;
   if (document.hidden) return;
@@ -1100,11 +1221,12 @@ function animate(now) {
     // Keep the 120 Hz simulation in sync even when rendering misses frames.
     const elapsed=last===null ? 0:Math.min(1,(now-last)/1000);
     last=now;
-    if (elapsed>0) adjustResolution(elapsed);
+    const resized=elapsed>0 && adjustResolution(elapsed);
     acc+=elapsed;
     while (acc>=1/120 && !match.done) {
       const round=match.round;
-      if (match.freeze>0 || match.intro>0 || match.outro>0) match.step(1/120,inputs);
+      // Most 120 Hz steps can read the held controls without making copies.
+      if (match.freeze>0 || match.intro>0 || match.outro>0 || !hasTaps()) match.step(1/120,inputs);
       else {
         match.step(1/120,[{...inputs[0],...taps[0]},{...inputs[1],...taps[1]}]);
         taps[0]={};
@@ -1123,7 +1245,8 @@ function animate(now) {
     }
     if (arenas[match.arena].id==='wharf' && !match.done && match.outro<=0 && match.intro<=0 &&
         !match.f.some(p=>moves[p.action])) wharfAmbience(previousClock,match.clock);
-    if (paintDue(now) || match.done) drawFight();
+    combatFeedback();
+    if (paintDue(now) || resized || match.done) drawFight();
     if (mode==='training') showLesson();
     if (match.done) results();
   } else if (!dialog && (view==='home' || view==='scene') && paintDue(now)) embers(now/1000);
