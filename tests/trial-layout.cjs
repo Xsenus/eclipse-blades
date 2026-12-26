@@ -11,7 +11,7 @@ const assert=require('node:assert/strict');
     await p.evaluate(()=>activate('storm'));
     for (const [width,height,left=0,top=0,bottom=0] of [
       [320,568,0,44,34],[568,320,47,0,21],[375,667,0,44,34],[390,844,0,54,34],
-      [844,390,47,0,21],[740,360],[915,412,36],[1024,768],[1280,720],[1440,900],[1536,864],[1740,980],[1920,1080],[2160,1080]
+      [844,390,47,0,21],[740,360],[915,412,36],[1024,768],[1280,720],[1440,900],[1536,864],[1740,980],[1920,1080],[1580,890],[2160,1080]
     ]) {
       await c.send('Emulation.setSafeAreaInsetsOverride',{insets:{top,left,right:left,bottom}});
       await p.setViewportSize({width,height});
@@ -20,15 +20,22 @@ const assert=require('node:assert/strict');
         const bad=[];
         for (const route of trialRoutes) {
           activate('route:'+route.id);
-          for (const button of document.querySelectorAll('.routeTabs button,.trial,footer button,.starCount')) {
+          for (const button of document.querySelectorAll('.routeTabs button,.routeStrip>button,.trial,footer button,.starCount')) {
             if (button.matches('.routeTabs button')) {
               const label=button.getAttribute('aria-label');
               if (!label?.includes(button.innerText.trim()) || !label.includes(button.firstElementChild.textContent))
                 bad.push([route.id,button.innerText,label,'voice']);
             }
             const box=button.getBoundingClientRect();
+            const tab=button.closest('.routeTabs');
+            if (tab) {
+              const strip=tab.getBoundingClientRect();
+              if (button.getAttribute('aria-pressed')==='true' && (box.left<strip.left-1 || box.right>strip.right+1))
+                bad.push([route.id,button.innerText,'active selection off screen']);
+              if (box.width<44 || box.height<44) bad.push([route.id,'touch target']);
+            }
             if (button.scrollHeight>button.clientHeight+1 || button.scrollWidth>button.clientWidth+1 ||
-                box.top<-.5 || box.left<-.5 || box.right>innerWidth+.6 || box.bottom>innerHeight+.6)
+                box.top<-.5 || (!tab && (box.left<-.5 || box.right>innerWidth+.6)) || box.bottom>innerHeight+.6)
               bad.push([route.id,button.innerText.slice(0,40),'outside']);
           }
           for (const card of document.querySelectorAll('.trial')) {

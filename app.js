@@ -649,18 +649,58 @@ function stormMenu() {
     const earned=r.stages.filter(t=>grade(t)===2).length;
     const name=r.title.includes(r.short)?r.title:r.short+' · '+r.title;
     const marks=r.stages.map(t=>`<i class="${grade(t)===2?'earned':grade(t)?'won':''}">${icon('star')}</i>`).join('');
-    return `<button data-do="route:${r.id}" aria-pressed="${route===r}"
+    const image=arenaPreview(arenas[arenaIndex(r.stages[0].stage)]);
+    return `<button data-do="route:${r.id}" style="--scenery:url(assets/${image}.webp)" aria-pressed="${route===r}"
       aria-label="${name}, звёзд ${earned} из ${r.stages.length}">
       <span>${r.title}</span><span class="compactRoute">${r.short}</span>
       <span class="routeProgress" aria-hidden="true">${marks}</span></button>`;
   }).join('');
   change('storm',`<header>${roundBtn('home','Главное меню','back')}
-    <div role="group" aria-label="Испытания" class="routeTabs">${tabs}</div>
+    <nav class="routeStrip" aria-label="Серии испытаний">
+      <button class="routePrev" aria-label="Листать серии назад">${icon('back')}</button>
+      <div role="group" aria-label="Испытания" class="routeTabs">${tabs}</div>
+      <button class="routeNext" aria-label="Листать серии вперёд">${icon('arrow')}</button>
+    </nav>
     </header>
     <div class="trialRules"><div><b class="compactRoute">${route.title}</b>1 раунд · ${stormRules.time} с · ${stormRules.energy} энергии</div>
     <div class="starCount">${icon('star')}${route.stages.filter(t=>grade(t)===2).length} / ${route.stages.length}</div></div>
     <div class="trials">${cards}</div>
     <footer>${difficulty()}${helpBtn}</footer>`,arenaPreview(arenas[arenaIndex(route.stages[0].stage)]));
+  const rail=$('.routeTabs');
+  const prev=$('.routePrev'),next=$('.routeNext');
+  const update=()=>{
+    prev.disabled=rail.scrollLeft<=1;
+    next.disabled=rail.scrollLeft+rail.clientWidth>=rail.scrollWidth-1;
+  };
+  const scroll=side=>{
+    const step=rail.children[1].offsetLeft-rail.children[0].offsetLeft;
+    rail.scrollLeft+=side*step*Math.max(1,Number(rail.style.getPropertyValue('--shown')));
+    update();
+  };
+  prev.onclick=()=>scroll(-1);
+  next.onclick=()=>scroll(1);
+  rail.onscroll=update;
+  rail.onkeydown=event=>{
+    const n=[...rail.children].indexOf(event.target);
+    const index={ArrowLeft:n-1,ArrowRight:n+1,Home:0,End:rail.children.length-1}[event.key];
+    if (Number.isInteger(index)) {
+      event.preventDefault();
+      rail.children[clamp(index,0,rail.children.length-1)].focus();
+    }
+  };
+  centerTrialRoute();
+}
+function centerTrialRoute() {
+  const rail=$('.routeTabs');
+  if (!rail) return;
+  const item=rail.querySelector('[aria-pressed=true]');
+  // Use whole tiles, including after rotation. Avoid a clipped label at either edge.
+  const count=rail.children.length, width=rail.clientWidth;
+  const shown=Math.min(count,Math.max(1,Math.floor((width+5)/(innerWidth<=520?68:79))));
+  rail.style.setProperty('--shown',shown);
+  const index=[...rail.children].indexOf(item);
+  rail.scrollLeft=Math.round(clamp(index-Math.floor(shown/2),0,count-shown)*(width+5)/shown);
+  rail.onscroll();
 }
 function playTrial(i) {
   if (!canPlay(i)) return;
@@ -1605,6 +1645,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 const effects=$('#effects'),fx=effects.getContext('2d');
 function resize() {
+  if (view==='storm') centerTrialRoute();
   const w=game.clientWidth,h=game.clientHeight;
   if (effects.width!==w) effects.width=w;
   if (effects.height!==h) effects.height=h;

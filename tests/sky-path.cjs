@@ -25,7 +25,7 @@ const assert=require('node:assert/strict');
       await p.evaluate(async()=>{
         await document.fonts.ready;
         await Promise.all([...document.images].map(i=>i.decode()));
-        for(const el of document.querySelectorAll('.routeTabs button,.trial,.starCount,footer')) {
+        for(const el of document.querySelectorAll('.routeStrip>button,.routeTabs [aria-pressed=true],.trial,.starCount,footer')) {
           const r=el.getBoundingClientRect();
           if (r.left<0 || r.top<0 || r.right>innerWidth+1 || r.bottom>innerHeight+1 ||
               el.scrollHeight>el.clientHeight+1 || el.scrollWidth>el.clientWidth+1) throw Error('Clipped '+el.innerText);
