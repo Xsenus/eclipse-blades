@@ -690,11 +690,89 @@ function exercises() {
 }
 // Store only a complete take. A recording in progress never replaces a
 // previous exercise or the last working shortcut, even across a reload.
-let recordSource='';
+// The highlighted slot is just a draft until playback starts or all 480
+// ticks have been captured. Closing the picker never retargets a live take.
+let recordSource='',recordChoice=0,recordLoopDraft=false;
+function canCycleRecordings() {
+  return [0,1,2].filter(i=>recordingAt(save,i)).length>1;
+}
+function chooseRecordMode(loop) {
+  if (dialog!=='recorder') return;
+  recordLoopDraft=loop;
+  for (const b of overlay.querySelectorAll('.recMode button'))
+    b.setAttribute('aria-pressed',String((b.dataset.do==='recordMode:cycle')===loop));
+}
+// Advance only after the recovery pause. Use the saved starting slot on a
+// fresh launch, without persisting a new checkpoint every six seconds.
+function cycleRecording() {
+  if (!match.recordLoop) return;
+  for (const offset of [1,2]) {
+    const index=(match.recordSlot+offset)%3;
+    const tape=recordingAt(save,index);
+    if (tape) {
+      match.recordSlot=index;
+      match.recordTape=tape.slice();
+      return;
+    }
+  }
+  match.recordLoop=false;
+}
+function recordEvents(tape,mirror=false) {
+  const events=[];
+  for (let tick=0;tick<tape.length;tick++) {
+    const pressed=tape[tick] & ~tape[tick-1] & 255;
+    if (!pressed) continue;
+    const command=recordingInput(pressed,mirror);
+    for (let key=0;key<actions.length;key++)
+      if (command[actions[key]]) events.push({tick,key});
+  }
+  return events;
+}
+function recordSlotCard(index) {
+  const tape=recordingAt(save,index);
+  const events=tape ? recordEvents(tape):[];
+  const first=events.slice(0,3);
+  const names=first.map(e=>controlNames[e.key]).join(', ');
+  const label='Запись '+(index+1)+'. '+(tape?names+(events.length>3?' и другие команды':''):'Свободно');
+  const preview=tape?first.map(e=>icon(actions[e.key])).join(''):'Свободно';
+  return `<button data-do="recordSlot:${index}" aria-label="${label}" aria-pressed="${index===recordChoice}">
+    <b>Запись ${index+1}</b><span>${preview}</span></button>`;
+}
+function selectRecordSlot(index) {
+  if (dialog!=='recorder' || ![0,1,2].includes(index)) return;
+  recordChoice=index;
+  const tape=recordingAt(save,index);
+  const panel=$('.recorder');
+  for (const [i,b] of panel.querySelectorAll('.recSlots button').entries())
+    b.setAttribute('aria-pressed',String(i===index));
+  const preview=panel.querySelector('.recPreview');
+  if (tape) {
+    const events=recordEvents(tape);
+    // Keep even an alternating input stream within a fixed drawing budget.
+    const marks=new Set(events.map(e=>Math.floor(e.tick/3)));
+    const pattern=[...marks].map(x=>`M${x+.5} 0v8`).join('');
+    const options=canCycleRecordings() ? `<div class="recMode" role="group" aria-label="Какие записи повторять">
+        <button data-do="recordMode:one" aria-pressed="${!recordLoopDraft}">Одну</button>
+        <button data-do="recordMode:cycle" aria-pressed="${recordLoopDraft}">По очереди</button>
+      </div>` : `<p>${icon('block')}<span>Жёлтый значок подскажет следующую команду соперника.</span></p>`;
+    preview.innerHTML=`<div class="recScale">
+      <div><b>Запись ${index+1}</b><span>Нажатий · ${events.length}</span><time>4 с</time></div>
+      <svg preserveAspectRatio="none" viewBox="0 0 160 8" aria-hidden="true"><path d="${pattern}" stroke="currentColor" stroke-width="1.6"/></svg>
+    </div>${options}`;
+  } else {
+    preview.innerHTML=`<p>${icon('light')}<span>Ударь дважды. С первого нажатия запишутся <strong>4 секунды</strong> команд.</span></p>
+      <p>${icon('block')}<span>Соперник повторит их по кругу. Попробуй поставить блок вовремя.</span></p>`;
+  }
+  panel.querySelector('.recActions').innerHTML=(tape?btn('playRecord','Повторить',true,'story'):'')+
+    btn('newRecord',tape?'Заменить №'+(index+1):'Начать запись',!tape,'record');
+}
 function recordingMenu() {
   recordSource=dialog;
-  const saved=validRecording(save.recordTape);
-  const [player,enemy]=view==='home' ? ['bao','shen'].map(id=>heroes[heroIndex(id)]) : match.f.map(p=>p.hero);
+  const live=view==='fight' && match?.drill==='recording';
+  recordChoice=live ? match.recordSlot:latestRecording(save);
+  recordLoopDraft=canCycleRecordings() && (live?!!match.recordLoop:save.lastTraining?.recordLoop===true);
+  const [player,enemy]=view==='home' ? ['bao','shen'].map(id=>heroes[heroIndex(id)]):
+    view==='stages' ? ids.map(id=>heroes[id]):match.f.map(p=>p.hero);
   const face=h=>`<img src="assets/thumbs/${h.portrait}.webp" alt="">`;
   panel('recorder','Запись команд',`
     <div class="recDuel">
@@ -702,29 +780,32 @@ function recordingMenu() {
       ${icon('arrow')}
       <div><b>${enemy.name}</b><small>Соперник</small></div>${face(enemy)}
     </div>
-    <div class="recTip">
-      <p>${icon('light')}<span>Ударь дважды. С первого нажатия игра запишет <strong>4 секунды</strong> команд.</span></p>
-      <p>${icon('block')}<span>Соперник повторит их по кругу своими приёмами. Поймай момент для блока.</span></p>
-    </div>
-    ${saved ? btn('playRecord','Повторить запись',true,'story'):''}
-    ${btn('newRecord',saved?'Новая запись':'Начать запись',!saved,'record')}
-    ${saved?'<small>Новая запись заменит старую через 4 секунды игры.</small>':''}`);
+    <div class="recSlots" role="group" aria-label="Выбери запись">${[0,1,2].map(recordSlotCard).join('')}</div>
+    <div class="recPreview" aria-live="polite"></div>
+    <div class="recActions"></div>`);
+  selectRecordSlot(recordChoice);
 }
-function beginRecording(play) {
-  if (play && !validRecording(save.recordTape)) return;
+function beginRecording(play,index=recordChoice,loop=recordLoopDraft) {
+  const tape=play && recordingAt(save,index);
+  if (play && !tape) return;
+  const recordLoop=play && loop && canCycleRecordings();
   if (view==='home') {
     mode='training';
     ids=[heroIndex('bao'),heroIndex('shen')];
     selecting=0;
     arena=arenaIndex('market');
-    launch({drill:'recording',fromLink:true,fresh:!play});
+  }
+  if (view==='home' || view==='stages') {
+    launch({drill:'recording',recordSlot:index,recordLoop,fromLink:view==='home',fromArena:view==='stages',fresh:!play});
     return;
   }
   if (!match?.practice) return;
   delete match.resumeLesson;
   clearInput();
+  match.recordSlot=index;
+  match.recordLoop=recordLoop;
   if (play) {
-    match.startPlayback(save.recordTape);
+    match.startPlayback(tape);
     rememberTraining();
   } else match.startDrill('recording');
   closeDialog();
@@ -749,41 +830,63 @@ function trackRecording() {
   }
 }
 const recordCaptions={wait:'Твой первый ход',capture:'Идёт запись',ready:'Приготовься',play:'Защищайся',tail:'Ещё раз'};
+// The sequence is immutable on playback. Walk it once per loop, even when
+// several simulation steps occur between paints or a hit pauses the fight.
+function nextRecordKey() {
+  const m=match;
+  if (m.recordPhase!=='play' && m.recordPhase!=='ready') return -1;
+  if (m.previewTape!==m.recordTape) {
+    m.previewTape=m.recordTape;
+    m.previewEvents=recordEvents(m.recordTape,true);
+    m.previewCursor=0;
+  }
+  const ready=m.recordPhase==='ready';
+  if (ready) m.previewCursor=0;
+  const tick=ready?0:m.recordTick;
+  const events=m.previewEvents;
+  while (m.previewCursor<events.length && events[m.previewCursor].tick<tick) m.previewCursor++;
+  const next=events[m.previewCursor];
+  return next && (ready || next.tick-tick<=60) ? next.key:-1;
+}
 function showRecording(lesson) {
-  const {recordPhase:phase,recordTick:tick}=match;
+  const {recordPhase:phase,recordTick:tick,recordSlot:index}=match;
   if (phase==='wait'||phase==='ready') match.recordTrail='';
   const trail=match.recordTrail||'';
   const seconds=Math.ceil(((phase==='ready'||phase==='tail'?recordingDelay:recordingTicks)-tick)/12);
-  const key=phase+'-'+seconds+'-'+trail;
+  const upcoming=nextRecordKey();
+  const key=index+'-'+phase+'-'+seconds+'-'+trail+'-'+upcoming;
   if (lesson.dataset.step===key) return;
   lesson.dataset.step=key;
-  if (!lesson.classList.contains('recBar')) {
+  if (!lesson.classList.contains('recBar') || lesson.dataset.slot!==String(index)) {
     lesson.classList.add('recBar');
     lesson.classList.remove('sparBar');
     delete lesson.dataset.goal;
+    delete lesson.dataset.phase;
+    lesson.dataset.slot=index;
     lesson.innerHTML=`<div class="recStatus"><strong></strong><time></time><i></i></div>
-      <div class="recInput"><div></div><button data-do="recording" aria-label="Управление записью">${icon('record')}</button></div>`;
+      <div class="recInput"><div></div><button data-do="recording" data-slot="${index+1}" aria-label="Открыть записи. Выбрана запись ${index+1}">${icon('record')}${index+1}</button></div>`;
     for (const pad of document.querySelectorAll('.padkey.hint')) pad.classList.remove('hint');
   }
   const status=lesson.querySelector('.recStatus');
-  const text=recordCaptions[phase];
   if (lesson.dataset.phase!==phase) {
     lesson.dataset.phase=phase;
-    status.querySelector('strong').textContent=text;
+    status.querySelector('strong').textContent=recordCaptions[phase];
   }
   const timed=phase==='capture'||phase==='play';
   status.querySelector('time').textContent=timed ? (seconds/10).toFixed(1).replace('.',',')+' с':'';
   status.style.setProperty('--elapsed',phase==='wait'?1:1-seconds/(timed?40:10));
   const keys=lesson.querySelector('.recInput div');
-  const cue=phase+'-'+trail;
+  const cue=phase+'-'+trail+'-'+upcoming;
   if (keys.dataset.cue===cue) return;
   keys.dataset.cue=cue;
-  if (!trail) {
+  if (!trail && upcoming<0) {
     keys.textContent=phase==='wait'?'Ударь дважды':phase==='ready'?'Жди атаки':'…';
     return;
   }
-  keys.innerHTML=Array.from(trail,i=>
+  const past=Array.from(upcoming<0?trail:trail.slice(-2),i=>
     `<kbd aria-label="${controlNames[i]}">${icon(actions[i])}</kbd>`).join('');
+  const next=upcoming<0?'':`<kbd class="recNext" aria-label="Дальше · ${controlNames[upcoming]}">${icon(actions[upcoming])}</kbd>`;
+  keys.innerHTML=past+next;
 }
 const sparModes={
   idle:['training','Стоит','Без защиты'],
@@ -803,6 +906,12 @@ function rememberTraining() {
   if (drill==='recording' && ['wait','capture'].includes(match.recordPhase)) return;
   const last={player:player.hero.id,enemy:enemy.hero.id,stage:arenas[match.arena].id,drill};
   if (match.trainingRight) last.right=true;
+  if (drill==='recording') {
+    save.recordSlot=match.recordSlot;
+    // A missing index on a legacy shortcut always means the first take.
+    if (match.recordSlot) last.recordSlot=match.recordSlot;
+    if (match.recordLoop) last.recordLoop=true;
+  }
   if (drill==='sparring') {
     last.sparMode=match.sparMode;
     last.sparRange=match.sparRange;
@@ -814,10 +923,15 @@ function rememberTraining() {
 function lastTraining() {
   const last=save.lastTraining;
   if (!last || !Object.keys(trainingNames).includes(last.drill)) return;
-  if (last.drill==='recording' && !validRecording(save.recordTape)) return;
+  const index=last.recordSlot===undefined?0:last.recordSlot;
+  if (last.drill==='recording' && !recordingAt(save,index)) return;
   const player=heroIndex(last.player),enemy=heroIndex(last.enemy),stage=arenaIndex(last.stage);
   if (player<0 || enemy<0 || stage<0) return;
   const setup={player,enemy,stage,drill:last.drill,right:last.right===true};
+  if (last.drill==='recording') {
+    setup.recordSlot=index;
+    setup.recordLoop=last.recordLoop===true && canCycleRecordings();
+  }
   if (last.drill==='sparring') {
     if (!Object.keys(sparModes).includes(last.sparMode) || !Object.keys(sparDistances).includes(last.sparRange)) return;
     setup.sparMode=last.sparMode;
@@ -830,6 +944,7 @@ function replayButton(last) {
   const pair=heroes[last.player].name+' · '+heroes[last.enemy].name;
   const stage=arenas[last.stage].name;
   let activity=trainingNames[last.drill];
+  if (last.drill==='recording') activity+=' №'+(last.recordSlot+1)+(last.recordLoop?' · По очереди':'');
   if (last.sparMode) activity+=' · '+sparModes[last.sparMode][1]+(last.sparRange==='far'?' издали':' вблизи');
   if (last.right) activity+=' · Игрок справа';
   const label='Повторить тренировку · '+pair+' · '+stage+' · '+activity;
@@ -1442,10 +1557,13 @@ function stages() {
     keepArt(pair);
     pair.forEach(prepareArt);
   },200);
+  const start=btn('battle','Начать бой',true,'duel');
+  const controls=mode==='training'
+    ? `<div class="practiceStart">${btn('arenaRecord','Записи',false,'record')}${start}</div>` : start;
   change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${catalogTools('stage')}${toolset()}</header>
     ${catalog(arenas,'stage',arena)}
     <footer><div class="chosenArena"><small>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</small>
-      <b>${arenas[arena].name}</b></div>${catalogNav()}${btn('battle','Начать бой',true,'duel')}</footer>`, arenaPreview(arenas[arena]));
+      <b>${arenas[arena].name}</b></div>${catalogNav()}${controls}</footer>`, arenaPreview(arenas[arena]));
   openCatalog();
   // Only a deliberate selection starts a full panorama. Scrolling, opening
   // the catalogue and several quick changes only need the small previews.
@@ -1749,7 +1867,7 @@ async function launch(replay=null) {
   } catch {
     if (token===loadToken) {
       keepArt(new Set(Object.keys(art).filter(key=>ready(art[key]))));
-      panel('error','Ошибка загрузки',btn(replay?.fromLink?'recordLink':replay?'trainingReplay':'battle','Повторить',true)+btn('home','Главное меню'),false);
+      panel('error','Ошибка загрузки',btn(replay?.fromLink?'recordLink':replay?.fromArena?'recoverArena':replay?'trainingReplay':'battle','Повторить',true)+btn('home','Главное меню'),false);
     }
     return;
   }
@@ -1778,8 +1896,12 @@ async function launch(replay=null) {
     if (replay && replay.drill!=='lessons') {
       // The constructor already announced this round. Start the drill silently.
       match.tries=match.successes=0;
+      if (replay.drill==='recording') {
+        match.recordSlot=replay.recordSlot;
+        match.recordLoop=replay.recordLoop;
+      }
       if (replay.drill==='recording' && !replay.fresh) {
-        match.startPlayback(save.recordTape);
+        match.startPlayback(recordingAt(save,match.recordSlot));
         rememberTraining();
       } else match.startDrill(replay.drill==='free'?null:replay.drill,true);
       showLesson();
@@ -1944,8 +2066,12 @@ function activate(command) {
       if (mode==='survival') $('.rules strong').textContent='Рекорд · '+save.records[save.level];
       break;
     case 'exercises': exercises(); break;
+    case 'recoverArena': stages(); recordingMenu(); break;
+    case 'arenaRecord': if (view==='stages' && mode==='training') recordingMenu(); break;
     case 'recordLink': home(); recordingMenu(); break;
     case 'recording': recordingMenu(); break;
+    case 'recordMode': chooseRecordMode(index==='cycle'); break;
+    case 'recordSlot': selectRecordSlot(n); break;
     case 'newRecord': beginRecording(false); break;
     case 'playRecord': beginRecording(true); break;
     case 'sparring':
@@ -2055,7 +2181,7 @@ function activate(command) {
     case 'retry':
       // The pause menu restarts this drill. “Все уроки” deliberately opens lesson one.
       if (dialog==='pause' && match?.drill==='recording') {
-        beginRecording(!['wait','capture'].includes(match.recordPhase));
+        beginRecording(!['wait','capture'].includes(match.recordPhase),match.recordSlot,match.recordLoop);
       } else if (dialog==='pause' && match?.practice) activate('trainingReplay');
       else launch();
       break;
@@ -2894,9 +3020,10 @@ function fightStep() {
     stepInputs[1]=mode==='versus' ? playerControls(1,second,withTaps):inputs[1];
     const phase=match.recordPhase;
     match.step(1/120,stepInputs);
+    if (phase==='tail' && match.recordPhase==='ready') cycleRecording();
     if (phase && (phase!=='tail' || match.recordPhase==='ready')) trackRecording();
-    if (phase==='capture' && match.recordPhase==='ready' && validRecording(match.recordTape)) {
-      save.recordTape=match.recordTape.slice();
+    if (phase==='capture' && match.recordPhase==='ready' &&
+        storeRecording(save,match.recordSlot,match.recordTape)) {
       rememberTraining();
     }
     if (a.action==='dash') rememberDash(a);
