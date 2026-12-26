@@ -42,6 +42,10 @@ const anchorSpec={guard:.1, close:.65, wind:.675, end:1.125, range:255, height:1
 const falconSpec={wind:.175, end:.7, turn:.25, dive:.2, reach:800, radius:96, height:190, damage:23, push:260};
 const clawSpec={guard:.1, wind:.575, end:1.025, range:230, height:245, damage:21, airDamage:26,
   boostWind:.775, boostDamage:29, advance:375, push:240, launch:560};
+const pearlSpec={wind:.25, end:.7, offset:78, reach:510, speed:720, radius:130, height:145, y:92,
+  damage:24, manualDamage:22, arm:180, push:320, launch:340};
+const surgeSpec={start:.125, wind:.325, second:.625, end:1.025, advance:90, range:220, finishRange:340,
+  height:145, damage:10, finishDamage:12, boostDamage:17, push:110, stun:.2};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -141,7 +145,13 @@ const heroes = [
     special:'Соколиный круг', skill:'Сокол перелетает врага и пикирует на метку на обратном пути. Уйди рывком или поставь блок.' },
   { id:'tar', portrait:'p32', sheet:'f32', ability:'claw', aiRange:clawSpec.range,
     name:'Тар', title:'Воин-ягуар', color:'#acf344', speed:344, power:1,
-    special:'Коготь', skill:'Бьёт снизу вверх и сильнее ранит в воздухе. Если при замахе отбить сокола, Тар бросится вперёд. Удар можно блокировать.' }
+    special:'Коготь', skill:'Бьёт снизу вверх и сильнее ранит в воздухе. Если при замахе отбить сокола, Тар бросится вперёд. Удар можно блокировать.' },
+  { id:'mari', portrait:'p33', sheet:'f33', ability:'pearl', aiRange:pearlSpec.reach+pearlSpec.radius,
+    name:'Мари', title:'Ловец жемчуга', color:'#ff839c', speed:350, power:1,
+    special:'Жемчужина', skill:'Жемчужина пролетает сквозь врага и взрывается вдали. Вблизи нажми молнию дважды. От взрыва спасает блок.' },
+  { id:'kai', portrait:'p34', sheet:'f34', ability:'surge', aiRange:surgeSpec.advance+surgeSpec.finishRange,
+    name:'Кай', title:'Страж рифа', color:'#44f6ee', speed:326, power:1,
+    special:'Прибой', skill:'Шаг с трезубцем и волна. Если выпад попал, волна сильнее. Даже после выпада можно успеть поставить блок.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -176,7 +186,9 @@ const arenas = [
   {id:'flagship', name:'Палуба флагмана', art:'a29', thumb:'thumbs/a29'},
   {id:'haven', name:'Тихая гавань', art:'a30', thumb:'thumbs/a30'},
   {id:'canopy', name:'Над кронами', art:'a31', thumb:'thumbs/a31'},
-  {id:'cenote', name:'Лунное озеро', art:'a32', thumb:'thumbs/a32'}
+  {id:'cenote', name:'Лунное озеро', art:'a32', thumb:'thumbs/a32'},
+  {id:'reef', name:'Коралловый риф', art:'a33', thumb:'thumbs/a33'},
+  {id:'abyss', name:'Врата бездны', art:'a34', thumb:'thumbs/a34'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
@@ -326,6 +338,17 @@ const huntLevels=[
     hint:'На «БОЙ!» подними когти навстречу соколу.',
     goal:'Попади после перехвата',report:m=>'С перехватом · '+m.stats[0].pounces,earned:m=>m.stats[0].pounces>0}
 ];
+const depthsLevels=[
+  {id:'glimmer',title:'Свет в воде',player:'mari',enemy:'tar',stage:'reef',startGap:620,
+    hint:'Нажми молнию один раз и дождись взрыва.',
+    goal:'Попади дальним взрывом',report:m=>'Дальние взрывы · '+m.stats[0].autoPearls,earned:m=>m.stats[0].autoPearls>0},
+  {id:'breaker',title:'Двойной прилив',player:'kai',enemy:'yara',stage:'abyss',startGap:275,
+    hint:'Начни Прибой рядом с Ярой, чтобы усилить волну.',
+    goal:'Попади обоими ударами',report:m=>'Связки Прибоя · '+m.stats[0].surges,earned:m=>m.stats[0].surges>0},
+  {id:'bubble',title:'Ранний взрыв',player:'mari',enemy:'kai',stage:'reef',startGap:235,
+    hint:'Когда бой начнётся, дважды нажми молнию.',
+    goal:'Взорви жемчужину вблизи',report:m=>'Досрочные взрывы · '+m.stats[0].manualPearls,earned:m=>m.stats[0].manualPearls>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
@@ -339,7 +362,8 @@ const trialRoutes=[
   {id:'steam',title:'Стальной экспресс',short:'Рельсы',stages:steamLevels},
   {id:'fox',title:'Лисьи огни',short:'Лисы',stages:foxLevels},
   {id:'fleet',title:'Небесный флот',short:'Флот',stages:fleetLevels},
-  {id:'hunt',title:'Дикая охота',short:'Охота',stages:huntLevels}
+  {id:'hunt',title:'Дикая охота',short:'Охота',stages:huntLevels},
+  {id:'depths',title:'Тайны глубин',short:'Бездна',stages:depthsLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},
