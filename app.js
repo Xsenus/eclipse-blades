@@ -83,6 +83,7 @@ function clearInput() {
   heldKeys.clear();
   for (const p of match?.f||[]) {
     p.buffer='';
+    if (p.nextDash) p.nextDash=0;
     if (!p.side || match.mode==='versus') p.tempoDown=false;
   }
   combatPads.forEach(pad=>queueCue(pad,''));
@@ -93,7 +94,10 @@ const smallDisplay=matchMedia('(max-width:950px)');
 function change(next,html,bg=smallDisplay.matches?'cover-phone':'cover') {
   clearTimeout(portraitTimer);
   if (next!=='stages') clearTimeout(fighterTimer);
-  if (view==='fight') combatPads=[];
+  if (view==='fight') {
+    releasePanorama();
+    combatPads=[];
+  }
   if (view==='loading' && next!=='loading' && next!=='fight') keepArt(new Set());
   if (view==='scene' && next!=='scene') backdrop.getAnimations().forEach(animation=>animation.cancel());
   loadToken++;
@@ -315,18 +319,24 @@ function settings() {
 }
 function bufferSettings() {
   panel('attackBuffer','Атаки и блок',`
-    <label class="slideOption">
-      <span>Скольжение<small>Для смены атаки или блока доведи палец до центра другой кнопки.</small></span>
-      <input type="checkbox" data-option="padSlide" ${save.padSlide===true?'checked':''}>
-    </label>
-    <p><strong>Буфер удара</strong> позволяет нажать кнопку следующего удара или спецприёма заранее.</p>
+    <div class="padToggles">
+      <label class="inputOption slideOption">
+        <span>Скольжение<small>Для смены атаки или блока веди палец в центр другой кнопки.</small></span>
+        <input type="checkbox" data-option="padSlide" ${save.padSlide===true?'checked':''}>
+      </label>
+      <label class="inputOption">
+        <span>Буфер рывка · 1 игрок<small>В последние 150 мс обычного удара или перезарядки можно задать рывок и его направление.</small></span>
+        <input type="checkbox" data-option="dashBuffer" ${save.dashBuffer===true?'checked':''}>
+      </label>
+    </div>
+    <p><strong>Буфер удара</strong> позволяет нажать атаку или спецприём заранее.</p>
     <div class="bufferChoices" role="group" aria-label="Насколько рано можно нажать">
       ${[...bufferChoices].map(([ms,label])=>
         `<button data-do="buffer:${ms}" aria-pressed="${ms===save.attackBuffer}">
           ${label}<small>${ms?ms+' мс':'Без очереди'}</small>
         </button>`).join('')}
     </div>
-    <p class="bufferHint">${icon('light')}<span>В испытаниях жми молнию на «БОЙ!». Блок отменяет удар в очереди.</span></p>`);
+    <p class="bufferHint">${icon('light')}<span>Блок отменяет очередь. В испытаниях жми молнию на «БОЙ!».</span></p>`);
 }
 function pause() {
   if (view!=='fight' || match.done) return;
@@ -521,9 +531,10 @@ function stormMenu() {
   }).join('');
   const tabs=trialRoutes.map(r=>{
     const earned=r.stages.filter(t=>grade(t)===2).length;
+    const name=r.title.includes(r.short)?r.title:r.short+' · '+r.title;
     const marks=r.stages.map(t=>`<i class="${grade(t)===2?'earned':grade(t)?'won':''}">${icon('star')}</i>`).join('');
     return `<button data-do="route:${r.id}" aria-pressed="${route===r}"
-      aria-label="${r.title}, звёзд ${earned} из ${r.stages.length}">
+      aria-label="${name}, звёзд ${earned} из ${r.stages.length}">
       <span>${r.title}</span><span class="compactRoute">${r.short}</span>
       <span class="routeProgress" aria-hidden="true">${marks}</span></button>`;
   }).join('');
@@ -662,7 +673,7 @@ function select() {
 const portraitSizes=new Map([
   ...['p0','p1','p2','p3','p4','p5','p6','p7','p8','p9','p10'].map(key=>[key,216]),
   ...['p11','p12','p13','p14','p15','p16'].map(key=>[key,184]),
-  ...['p17','p18','p19','p20','p21','p22','p23','p24','p25','p26'].map(key=>[key,208])
+  ...['p17','p18','p19','p20','p21','p22','p23','p24','p25','p26','p27','p28'].map(key=>[key,208])
 ]);
 function fighterArtKeys() {
   // Allow for a rotation, the 16px canvas grid and the 500/504 portrait crop.
@@ -803,7 +814,11 @@ function updateBanner() {
 let combatPads=[];
 // One tick to start the quick strike, then whole ticks until contact.
 const quickContact=(1+Math.ceil(moves.light.wind*120))/120;
-function queueCue(pad,queued) {
+function queueCue(pad,queued,heading=0) {
+  if (pad.heading!==heading) {
+    pad.el.classList.toggle('dashLeft',heading<0);
+    pad.heading=heading;
+  }
   if (pad.queued===queued) return;
   if (pad.queued) pad.el.querySelector('.'+pad.queued).classList.remove('queued');
   if (queued) pad.el.querySelector('.'+queued).classList.add('queued');
@@ -817,7 +832,8 @@ function updatePadCues(pad,i) {
     pad.opening=opening;
   }
   const next=attackFor(p) && strikeKeys.includes(p.buffer) ? p.buffer:'';
-  queueCue(pad,opening && taps[i].special ? 'special':next);
+  if (p.nextDash) queueCue(pad,'dash',p.nextDash);
+  else queueCue(pad,opening && taps[i].special ? 'special':next);
   const rooted=p.rootTime>0;
   // A short reel may finish while Siv is still recovering. Show the prompt
   // only when a single tap will register at the selected buffer length.
@@ -1140,7 +1156,7 @@ game.addEventListener('input',event=>{
   if (['padSize','padMirror','padStick','padFloating','padGestures'].includes(key)) {
     applyPadOptions();
     persist();
-  } else if (['eco','shake','vibration','padSlide'].includes(key)) persist();
+  } else if (['eco','shake','vibration','padSlide','dashBuffer'].includes(key)) persist();
   else refreshSound();
 });
 // A tap during the visible “БОЙ!” cue starts the trial on the first active tick.
@@ -1155,7 +1171,7 @@ function cancelPrime() {
   // its last owner releases it, even when the shield is released first.
   cancelledOpening=!!inputs[0].special;
 }
-function keyState(side,action,down) {
+function keyState(side,action,down,pointerId) {
   if (!down && (heldKeys.has(mappings[side][actions.indexOf(action)]) ||
       Array.from(fingers.values()).some(pair=>pair[0]===side && pair.includes(action)))) return;
   // A release and the next press can fall between two simulation ticks.
@@ -1166,8 +1182,13 @@ function keyState(side,action,down) {
   }
   if (down && inputs[side][action] && strikeKeys.includes(action)) return;
   inputs[side][action]=down;
-  if (down && match.intro<=0 && match.outro<=0) taps[side][action]=true;
-  else if (down && !side && mode==='storm' && match.intro>0 && save.attackBuffer>0) {
+  if (down && match.intro<=0 && match.outro<=0) {
+    if (!side && action==='dash' && dashBufferOn()) requestDash(0,pointerId);
+    else {
+      if (!side && match.f[0].nextDash && action!=='left' && action!=='right') match.f[0].nextDash=0;
+      taps[side][action]=true;
+    }
+  } else if (down && !side && mode==='storm' && match.intro>0 && save.attackBuffer>0) {
     if (action==='special') {
       if (inputs[0].block || inputs[0].jump || inputs[0].dash) cancelPrime();
       else if (canPrimeSpecial()) taps[0].special=true;
@@ -1283,6 +1304,8 @@ function moveStick(event) {
       if (canPrimeSpecial()) cancelPrime();
       swipe.action=jump?'jump':'dash';
       if (match.intro<=0 && match.outro<=0) {
+        if (!jump && dashBufferOn()) return requestDash(Math.sign(x),event.pointerId);
+        if (jump && match.f[0].nextDash) match.f[0].nextDash=0;
         taps[0][swipe.action]=true;
         // A finger can lift or recenter before the buffered action executes.
         if (!jump) taps[0].dashDirection=Math.sign(x);
@@ -1298,7 +1321,7 @@ function moveStick(event) {
     const button=document.elementFromPoint(event.clientX,event.clientY)?.closest('.solo .jump,.solo .dash');
     if (button && !keys.includes('jump') && !keys.includes('dash')) {
       keys.push(button.dataset.control);
-      keyState(0,button.dataset.control,true);
+      keyState(0,button.dataset.control,true,event.pointerId);
     }
     return;
   }
@@ -1360,7 +1383,7 @@ game.addEventListener('pointerdown',event=>{
   button.setPointerCapture(event.pointerId);
   const pair=[Number(button.dataset.side),button.dataset.control];
   fingers.set(event.pointerId,pair);
-  keyState(...pair,true);
+  keyState(...pair,true,event.pointerId);
 });
 function canSlide(action) {
   return action==='block' || strikeKeys.includes(action);
@@ -1402,7 +1425,7 @@ game.addEventListener('pointermove',event=>{
   if (event.pointerType==='touch' && mode!=='versus' && (action==='jump' || action==='dash')) {
     if (!pair[2]) {
       pair.push(action);
-      keyState(pair[0],action,true);
+      keyState(pair[0],action,true,event.pointerId);
     }
     return;
   }
@@ -1425,6 +1448,12 @@ function releaseControl([side,...keys],discardTap) {
 function release(event) {
   const pair=fingers.get(event.pointerId);
   fingers.delete(event.pointerId);
+  // Sliding back to movement releases the virtual dash key, not the command.
+  // Keep its owner through direction changes until that pointer ends or cancels.
+  if (pair && match.f[0].dashPointer===event.pointerId) {
+    if (event.type!=='pointerup') match.f[0].nextDash=0;
+    match.f[0].dashPointer=null;
+  }
   if (stick?.id===event.pointerId) {
     const action=stick.swipe?.action;
     if (event.type!=='pointerup' && action) {
@@ -1559,12 +1588,51 @@ const stepInputs=[null,null];
 function bufferOpen(attack,elapsed) {
   return save.attackBuffer>0 && elapsed>=attack.wind && attack.end-elapsed<=save.attackBuffer/1000+1e-9;
 }
+// An ordinary dash tap lives in Match.control for 190 ms during attacks but is
+// consumed immediately on cooldown. Opt-in solo input instead submits one tap
+// on the first legal tick. The fighter (and its pending direction) is replaced
+// on each round reset. No cooldown or invulnerability timers are edited here.
+function dashBufferOn() {
+  return save.dashBuffer===true && mode!=='versus';
+}
+function dashWindow(p) {
+  const attack=attackFor(p),limit=.15+1e-9;
+  // Only a fresh jump cancels a pending dash. Landing with the original
+  // jump still held must not revoke a command accepted in the air.
+  const heldJump=inputs[0].jump && !p.y && !p.nextDash;
+  return !match.done && match.intro<=0 && match.outro<=0 && p.hp>0 && !p.stun && !p.rootTime &&
+    !inputs[0].block && !heldJump && !taps[0].block && !taps[0].jump &&
+    p.action!=='hurt' && p.action!=='dash' && p.action!=='special' && p.cooldown<=limit &&
+    (!attack || (p.time>=attack.wind && attack.end-p.time<=limit));
+}
+function requestDash(heading,pointerId) {
+  const p=match.f[0],input=inputs[0];
+  if (!dashWindow(p)) return;
+  p.buffer='';
+  p.dashPointer=pointerId;
+  p.nextDash=heading || Number(!!input.right)-Number(!!input.left) || p.dir;
+}
 function playerControls(side,attack,withTaps) {
   const held=!side && cancelledOpening ? {...inputs[0],special:false}:inputs[side];
   const fresh=withTaps && taps[side];
-  const input=fresh ? {...held,...fresh}:held;
-  if (!attack) return input;
+  let input=fresh ? {...held,...fresh}:held;
   const p=match.f[side];
+  if (!side && dashBufferOn()) {
+    if (p.nextDash && !dashWindow(p)) p.nextDash=0;
+    if (p.nextDash) {
+      // Match.control advances both clocks before checking the action.
+      const ready=p.cooldown<=1/120 && (!attack || p.time+1/120>=attack.end);
+      const heading=p.nextDash;
+      if (ready) p.nextDash=0;
+      // Magn and Zar wait for a real release after a cast. Sending a fake
+      // release here could let a held special fire again after the dash.
+      const special=input.special && (p.hammerLatched || p.tempoDown);
+      return {...input,light:false,heavy:false,special,jump:false,dash:ready,dashDirection:heading};
+    }
+    // Holding the button cannot renew a rejected, cancelled or spent tap.
+    if (input.dash) input={...input,dash:false};
+  }
+  if (!attack) return input;
   const defend=input.block || (!p.rootTime && (input.jump || input.dash));
   if (defend && strikeKeys.includes(p.buffer)) p.buffer='';
   if (!input.light && !input.heavy && !input.special) return input;
@@ -1596,6 +1664,7 @@ function fightStep() {
     stepInputs[1]=mode==='versus' ? playerControls(1,second,withTaps):inputs[1];
     match.step(1/120,stepInputs);
   }
+  if (a.nextDash && !dashWindow(a)) a.nextDash=0;
   // A hit, clash or a change of phase (Zar ×2) invalidates the old recovery.
   if (first && a.buffer && strikeKeys.includes(a.buffer) && attackFor(a)!==first) a.buffer='';
   if (second && b.buffer && strikeKeys.includes(b.buffer) && attackFor(b)!==second) b.buffer='';

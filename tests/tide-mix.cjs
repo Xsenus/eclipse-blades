@@ -18,7 +18,8 @@ const {chromium}=require('playwright');
       'harpoonWind','harpoonThrow','harpoonHook','harpoonReel','axeWind','axeArmor','axeSlam',
       'slideWind','slideRush','slideHit','slideSlip','mineWind','mineDrop','mineArmed','mineBurst',
       'wheelWind','wheelLift','wheelClear','wheelLand','trumpWind','trumpMark','trumpDrop','trumpHit',
-      'gearWind','gearLaunch','gearBoost','gearBreak','pistonWind','pistonBlast','pistonHit','pistonWall'];
+      'gearWind','gearLaunch','gearBoost','gearBreak','pistonWind','pistonBlast','pistonHit','pistonWall',
+      'recallWind','recallDash','recallHit','recallBack','chimeWind','chimeRing','chimeBoost','chimeHit'];
     const result=await page.evaluate(async names=>{
       const rate=48000;
       const bytes=await (await fetch('assets/battle.mp3')).arrayBuffer();
@@ -95,12 +96,12 @@ const {chromium}=require('playwright');
       const zero=await render([[0,names]],{fx:0});
       const fights=[];
       for (const [hero,reply,hold=0] of [['neri',{}],['bast',{}],['bast',{heavy:true}],['rin',{}],['golem',{}],['astra',{}],['echo',{}],['magn',{}],['magn',{},36],['iva',{}],['zar',{}],['veya',{}],['veya',{light:true}],
-        ['siv',{}],['ulf',{light:true}],['kira',{special:true}],['volt',{}],['lyra',{special:true}],['felix',{}],['ruta',{}],['bron',{}]]) {
+        ['siv',{}],['ulf',{light:true}],['kira',{special:true}],['volt',{}],['lyra',{special:true}],['felix',{}],['ruta',{}],['bron',{}],['aya',{}],['goro',{special:true}]]) {
         const timeline=new Map();
         let tick=0;
         // Kira slides under a volley, Lyra clears a ridge. Volt arms a
         // mine under a stationary opponent so the discharge and KO overlap.
-        const rival={kira:'tai',lyra:'golem',ruta:'bron',bron:'lyra'}[hero];
+        const rival={kira:'tai',lyra:'golem',ruta:'bron',bron:'lyra',goro:'ruta'}[hero];
         const opponent=rival?heroIndex(rival):0;
         const m=new Match('versus',[heroIndex(hero),opponent],0,1,name=>{
           if (!timeline.has(tick)) timeline.set(tick,[]);
@@ -113,13 +114,15 @@ const {chromium}=require('playwright');
         // Use enough runway for the gear to accelerate and aim the piston
         // at a wall, so both follow-up cues can overlap a finishing blow.
         if (hero==='bron') m.f[0].x=850;
-        m.f[1].x=m.f[0].x+(({siv:600,kira:640,volt:240,lyra:620,felix:240,ruta:795,bron:200})[hero]||170);
-        m.f[1].hp=({rin:25,zar:30,veya:28,siv:22,ulf:25,kira:23,volt:22,lyra:24,felix:23,ruta:25,bron:27})[hero]||10;
+        m.f[1].x=m.f[0].x+(({siv:600,kira:640,volt:240,lyra:620,felix:240,ruta:795,bron:200,aya:150,goro:560})[hero]||170);
+        m.f[1].hp=({rin:25,zar:30,veya:28,siv:22,ulf:25,kira:23,volt:22,lyra:24,felix:23,ruta:25,bron:27,aya:30,goro:28})[hero]||10;
         const cleanse=hero==='veya' && reply.light;
         if (cleanse) m.f[0].hp=6;
         for (;tick<240 && !m.outro;tick++) {
           const press=tick<=hold || (hero==='zar' && tick===76);
-          const input=press?{special:true}:hero==='siv' && tick>=100?{light:true}:{};
+          // Aya's return only sounds if her first hit leaves a live opponent.
+          const follow=(hero==='siv' && tick>=100) || (hero==='aya' && tick>=114);
+          const input=press?{special:true}:follow?{light:true}:{};
           m.step(1/120,[input,cleanse?(tick>=80?reply:{}):tick?{}:reply]);
         }
         if (hero==='volt' && ![...timeline.values()].some(group=>group.includes('mineArmed') && group.includes('mineBurst')))
