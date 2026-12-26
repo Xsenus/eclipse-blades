@@ -736,11 +736,16 @@ function stormMenu() {
   const rail=$('.routeTabs');
   const prev=$('.routePrev'),next=$('.routeNext');
   const update=()=>{
-    prev.disabled=rail.scrollLeft<=1;
-    next.disabled=rail.scrollLeft+rail.clientWidth>=rail.scrollWidth-1;
+    const left=rail.scrollLeft<=1;
+    const right=rail.scrollLeft+rail.clientWidth>=rail.scrollWidth-1;
+    // Transfer focus before disabling the button at either end.
+    if (left && document.activeElement===prev) rail.firstElementChild.focus({preventScroll:true});
+    if (right && document.activeElement===next) rail.lastElementChild.focus({preventScroll:true});
+    prev.disabled=left;
+    next.disabled=right;
   };
   const scroll=side=>{
-    const step=rail.children[1].offsetLeft-rail.children[0].offsetLeft;
+    const step=rail.children[0].getBoundingClientRect().width+5;
     rail.scrollLeft+=side*step*Math.max(1,Number(rail.style.getPropertyValue('--shown')));
     update();
   };
@@ -752,6 +757,7 @@ function stormMenu() {
     const index={ArrowLeft:n-1,ArrowRight:n+1,Home:0,End:rail.children.length-1}[event.key];
     if (Number.isInteger(index)) {
       event.preventDefault();
+      event.stopPropagation();
       rail.children[clamp(index,0,rail.children.length-1)].focus();
     }
   };
