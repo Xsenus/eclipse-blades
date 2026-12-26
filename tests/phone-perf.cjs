@@ -56,7 +56,9 @@ const scenes={
   caldera:{pair:'magn/iva',gap:300,damage:32,hold:true},
   grove:{pair:'iva/magn',gap:600,damage:15},
   sungate:{pair:'zar/veya',gap:250,damage:30},
-  clocktower:{pair:'veya/zar',gap:400,damage:28}
+  clocktower:{pair:'veya/zar',gap:400,damage:28},
+  fjord:{pair:'siv/ulf',gap:600,damage:14},
+  wolfhall:{pair:'ulf/siv',gap:170,damage:25,counter:true}
 };
 async function measure(browser,key,viewport,stage='roofs') {
   const page=await browser.newPage({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:2});

@@ -435,6 +435,7 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
   -webkit-mask-composite:xor;mask-composite:exclude
 }
+#pads .reeled .light{background:#73f2ff;color:#092639;box-shadow:0 0 1.1em #28cde8;border-color:white}
 #pads .special.repeat{background:#ffe08b;color:#321a08;box-shadow:0 0 1.2em #ffae2a;border-color:white}
 #pads .special.confirmed{background:#8affe1;color:#072838;border-color:white}
 #pads .special:is(.repeat,.confirmed) svg{display:none}

@@ -11,15 +11,17 @@ const moves = {
   bolt:   { damage:8, push:70, speed:830, radius:54 }
 };
 const specialTimings={thunder:thunderSpec,geyser:geyserSpec,aegis:aegisSpec,fans:fansSpec,ridge:ridgeSpec,
-  dive:diveSpec,phantom:phantomSpec,forgeHammer:hammerSpec,thorn:thornSpec,tempo:tempoSpec,hourglass:hourglassSpec};
+  dive:diveSpec,phantom:phantomSpec,forgeHammer:hammerSpec,thorn:thornSpec,tempo:tempoSpec,hourglass:hourglassSpec,
+  harpoon:harpoonSpec,icebreaker:icebreakerSpec};
 const windSounds={quake:'iceWind',thunder:'thunderWind',crescent:'windCast',geyser:'geyserWind',aegis:'aegisWind',
   fans:'fanWind',ridge:'ridgeWind',dive:'diveLift',phantom:'phantomStep',forgeHammer:'hammerWind',thorn:'thornDraw',
-  tempo:'tempoWind',hourglass:'sandWind'};
+  tempo:'tempoWind',hourglass:'sandWind',harpoon:'harpoonWind',icebreaker:'axeWind'};
 const fanFinish={...fansSpec,wind:fansSpec.second,range:fansSpec.finishRange,damage:fansSpec.finishDamage,
   push:490,launch:240,stun:.24};
 const fanStart=.1,fanSpeed=fansSpec.advance/(fansSpec.wind-fanStart);
 // The 120th step can stop a fraction below 1 s. Keep older attacks' timings intact.
-const attackTime=(p,attack)=>attack===tempoSpec || attack===tempoFinish || attack===hourglassSpec ? p.time+1e-9:p.time;
+const attackTime=(p,attack)=>attack===tempoSpec || attack===tempoFinish || attack===hourglassSpec ||
+  attack===harpoonSpec || attack===icebreakerSpec ? p.time+1e-9:p.time;
 function attackFor(p) {
   if (p.action!=='special') return moves[p.action];
   if (p.hammerCharged) return hotHammerSpec;
@@ -33,6 +35,15 @@ function projectileArrival(p,r,spec) {
   return Math.max(0,gap-spec.radius)/spec.speed;
 }
 const ridgeArrival=(p,r)=>projectileArrival(p,r,ridgeSpec);
+const axeArmored=p=>p.action==='special' && p.hero.ability==='icebreaker' && !p.armorSpent &&
+  p.time+1e-9>=icebreakerSpec.armorStart && p.time+1e-9<icebreakerSpec.armorEnd;
+function harpoonArrival(p,o) {
+  if (o.action!=='special' || o.hero.ability!=='harpoon') return Infinity;
+  if (o.harpoon && !o.harpoon.hooked) return projectileArrival(p,o.harpoon,harpoonSpec);
+  const ahead=(p.x-o.x)*o.dir;
+  if (o.struck || ahead<0 || ahead>o.hero.aiRange) return Infinity;
+  return harpoonSpec.wind-o.time+Math.max(0,ahead-harpoonSpec.offset-harpoonSpec.radius)/harpoonSpec.speed;
+}
 const rootedSpecial=p=>p.rootTime>0 && ['dive','warp','lunge'].includes(p.hero.ability);
 function inPhantomReach(p,ghost) {
   const ahead=(p.x-ghost.x)*ghost.dir;
@@ -66,7 +77,8 @@ function fighter(id,side) {
     think:0, intent:{}, invincible:0, heading:0, label:'', labelTime:0, lastBlock:0, fanPhase:0, ridge:null,
     dive:null, phantomX:null, phantom:null, thorn:null, rootTime:0,
     hammerHold:false, hammerCharged:false, hammerLatched:false,
-    tempoPhase:0, tempoReady:false, tempoQueued:false, tempoDown:false, tempoAt:null, sandTime:0
+    tempoPhase:0, tempoReady:false, tempoQueued:false, tempoDown:false, tempoAt:null, sandTime:0,
+    harpoon:null, hookTime:0, armorSpent:false
   };
 }
 class Match {
@@ -101,7 +113,7 @@ class Match {
     if (!this.stats || this.mode==='storm') {
       this.stats=this.ids.map(()=>({hits:0, best:0, parries:0, specials:0, catches:0, geysers:0,
         fans:0, ridges:0, dives:0, phantoms:0, dodges:0, hammers:0, charged:0, roots:0, boundHits:0,
-        tempoFinish:0, marks:0, bursts:0, cleanses:0}));
+        tempoFinish:0, marks:0, bursts:0, cleanses:0, harpoons:0, icebreakers:0, hookHits:0}));
     }
     this.freeze=0;
     this.shake=0;
@@ -132,6 +144,16 @@ class Match {
     p.labelTime=.78;
   }
   set(p,action) {
+    if (action==='hurt') {
+      p.hookTime=0;
+      if (p.harpoon?.hooked) {
+        // Cutting the cable leaves only the ordinary hit stun.
+        const target=this.f[1-p.side];
+        target.stun=Math.min(target.stun,Math.max(0,.24-p.harpoon.elapsed));
+        if (p.buffer==='light') p.buffer='';
+      }
+      p.harpoon=null;
+    }
     if (p.action==='special') {
       p.geyserX=null;
       p.caught=false;
@@ -142,6 +164,7 @@ class Match {
       p.tempoPhase=0;
       p.tempoReady=p.tempoQueued=false;
       p.tempoAt=null;
+      p.armorSpent=false;
     }
     p.action=action;
     p.dodgeReady=action==='dash';
@@ -230,7 +253,7 @@ class Match {
       if (o.beacon || o.action==='special' || Math.abs(p.x-target)<4) return {};
       return p.x>target ? {left:true} : {right:true};
     }
-    if (this.goal==='power' && ['crescent','fans','ridge','dive','phantom','thorn'].includes(o.hero.ability)) {
+    if (this.goal==='power' && ['crescent','fans','ridge','dive','phantom','thorn','harpoon'].includes(o.hero.ability)) {
       if (o.crescent || o.ridge || o.phantom || o.thorn || o.action==='special') return {};
       const gap=['fans','phantom'].includes(o.hero.ability) ? 400:560;
       const target=clamp(o.x+Math.sign(p.x-o.x)*gap,70,1210);
@@ -238,6 +261,7 @@ class Match {
       return p.x>target ? {left:true}:{right:true};
     }
     if (distance>183 && p.action!=='heavy') return o.x<p.x ? {left:true}:{right:true};
+    if (this.goal==='power' && axeArmored(o) && !attackFor(p)) return {light:true};
     if (this.goal==='power' && aegisOpen(o)) return {light:true};
     if (this.goal==='break' || (this.goal==='power' && o.hero.ability==='thunder')) return {block:true};
     if (this.goal!=='guard' && this.goal!=='parry') return {};
@@ -250,6 +274,7 @@ class Match {
     // A cast that places a marker or launches a projectile has no direct hit.
     // Use the actual hazard's clock and position once it exists.
     const guard=aegisSpec.guard;
+    if (harpoonArrival(p,o)<=guard && p.y<=harpoonSpec.height) return true;
     if (projectileArrival(p,o.thorn,thornSpec)<=guard && p.y<=thornSpec.height) return true;
     if (o.phantom && phantomSpec.delay-o.phantom.elapsed<=guard && inPhantomReach(p,o.phantom)) return true;
     if (ridgeArrival(p,o.ridge)<=guard && p.y<=ridgeSpec.height) return true;
@@ -319,7 +344,16 @@ class Match {
     const move=dir=>dir===1 ? 'right':'left';
     const intent={};
     const placing=p.hero.ability==='beacon';
-    const tempo=p.hero.ability==='tempo';
+    const tempo=p.hero.ability==='tempo',ulf=p.hero.ability==='icebreaker';
+    const axe=o.action==='special' && o.hero.ability==='icebreaker' && !o.struck;
+    if (axe && (d>icebreakerSpec.range || (p.x-o.x)*o.dir<0)) {
+      // Stay beyond the crack in the ice while the axe is raised.
+      if (p.hero.ability==='harpoon' && p.energy>=60 && d<=p.hero.aiRange &&
+          random()<[.2,.45,.72][level]) intent.special=true;
+      p.think=Math.min(p.think,icebreakerSpec.wind-o.time);
+      p.intent=intent;
+      return intent;
+    }
     const mark=o.dive?.x??o.geyserX;
     const zone=o.dive ? diveSpec:geyserSpec;
     const marked=mark!=null && !o.struck;
@@ -337,7 +371,9 @@ class Match {
     }
     const specialChance=p.hero.ability==='thunder' && o.action==='block' ? .85 :
       p.hero.ability==='aegis' ? (d<=aegisSpec.range && !attackFor(o) && !o.beacon &&
-        !o.crescent && !o.ridge && !o.phantom && !o.thorn && !this.bolts.length ? .16:0) :
+        !o.crescent && !o.ridge && !o.phantom && !o.thorn && !o.harpoon && !this.bolts.length ? .16:0) :
+      p.hero.ability==='harpoon' ? (d>moves.light.range && o.y<=harpoonSpec.height && o.action!=='block' ? .66:0) :
+      ulf ? (o.y || o.retreating ? 0:o.action==='block' ? .8:.32) :
       p.hero.ability==='forgeHammer' ? (o.action==='block' ? .88:.52) :
       tempo ? (o.action==='block' || d<=moves.light.range || d>420 || o.y>tempoSpec.height ? 0 :
         d<=tempoSpec.range ? .54:.31) :
@@ -359,6 +395,10 @@ class Match {
       this.canIntercept(p,o,d);
     const ridge=ridgeArrival(p,o.ridge);
     const arrow=projectileArrival(p,o.thorn,thornSpec);
+    const spear=harpoonArrival(p,o);
+    const swing=o.action!=='special' && !o.struck && moves[o.action];
+    const endure=ulf && p.energy>=60 && !p.stun && swing && d<=swing.range &&
+      swing.wind-o.time>=icebreakerSpec.armorStart && swing.wind-o.time<icebreakerSpec.armorEnd;
     const hammer=o.action==='special' && o.hero.ability==='forgeHammer' && !o.struck &&
       !o.hammerHold && d<=attackFor(o).radius;
     const fans=o.action==='special' && o.hero.ability==='fans' && !o.struck && inFanReach(o,p);
@@ -367,6 +407,19 @@ class Match {
     if (p.sandTime>.12) p.think=Math.min(p.think,p.sandTime-.12);
     if (counter && random()<[.25,.54,.8][level]) {
       intent.special=true;
+    } else if (endure && random()<[.23,.54,.8][level]) {
+      intent.special=true;
+    } else if (p.hookTime && d<=moves.light.range && random()<[.52,.77,.92][level]) {
+      intent.light=true;
+    } else if (spear<=.42 && !p.y && random()<[.2,.47,.75][level]) {
+      if (spear>.2 && level>0 && !p.rootTime) intent.jump=true;
+      else intent.block=true;
+    } else if (axe && random()<[.2,.52,.8][level]) {
+      const left=icebreakerSpec.wind-o.time;
+      if (level===2 && o.armorSpent && d<=moves.light.range && left>moves.light.wind+p.stun)
+        intent.light=true;
+      else if (left>.18 && !p.rootTime) intent.jump=true;
+      else intent.block=true;
     } else if (p.sandTime && random()<[.34,.65,.87][level]) {
       if (p.sandTime<=.12 && !p.cooldown && !p.rootTime) intent.dash=true;
       else if (d<=moves.light.range) intent.light=true;
@@ -410,13 +463,13 @@ class Match {
       else intent[move(Math.sign(p.x-o.beacon.x)||-p.dir)]=true;
     } else if (placing && d<185 && p.x>130 && p.x<1150 && random()<.48) {
       intent[move(-p.dir)]=true;
-    } else if (tempo && d<=moves.light.range && !aegisOpen(o) &&
+    } else if ((tempo || ulf) && d<=moves.light.range && !aegisOpen(o) &&
         (o.stun || (o.struck && attackFor(o)) || p.comboTime || o.action==='block') &&
         random()<[.36,.57,.79][level]) {
       // Punish recovery with a quick cut. Save the slow follow-up for open space.
       if (o.action==='block') intent.heavy=true;
       else intent.light=true;
-    } else if (!timed && d<290 && moves[o.action] && !aegisOpen(o) && random()<[.15,.48,.78][level]) {
+    } else if (!timed && !axe && !o.harpoon && d<290 && moves[o.action] && !aegisOpen(o) && random()<[.15,.48,.78][level]) {
       if (o.action==='heavy' && level>0) intent.jump=true;
       else intent.block=true;
     } else if (o.sandTime && d<360 && random()<[.23,.46,.7][level]) {
@@ -464,7 +517,8 @@ class Match {
     const remote=attack===crescentSpec || attack===geyserSpec || attack===ridgeSpec ||
       attack===phantomSpec || attack===thornSpec || attack===sandBurst;
     const detached=attack===moves.bolt || attack===beaconSpec || remote;
-    const contact=remote ? o.x : (p.x+o.x)/2;
+    // A parry travels up the attached cable, unlike a free projectile.
+    const contact=remote || attack===harpoonSpec ? o.x : (p.x+o.x)/2;
     if (blocking && o.time<parryWindow) {
       this.say(o,'ПАРИРОВАНИЕ');
       this.stats[o.side].parries++;
@@ -520,11 +574,18 @@ class Match {
     if (p.action!=='special' && !detached) p.energy=Math.min(100,p.energy+14);
     const direction=attack===crescentSpec ? p.crescent.dir :
       attack===ridgeSpec ? p.ridge.dir : attack===phantomSpec ? p.phantom.dir : Math.sign(o.x-p.x)||p.dir;
-    o.vx=direction*attack.push;
-    o.vy=attack.launch||0;
-    o.stun=blocking ? .63:attack.stun??.24;
+    if (o.hp && axeArmored(o) && p.action!=='special' && moves[p.action]===attack) {
+      // The ordinary hit still damages, scores and charges both energy bars.
+      o.armorSpent=true;
+      this.effect('axeArmor',o);
+      this.sound('axeArmor');
+    } else {
+      o.vx=direction*attack.push;
+      o.vy=attack.launch||0;
+      o.stun=blocking ? .63:attack.stun??.24;
+      this.set(o,'hurt');
+    }
     o.flash=.14;
-    this.set(o,'hurt');
     // Simultaneous projectiles end both chains after both hits are scored.
     if (attack!==crescentSpec && attack!==ridgeSpec && attack!==phantomSpec && attack!==thornSpec) o.chain=0;
     o.comboTime=0;
@@ -540,6 +601,23 @@ class Match {
     if (attack===hammerSpec || attack===hotHammerSpec) stats.hammers++;
     if (attack===hotHammerSpec) stats.charged++;
     if (attack===tempoFinish) stats.tempoFinish++;
+    if (attack===icebreakerSpec) stats.icebreakers++;
+    if (attack===moves.light && p.hookTime>0) {
+      stats.hookHits++;
+      p.hookTime=0;
+    }
+    if (attack===harpoonSpec) {
+      this.effect('harpoonHook',o,p.hero.color,o.x,o.y+harpoonSpec.y,p.dir);
+      this.sound('harpoonHook');
+      // A point-blank hit cannot push the opponent away or earn a pull.
+      if (o.hp && (o.x-p.x)*p.dir>harpoonSpec.gap) {
+        const r=p.harpoon;
+        r.hooked=true;
+        r.elapsed=0;
+        r.x=r.from=o.x;
+        o.y=0;
+      } else o.stun=.24;
+    }
     // Only a damaging hit on the caster, including a projectile, removes the mark.
     if (p.sandTime) {
       p.sandTime=0;
@@ -565,7 +643,7 @@ class Match {
       this.sound('thornBind');
     }
     stats.best=Math.max(stats.best,p.chain);
-    if (p.side===0 && attack!==tempoSpec) {
+    if (p.side===0 && attack!==tempoSpec && attack!==harpoonSpec) {
       if (detached || p.action==='special') this.complete('power');
       else if (p.action==='third' && p.chain>=3) this.complete('combo');
       else if (attack.breaker && blocking) this.complete('break');
@@ -585,6 +663,13 @@ class Match {
     const strike={...moves.special};
     const plan={};
     switch (p.hero.ability) {
+      case 'harpoon':
+        return {harpoon:true};
+      case 'icebreaker':
+        plan.axe=true;
+        if ((o.x-p.x)*p.dir>0 && distance<=icebreakerSpec.range && o.y<=icebreakerSpec.height)
+          plan.hit=icebreakerSpec;
+        return plan;
       case 'tempo':
       case 'hourglass': {
         const attack=attackFor(p);
@@ -678,7 +763,18 @@ class Match {
     return plan;
   }
   cast(p,plan) {
-    if (plan.slash) {
+    if (plan.harpoon) {
+      p.vx=p.y=p.vy=0;
+      const x=clamp(p.x+p.dir*harpoonSpec.offset,30,1250);
+      const end=clamp(p.x+p.dir*harpoonSpec.reach,30,1250);
+      p.harpoon={x,start:x,end,dir:p.dir,y:harpoonSpec.y,elapsed:0,placed:this.clock,hooked:false};
+      this.effect('harpoonThrow',p,p.hero.color,x,harpoonSpec.y);
+      this.sound('harpoonThrow');
+    } else if (plan.axe) {
+      p.y=p.vy=0;
+      this.effect('axeSlam',p,p.hero.color,p.x,0);
+      this.sound('axeSlam');
+    } else if (plan.slash) {
       if (plan.slash===tempoSpec) p.tempoPhase=1;
       if (plan.slash===tempoFinish) p.tempoPhase=2;
       const name=plan.slash===hourglassSpec ? 'sandCast':p.tempoPhase===1 ? 'tempoCut':'tempoFinish';
@@ -767,6 +863,51 @@ class Match {
       owner.phantom=null;
     }
     for (const victim of interrupted) victim.chain=0;
+  }
+  advanceHarpoons(dt) {
+    const [a,b]=this.f;
+    if (!a.harpoon && !b.harpoon) return;
+    const s=harpoonSpec;
+    for (const p of this.f) {
+      const r=p.harpoon;
+      if (!r || r.placed===this.clock) continue;
+      r.elapsed+=dt;
+      if (r.hooked) {
+        const o=this.f[1-p.side];
+        const u=r.elapsed+1e-9>=s.reel ? 1:r.elapsed/s.reel;
+        const to=p.x+r.dir*s.gap;
+        r.x=o.x=r.from+(to-r.from)*u*(2-u);
+        if (u<1) continue;
+        this.effect('harpoonReel',o,p.hero.color,o.x,s.y,r.dir);
+        this.sound('harpoonReel');
+        this.stats[p.side].harpoons++;
+        if (!p.side) this.complete('power');
+        p.hookTime=o.stun;
+        // Allow the AI to choose a follow-up after watching the whole reel.
+        p.think=0;
+        p.harpoon=null;
+      } else {
+        r.x+=r.dir*Math.min(Math.abs(r.end-r.x),s.speed*dt);
+      }
+    }
+    // Two live cables meet before either side can cancel the other's cast.
+    const l=a.harpoon,r=b.harpoon;
+    if (l && r && !l.hooked && !r.hooked && l.dir===-r.dir && Math.abs(l.x-r.x)<=2*s.radius) {
+      this.effect('sparks',a,'#ffe993',(l.x+r.x)/2,s.y);
+      this.sound('clash');
+      this.freeze=Math.max(this.freeze,.05);
+      a.harpoon=b.harpoon=null;
+      return;
+    }
+    for (const p of this.f) {
+      const r=p.harpoon;
+      if (!r || r.hooked || r.placed===this.clock) continue;
+      const o=this.f[1-p.side];
+      if (Math.abs(o.x-r.x)<=s.radius && o.y<=s.height) {
+        this.hit(p,o,s);
+        if (!r.hooked) p.harpoon=null;
+      } else if (r.x===r.end) p.harpoon=null;
+    }
   }
   advanceProjectiles(dt,key,spec) {
     if (!this.f[0][key] && !this.f[1][key]) return;
@@ -876,7 +1017,7 @@ class Match {
       else if (p.hero.ability==='phantom') this.effect('phantomStep',p,p.hero.color,p.x,100);
       else if (p.hero.ability==='forgeHammer') this.effect('hammerWind',p);
       else if (p.hero.ability==='thorn') this.effect('thornDraw',p);
-      else if (p.hero.ability==='tempo' || p.hero.ability==='hourglass') this.effect(windSounds[p.hero.ability],p);
+      else if (['tempo','hourglass','harpoon','icebreaker'].includes(p.hero.ability)) this.effect(windSounds[p.hero.ability],p);
       else this.effect('charge',p);
     } else {
       if (p.y>0) key='air';
@@ -897,7 +1038,7 @@ class Match {
     if (key==='special' && p.hero.ability==='forgeHammer') {
       p.hammerHold=p.hammerLatched=true;
     }
-    if (key==='special' && (p.hero.ability==='forgeHammer' || p.hero.ability==='thorn')) {
+    if (key==='special' && ['forgeHammer','thorn','harpoon','icebreaker'].includes(p.hero.ability)) {
       p.vy=Math.min(p.vy,-p.y/attackFor(p).wind);
     }
     if (key==='special' && p.hero.ability==='geyser') p.geyserX=targetX;
@@ -955,6 +1096,7 @@ class Match {
     }
     // 18 steps of 1/120 exhaust the dash guard despite floating-point residue.
     if (p.action==='dash' && p.invincible<1e-9) p.invincible=0;
+    if (p.hookTime) p.hookTime=p.hookTime<=dt+1e-9 ? 0:p.hookTime-dt;
     if (p.rootTime>0) {
       p.rootTime=p.rootTime<=dt+1e-9 ? 0:p.rootTime-dt;
       p.vx=p.vy=0;
@@ -976,11 +1118,14 @@ class Match {
     // Ignore movement presses during a bind, including the final buffer window.
     const keys=p.rootTime ? ['special','heavy','light']:['special','heavy','light','dash','jump'];
     const skipTempo=p.hero.ability==='tempo' && !this.tempoPress(p,input.special);
-    const pressed=keys.find(key=>input[key] && !(key==='special' && (skipTempo || p.hammerLatched || rootedSpecial(p))));
+    const castingHook=p.action==='special' && p.hero.ability==='harpoon';
+    const pressed=keys.find(key=>input[key] && !(key==='special' &&
+      (castingHook || skipTempo || p.hammerLatched || rootedSpecial(p))));
     if (pressed) {
       p.buffer=pressed;
       p.bufferHeading=pressed==='dash' ? input.dashDirection||0:0;
-      p.bufferTime=.19;
+      // A tap during the reel is enough to link the first quick cut on touch.
+      p.bufferTime=pressed==='light' && p.harpoon?.hooked ? Math.max(.19,harpoonSpec.end-p.time+dt):.19;
     }
     if (p.stun>0) return;
     if (p.action==='dash' && p.time<.2) {
@@ -1198,6 +1343,7 @@ class Match {
     this.advancePhantoms(dt);
     this.advanceBeacons(dt);
     this.advanceSand(dt);
+    this.advanceHarpoons(dt);
     if (this.practice) {
       // A hit or parry already settled the attempt. Count a whiff or interruption once.
       if (b.parryAttempt && (b.struck || b.action!=='heavy')) {
@@ -1218,6 +1364,8 @@ class Match {
         p.crescent=null;
         p.ridge=null;
         p.thorn=null;
+        p.harpoon=null;
+        p.hookTime=0;
         p.rootTime=0;
         p.sandTime=0;
         p.phantom=null;

@@ -16,6 +16,10 @@ const tempoSpec={wind:.3, open:.4, close:.85, end:.95, range:300, height:152, da
 const tempoFinish={wind:1, end:1.35, range:500, height:152, damage:18, push:430, launch:250};
 const hourglassSpec={wind:.4, end:.85, range:440, height:168, damage:12, push:80, stun:.19, delay:1.35};
 const sandBurst={damage:16, push:240, launch:210};
+const harpoonSpec={wind:.3, end:.85, offset:75, reach:700, speed:1800, radius:35, y:94, height:108,
+  gap:155, reel:.2, damage:14, stun:.7, push:0};
+const icebreakerSpec={wind:.675, end:1.15, armorStart:.075, armorEnd:.45, range:285, height:74,
+  damage:25, push:550, launch:405, breaker:true};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -73,7 +77,13 @@ const heroes = [
     special:'Второй такт', skill:'Отпусти молнию и нажми ещё раз на вспышке. Второй удар достаёт дальше. От обоих спасает блок.' },
   { id:'veya', portrait:'p18', sheet:'f18', ability:'hourglass', aiRange:hourglassSpec.range,
     name:'Вея', title:'Хранительница часов', color:'#cb94ff', speed:321, power:1,
-    special:'Пески времени', skill:'Блок защищает от метки. Если она появилась, ударь Вею за 1,35 с или сделай рывок в миг взрыва.' }
+    special:'Пески времени', skill:'Блок защищает от метки. Если она появилась, ударь Вею за 1,35 с или сделай рывок в миг взрыва.' },
+  { id:'siv', portrait:'p19', sheet:'f19', ability:'harpoon', aiRange:harpoonSpec.reach+harpoonSpec.radius,
+    name:'Сив', title:'Охотница фьордов', color:'#54f1ff', speed:351, power:1,
+    special:'Гарпун', skill:'Подтяни врага издали и сразу бей быстрым ударом. Трос можно перепрыгнуть, заблокировать или парировать.' },
+  { id:'ulf', portrait:'p20', sheet:'f20', ability:'icebreaker', aiRange:icebreakerSpec.range,
+    name:'Ульф', title:'Северный волк', color:'#ff994b', speed:295, power:1,
+    special:'Ледокол', skill:'Пока сияет броня, один обычный удар ранит Ульфа, но не собьёт замах. Ударь дважды или перепрыгни раскол.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -169,13 +179,25 @@ const sandsLevels=[
     hint:'Дай Вее поставить метку и сразу бей.',
     goal:'Сними метку ударом',report:m=>'Снятые метки · '+m.stats[0].cleanses,earned:m=>m.stats[0].cleanses>0}
 ];
+const northLevels=[
+  {id:'tow',title:'На крючке',player:'siv',enemy:'magn',stage:'fjord',startGap:595,
+    hint:'Брось гарпун издали, когда Магн откроется.',
+    goal:'Подтяни Магна',report:m=>'Захваты · '+m.stats[0].harpoons,earned:m=>m.stats[0].harpoons>0},
+  {id:'cleave',title:'Раскол',player:'ulf',enemy:'bast',stage:'wolfhall',startGap:215,
+    hint:'Подойди и пробей блок Баста секирой.',
+    goal:'Попади Ледоколом',report:m=>'Расколы · '+m.stats[0].icebreakers,earned:m=>m.stats[0].icebreakers>0},
+  {id:'haul',title:'Короткий трос',player:'siv',enemy:'ulf',stage:'fjord',startGap:610,
+    hint:'После броска удерживай быстрый удар.',
+    goal:'Сразу продолжи ударом',report:m=>'Продолжения · '+m.stats[0].hookHits,earned:m=>m.stats[0].hookHits>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
   {id:'masks',title:'Бал масок',short:'Маски',stages:maskLevels},
   {id:'sky',title:'Осколки неба',short:'Небо',stages:skyLevels},
   {id:'ember',title:'Пепел и цветы',short:'Пепел',stages:emberLevels},
-  {id:'sands',title:'Пески времени',short:'Пески',stages:sandsLevels}
+  {id:'sands',title:'Пески времени',short:'Пески',stages:sandsLevels},
+  {id:'north',title:'Зов севера',short:'Север',stages:northLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},

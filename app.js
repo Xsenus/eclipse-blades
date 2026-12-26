@@ -675,6 +675,11 @@ let combatPads=[];
 function updatePadCues(pad,i) {
   const p=match.f[i];
   const rooted=p.rootTime>0;
+  const follow=p.hookTime>moves.light.wind && (p.action==='special' || p.action==='idle' || p.action==='walk');
+  if (follow!==pad.follow) {
+    pad.el.classList.toggle('reeled',follow);
+    pad.follow=follow;
+  }
   const beat=p.tempoReady?1:p.tempoQueued && !p.struck?2:0;
   if (beat!==pad.beat) {
     pad.special.classList.toggle('repeat',beat===1);
@@ -1257,8 +1262,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    const repeat=step.goal==='power' && match.f[0].hero.ability==='tempo';
-    const text=repeat?'Нажми ещё раз на ×2':step.text;
+    const powers={tempo:'Нажми ещё раз на ×2',harpoon:'Подтяни соперника гарпуном',icebreaker:'Попади Ледоколом'};
+    const text=step.goal==='power' ? powers[match.f[0].hero.ability]||step.text:step.text;
     lesson.innerHTML=`<b>${index+1}/${lessons.length}</b>${keys}<span>${text}</span>`;
     if (lesson.dataset.goal==='parry' && step.goal==='power') {
       panel('challenge','Парирование',`<p>Точно в цель! Сможешь отразить три удара из пяти?</p>
