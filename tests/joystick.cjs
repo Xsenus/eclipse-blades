@@ -103,6 +103,8 @@ const {chromium}=require('playwright');
     await touch('touchMove',left);
     await p.waitForFunction(()=>inputs[0].left && inputs[0].right);
     await touch('touchCancel');
+    // CDP may acknowledge cancellation before both pointercancel handlers ran.
+    await p.waitForFunction(()=>!fingers.size);
     assert.ok(await p.evaluate(()=>inputs[0].right && taps[0].right && !taps[0].left));
     await p.keyboard.up('KeyD');
     await released();

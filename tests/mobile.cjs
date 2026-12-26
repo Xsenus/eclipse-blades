@@ -181,6 +181,8 @@ const { chromium } = require('playwright');
     await page.waitForFunction(()=>fingers.size===2 && [...fingers.values()].some(pair=>pair[1]==='right'));
     assert.ok(await page.evaluate(()=>inputs[0].left && taps[0].left),'second finger still holds left');
     await touch('touchCancel');
+    // CDP may acknowledge cancellation before both pointercancel handlers ran.
+    await page.waitForFunction(()=>!fingers.size);
     assert.ok(await page.evaluate(()=>inputs[0].right && taps[0].right && !taps[0].left),'keyboard still holds right');
     await page.keyboard.up('KeyD');
     await page.evaluate(()=>{match.freeze=0;});

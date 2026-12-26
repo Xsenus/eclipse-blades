@@ -1,5 +1,6 @@
 'use strict';
-// Upgrade an installed Sky build using the actual manifests of both releases.
+// Upgrade an installed build using the actual manifests of both releases.
+// Use FROM_EMBER=1 to exercise the next release in the same harness.
 // Requires Git history. The server only serves resources listed by the game.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -8,15 +9,16 @@ const http=require('node:http');
 const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),prefix='/eclipse-blades/';
-const previous='33f582c80bafb4b573dcf82e6f11fcc4058a8526';
+const fromEmber=process.env.FROM_EMBER==='1';
+const previous=fromEmber?'1fd1d463efae687d31ff3f8fc2385d8f79283830':'33f582c80bafb4b573dcf82e6f11fcc4058a8526';
 const before=file=>execFileSync('git',['show',previous+':'+file],{cwd:root,maxBuffer:16*1024*1024});
 const after=file=>fs.readFileSync(path.join(root,file));
-const sky=JSON.parse(before('offline.json')),ember=JSON.parse(after('offline.json'));
-const prior=new Map(sky.files.map(f=>[f.url,f.hash]));
-const changes=ember.files.filter(f=>prior.get(f.url)!==f.hash);
+const previousPack=JSON.parse(before('offline.json')),currentPack=JSON.parse(after('offline.json'));
+const prior=new Map(previousPack.files.map(f=>[f.url,f.hash]));
+const changes=currentPack.files.filter(f=>prior.get(f.url)!==f.hash);
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.ttf':'font/ttf',
   '.webp':'image/webp','.mp3':'audio/mpeg','.png':'image/png','.webmanifest':'application/manifest+json','.json':'application/json'};
-let revision=sky,online=true;
+let revision=previousPack,online=true;
 const downloads=[];
 const server=http.createServer((req,res)=>{
   if (!online) return req.socket.destroy();
@@ -25,7 +27,7 @@ const server=http.createServer((req,res)=>{
   if (!url.pathname.startsWith(prefix) || !['offline.json','offline-sw.js'].includes(file)
     && !revision.files.some(f=>f.url===file)) return res.writeHead(404).end();
   if (url.searchParams.has('offline-pack')) downloads.push(file);
-  const body=revision===sky ? before(file):after(file);
+  const body=revision===previousPack ? before(file):after(file);
   res.writeHead(200,{'Content-Type':types[path.extname(file)],'Cache-Control':'no-store'});
   res.end(body);
 });
@@ -46,20 +48,22 @@ const server=http.createServer((req,res)=>{
       await p.locator('.packBody').filter({hasText:'Игра сохранена'}).waitFor();
     };
     await p.goto('http://127.0.0.1:'+server.address().port+prefix);
-    await p.evaluate(()=>{
-      save.storm={spark:2,flight:2,glass:1};
-      save.trialRoute='sky';
+    const selected=fromEmber?'ember':'sky';
+    const progress=fromEmber?{flight:2,kiln:2,graft:1}:{spark:2,flight:2,glass:1};
+    await p.evaluate(({selected,progress})=>{
+      save.storm=progress;
+      save.trialRoute=selected;
       save.padStick=true;
       persist();
-    });
+    },{selected,progress});
     await install('сохранить');
     await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
-    assert.equal(downloads.length,sky.files.length);
+    assert.equal(downloads.length,previousPack.files.length);
     downloads.length=0;
-    revision=ember;
+    revision=currentPack;
     await p.reload();
     await p.waitForSelector('html.packUpdate');
-    assert.equal(await p.evaluate(()=>heroes.length),15);
+    assert.equal(await p.evaluate(()=>heroes.length),fromEmber?17:15);
     assert.deepEqual(downloads,[]);
     await install('обновить');
     assert.deepEqual(downloads.sort(),changes.map(f=>f.url).sort());
@@ -68,14 +72,14 @@ const server=http.createServer((req,res)=>{
     await p.context().setOffline(true);
     await p.reload();
     await tap('storm');
-    assert.deepEqual(await p.evaluate(()=>[route.id,save.storm,save.padStick]),['sky',{spark:2,flight:2,glass:1},true]);
-    await tap('route:ember');
+    assert.deepEqual(await p.evaluate(()=>[route.id,save.storm,save.padStick]),[selected,progress,true]);
+    await tap(fromEmber?'route:sands':'route:ember');
     await tap('trial:0');
     await p.waitForFunction(()=>view==='fight' && match.clock>0);
-    assert.deepEqual(await p.evaluate(()=>[match.f[0].hero.id,arenas[match.arena].id,ready(art.f15),ready(art.a15)]),
-      ['magn','caldera',true,true]);
+    assert.deepEqual(await p.evaluate(()=>[match.f[0].hero.id,arenas[match.arena].id,ready(art[match.f[0].hero.sheet]),ready(art[arenas[match.arena].art])]),
+      fromEmber?['zar','sungate',true,true]:['magn','caldera',true,true]);
     assert.deepEqual(errors,[]);
-    console.log('Sky → Ember, old stars, joystick and offline fight OK.',
+    console.log(selected+' → current, old stars, joystick and offline fight OK.',
       downloads.length,'updated files,',changes.reduce((sum,file)=>sum+file.bytes,0),'bytes');
   } finally {
     await b.close();

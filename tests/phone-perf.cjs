@@ -1,6 +1,6 @@
 'use strict';
 // node tests/phone-perf.cjs [pairs=3] [report.json]
-// PHONE_BASELINE=33f582c STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
+// PHONE_BASELINE=1fd1d46 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
 // PHONE_CONTROL=844 or 390 repeats just the paired arena at that screen width.
 // Without the variable, compare 98a8a4f to the working tree as before.
 // Same-origin in-memory snapshots. No running game server or checkout switch required.
@@ -54,7 +54,9 @@ const scenes={
   clouds:{pair:'astra/echo',gap:600,damage:25},
   prism:{pair:'echo/astra',gap:400,damage:23},
   caldera:{pair:'magn/iva',gap:300,damage:32,hold:true},
-  grove:{pair:'iva/magn',gap:600,damage:15}
+  grove:{pair:'iva/magn',gap:600,damage:15},
+  sungate:{pair:'zar/veya',gap:250,damage:30},
+  clocktower:{pair:'veya/zar',gap:400,damage:28}
 };
 async function measure(browser,key,viewport,stage='roofs') {
   const page=await browser.newPage({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:2});
@@ -122,6 +124,7 @@ async function measure(browser,key,viewport,stage='roofs') {
       };
       const end=match.clock+2;
       while (match.clock+1e-6<end) {
+        if (stage==='sungate' && match.f[0].tempoReady) taps[0].special=true;
         if (dialog || performance.now()-start>12000) throw Error('Match interrupted');
         await frame();
       }

@@ -13,7 +13,8 @@ const {chromium}=require('playwright');
     const events=['geyserWind','geyserBurst','aegisWind','aegisCatch','aegisWave','sunburst',
       'fanWind','fanOpen','fanFinish','ridgeWind','ridgeLaunch','ridgeBreak',
       'diveLift','diveTurn','diveLand','phantomStep','phantomSplit','phantomStrike','dodge',
-      'hammerWind','hammerHeat','hammerSlam','hammerBurst','thornDraw','thornLoose','thornBind'];
+      'hammerWind','hammerHeat','hammerSlam','hammerBurst','thornDraw','thornLoose','thornBind',
+      'tempoWind','tempoCut','tempoCue','tempoFinish','sandWind','sandCast','sandMark','sandBurst','sandCleanse'];
     const result=await page.evaluate(async names=>{
       const rate=48000;
       const bytes=await (await fetch('assets/battle.mp3')).arrayBuffer();
@@ -22,7 +23,7 @@ const {chromium}=require('playwright');
       save.music=0; // Only the offline mix should play the battle track.
 
       async function render(timeline,{fx=100,mute=false,cut=false,music=false,local=false}={}) {
-        const duration=music?2.4:.8;
+        const duration=music?3:.8;
         audio=new OfflineAudioContext(2,Math.round(rate*duration),rate);
         mixer=createMixer(audio,local);
         // Reuse identical white noise for both volume settings.
@@ -89,7 +90,7 @@ const {chromium}=require('playwright');
       const muted=await render([[0,names]],{mute:true});
       const zero=await render([[0,names]],{fx:0});
       const fights=[];
-      for (const [hero,reply,hold=0] of [['neri',{}],['bast',{}],['bast',{heavy:true}],['rin',{}],['golem',{}],['astra',{}],['echo',{}],['magn',{}],['magn',{},36],['iva',{}]]) {
+      for (const [hero,reply,hold=0] of [['neri',{}],['bast',{}],['bast',{heavy:true}],['rin',{}],['golem',{}],['astra',{}],['echo',{}],['magn',{}],['magn',{},36],['iva',{}],['zar',{}],['veya',{}],['veya',{light:true}]]) {
         const timeline=new Map();
         let tick=0;
         const m=new Match('versus',[heroIndex(hero),0],0,1,name=>{
@@ -100,8 +101,13 @@ const {chromium}=require('playwright');
         m.intro=0;
         m.f[0].energy=60;
         m.f[1].x=m.f[0].x+170;
-        m.f[1].hp=hero==='rin'?25:10;
-        for (;tick<120 && !m.outro;tick++) m.step(1/120,[tick<=hold?{special:true}:{},tick?{}:reply]);
+        m.f[1].hp=({rin:25,zar:30,veya:28})[hero]||10;
+        const cleanse=hero==='veya' && reply.light;
+        if (cleanse) m.f[0].hp=6;
+        for (;tick<240 && !m.outro;tick++) {
+          const press=tick<=hold || (hero==='zar' && tick===76);
+          m.step(1/120,[press?{special:true}:{},cleanse?(tick>=80?reply:{}):tick?{}:reply]);
+        }
         const web=await render(timeline,{music:true});
         const local=await render(timeline,{music:true,local:true});
         fights.push({events:Array.from(timeline.values()).flat(),web:web.peak,local:local.peak});
