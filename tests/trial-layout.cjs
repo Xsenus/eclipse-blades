@@ -11,7 +11,8 @@ const assert=require('node:assert/strict');
     await p.evaluate(()=>activate('storm'));
     for (const [width,height,left=0,top=0,bottom=0] of [
       [320,568,0,44,34],[568,320,47,0,21],[375,667,0,44,34],[390,844,0,54,34],
-      [844,390,47,0,21],[740,360],[915,412,36],[1024,768],[1280,720],[1440,900],[1536,864],[1740,980],[1920,1080],[1580,890],[2160,1080]
+      [470,846,0,44,34],[520,920,0,44,34],[844,390,47,0,21],[740,360],[915,412,36],
+      [1024,768],[1280,720],[1440,900],[1536,864],[1740,980],[1920,1080],[1580,890],[2160,1080]
     ]) {
       await c.send('Emulation.setSafeAreaInsetsOverride',{insets:{top,left,right:left,bottom}});
       await p.setViewportSize({width,height});
@@ -32,6 +33,11 @@ const assert=require('node:assert/strict');
               const strip=tab.getBoundingClientRect();
               if (button.getAttribute('aria-pressed')==='true' && (box.left<strip.left-1 || box.right>strip.right+1))
                 bad.push([route.id,button.innerText,'active selection off screen']);
+              // A long label can enlarge the active tab and push its neighbour
+              // past the edge. Allow subpixel rounding, but no partial tiles.
+              const visible=Math.min(box.right,strip.right)-Math.max(box.left,strip.left);
+              if (visible>1 && visible<box.width-1)
+                bad.push([route.id,button.innerText,'partial tab',visible,box.width]);
               if (box.width<44 || box.height<44) bad.push([route.id,'touch target']);
             }
             if (button.scrollHeight>button.clientHeight+1 || button.scrollWidth>button.clientWidth+1 ||
