@@ -702,6 +702,8 @@ function updateBanner() {
 }
 // Use simulation time for the ring and restrictions, even in 30 FPS mode.
 let combatPads=[];
+// One tick to start the quick strike, then whole ticks until contact.
+const quickContact=(1+Math.ceil(moves.light.wind*120))/120;
 function queueCue(pad,queued) {
   if (pad.queued===queued) return;
   if (pad.queued) pad.el.querySelector('.'+pad.queued).classList.remove('queued');
@@ -714,7 +716,7 @@ function updatePadCues(pad,i) {
   const rooted=p.rootTime>0;
   // A short reel may finish while Siv is still recovering. Show the prompt
   // only when a single tap will register at the selected buffer length.
-  const follow=p.hookTime>moves.light.wind && (p.action==='idle' || p.action==='walk' ||
+  const follow=p.hookTime>quickContact+1e-9 && (p.action==='idle' || p.action==='walk' ||
     (attackFor(p)===harpoonSpec && bufferOpen(harpoonSpec,attackTime(p,harpoonSpec))));
   if (follow!==pad.follow) {
     pad.el.classList.toggle('reeled',follow);

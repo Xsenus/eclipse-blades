@@ -219,6 +219,21 @@ const assert=require('node:assert/strict');
           press('light');steps(50);
           check(match.stats[0].hookHits===hits+1,'Tap the first highlighted frame '+ms);
 
+          // The last lit tick must still leave time for the attack to land.
+          for (const ticks of [16,15]) {
+            setup();
+            const [hook,opponent]=match.f;
+            hook.hero=heroes[heroIndex('siv')];
+            opponent.x=hook.x+600;
+            match.startAttack(hook,'special');
+            for (let i=0;i<180 && (!hook.hookTime || hook.hookTime>(ticks+.5)/120);i++) steps(1);
+            updatePadCues(combatPads[0],0);
+            check(document.querySelector('.pad0').classList.contains('reeled')===(ticks===16),'Prompt end '+ticks);
+            const previous=match.stats[0].hookHits;
+            press('light');steps(20);
+            check(match.stats[0].hookHits===previous+Number(ticks===16),'Last link tick '+ticks);
+          }
+
           setup();
           const caster=match.f[0];
           caster.hero=heroes[heroIndex('siv')];
