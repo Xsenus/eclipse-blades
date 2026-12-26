@@ -232,7 +232,8 @@ class Match {
       o.shield=.24;
       this.effect('sparks',o,'#c4fbff',contact);
       this.sound('parry');
-      this.freeze=.09;
+      // Simultaneous impacts share the longest pause, regardless of player order.
+      this.freeze=Math.max(this.freeze,.09);
       return 'parry';
     }
     if (blocking && !attack.breaker) {
@@ -287,7 +288,7 @@ class Match {
     this.effect('sparks',o,p.hero.color,o.x+o.dir*32);
     this.effects.push({type:'damage',x:o.x,y:o.y+193,color:p.hero.color,age:0,damage});
     this.shake=damage>=15 ? 13:6;
-    this.freeze=damage>=15 ? .085:.05;
+    this.freeze=Math.max(this.freeze,damage>=15 ? .085:.05);
     this.sound(damage>=15 ? 'crash':'hit');
   }
   // Prepare the cast against the original target. No movement or damage yet.

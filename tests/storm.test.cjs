@@ -183,6 +183,26 @@ test('В зеркальной дуэли Райки сталкиваются, д
   }
 });
 
+test('При одновременном парировании и попадании серпов пауза одинакова для обеих сторон',()=>{
+  for (const side of [0,1]) {
+    const m=duel([lumi,lumi],600);
+    m.f.forEach(p=>p.energy=100);
+    step(m,1,special,special);
+    step(m,93);
+    step(m,14,side ? {}:guard,side ? guard:{});
+    const victim=m.f[1-side];
+    assert.equal(m.stats[side].parries,1);
+    assert.equal(m.f[side].hp,100);
+    assert.equal(victim.hp,88);
+    assert.equal(m.freeze,.09);
+    const x=victim.x;
+    step(m,11);
+    assert.equal(victim.x,x);
+    step(m);
+    assert.notEqual(victim.x,x);
+  }
+});
+
 test('Девятый урок ждёт попадания. Манекен блокирует тесак и отходит от Люми',()=>{
   for (const id of [raik,lumi]) {
     const m=duel([id,0],150,'training');
