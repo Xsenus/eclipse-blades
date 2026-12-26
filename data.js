@@ -651,6 +651,21 @@ const signalLevels=[
     hint:'Жми молнию. На золотом ×2 нажми ещё раз.',
     goal:'Попади центром луча',report:m=>'Точно в центр · '+m.stats[0].lensCores,earned:m=>m.stats[0].lensCores>0}
 ];
+// Each escort starts with a specific signal. Only the subsequent light
+// hits advance the convoy. A new round resets both parts together.
+const convoyLevels=[
+  {id:'flare',title:'Сигнал с берега',player:'finn',enemy:'tar',stage:'lighthouse',startGap:840,
+    trigger:'lenses',required:1,call:'Попади лучом',goal:'Луч → 1 быстрый удар',
+    hint:'Жми молнию один раз. После луча зажми удар.'},
+  {id:'broadside',title:'Залп с борта',player:'kess',enemy:'shen',stage:'lantern',startGap:690,
+    trigger:'bounces',required:2,call:'Ядро с отскоком',goal:'Отскок → 2 удара',
+    hint:'Жми молнию издали. Затем зажми быстрый удар.'},
+  {id:'channel',title:'Вход в гавань',player:'finn',enemy:'atlas',stage:'lighthouse',startGap:360,
+    trigger:'lensCores',required:3,call:'Попади в центр',goal:'Центр луча → 3 удара',
+    hint:'Жми молнию, повтори на ×2 и зажми удар.'}
+].map(t=>({...t,openingCast:true,
+  earned:m=>m.stats[0].escorts>=t.required,
+  report:m=>m.stats[0][t.trigger]?'Быстрые удары · '+m.stats[0].escorts+' / '+t.required:t.call}));
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
@@ -677,7 +692,8 @@ const trialRoutes=[
   {id:'kitchen',title:'Битва поваров',short:'Вок',stages:kitchenLevels},
   {id:'prism',title:'Сердце кристалла',short:'Кристалл',stages:prismLevels},
   {id:'bloom',title:'Сад великанов',short:'Сад',stages:bloomLevels},
-  {id:'signal',title:'Последний маяк',short:'Маяк',stages:signalLevels}
+  {id:'signal',title:'Последний маяк',short:'Маяк',stages:signalLevels},
+  {id:'convoy',title:'Ночной конвой',short:'Конвой',stages:convoyLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},

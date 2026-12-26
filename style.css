@@ -205,6 +205,43 @@ input{accent-color:var(--sun)}
   @container (height < 92px){.trialGoal p{display:none}}
   @container (height < 32px){.trialGoal span{display:none}}
 }
+/* The escort signal passes from the special to the light button. */
+.trialGoal.convoy{pointer-events:none}
+.trialGoal.convoy span{display:flex;align-items:center;gap:.45em;font-family:Russo,Arial,sans-serif;color:#ffd082}
+.trialGoal.convoy.delivered span{color:#83ffdc}
+.trialGoal.convoy.delivered svg{fill:currentColor}
+.convoyTrack{display:none}
+@media(max-aspect-ratio:9/10) {
+  @container (min-height:125px) {
+    .convoyTrack{
+      display:flex;position:relative;align-items:flex-end;justify-content:space-between;
+      width:min(75%,285px);height:35px;margin:0 0 6px;color:#83ffdc;
+      background:linear-gradient(to right,#83ffdc var(--sail),#6787a8 var(--sail)) 0 100%/100% 2px no-repeat
+    }
+    .convoyTrack::before{content:''}
+    .convoyTrack i{
+      width:8px;height:8px;transform:rotate(45deg);margin:0 -4px -3px;
+      background:#0a192b;border:1px solid #acc8df
+    }
+    .convoyTrack .lit{background:currentColor;border-color:white;box-shadow:0 0 8px #43ffcc}
+    .convoyTrack svg{
+      position:absolute;left:var(--sail);bottom:6px;width:34px;height:27px;
+      transform:translateX(-50%);transition:left .24s ease-out
+    }
+  }
+}
+#pads .escort .light:not(.held,.queued){
+  color:#fff;border:2px solid #ffda81;box-shadow:0 0 0 3px #291b15,0 0 16px #ffba47cc,inset 0 0 12px #ffb94999
+}
+@media(aspect-ratio > 9/10) {
+  .trialGoal.convoy{
+    position:absolute;top:max(23%,calc(13% + 48px));display:flex;align-items:center;
+    padding:.36em .78em;background:#061528ed;border:1px solid #ffcf7990;
+    border-radius:1.4em;font-size:clamp(12px,1.65vw,20px);white-space:nowrap
+  }
+  .trialGoal.convoy.delivered{border-color:#83ffdc}
+  .trialGoal.convoy p{display:none}
+}
 /* Short, replayable phone challenges */
 .storm #screen{
   padding:max(2.8dvh,env(safe-area-inset-top)) max(4vw,env(safe-area-inset-right)) max(3.2dvh,env(safe-area-inset-bottom)) max(4vw,env(safe-area-inset-left));

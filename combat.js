@@ -451,7 +451,7 @@ class Match {
         flocks:0,drained:0,rocks:0,directRocks:0,bunnies:0,longHops:0,springs:0,tips:0,
         peppers:0,hotPeppers:0,woks:0,wokBreaks:0,
         prisms:0,prismReturns:0,doublePrisms:0,shells:0,fastShells:0,
-        pollens:0,manualPollens:0,pollenCores:0,antlers:0,lenses:0,lensCores:0}));
+        pollens:0,manualPollens:0,pollenCores:0,antlers:0,lenses:0,lensCores:0,escorts:0}));
     }
     this.freeze=0;
     this.shake=0;
@@ -1564,6 +1564,11 @@ class Match {
       if (o.buffer==='dash' || o.buffer==='jump' || (o.buffer==='special' && rootedSpecial(o))) o.buffer='';
       this.effect('thornBind',o,p.hero.color,o.x,0,p.thorn.dir);
       this.sound('thornBind');
+    }
+    const trial=this.trial;
+    if (!p.side && trial?.trigger && stats[trial.trigger] && stats.escorts<trial.required &&
+        (attack===moves.light || attack===moves.second || attack===moves.third)) {
+      stats.escorts++;
     }
     stats.best=Math.max(stats.best,p.chain);
     if (p.side===0 && attack!==tempoSpec && attack!==stompSpec && attack!==harpoonSpec) {

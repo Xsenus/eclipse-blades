@@ -1730,7 +1730,33 @@ function queueCue(pad,queued,heading=0) {
   if (queued) pad.el.querySelector('.'+queued).classList.add('queued');
   pad.queued=queued;
 }
+function updateConvoy(pad) {
+  const t=match.trial,stats=match.stats[0];
+  const n=stats[t.trigger]?stats.escorts:-1;
+  if (pad.escorts===n) return;
+  pad.escorts=n;
+  const goal=$('.trialGoal'),done=n===t.required;
+  if (!goal.classList.contains('convoy')) {
+    goal.classList.add('convoy');
+    const track=document.createElement('div');
+    track.className='convoyTrack';
+    track.setAttribute('aria-hidden','true');
+    track.innerHTML='<svg viewBox="0 0 36 28" fill="currentColor"><path d="M1 20L34 18L27 25H8Z M16 1H18V19H16Z M14 5V17H4Z M20 3L31 16H20Z"/></svg>';
+    for(let i=0;i<=t.required;i++) track.append(document.createElement('i'));
+    goal.prepend(track);
+  }
+  const track=goal.querySelector('.convoyTrack');
+  track.style.setProperty('--sail',((n+1)/(t.required+1)*100)+'%');
+  for(let i=1;i<track.children.length;i++) track.children[i].classList.toggle('lit',i<=n+1);
+  goal.classList.toggle('delivered',done);
+  pad.el.classList.toggle('escort',n>=0 && !done);
+  goal.querySelector('span').innerHTML=icon('star')+(done?'Конвой прошёл':
+    n<0?t.call:'Быстрый удар · '+n+'/'+t.required);
+  goal.querySelector('p').textContent=done?'Победи, чтобы получить звезду.':
+    n<0?t.hint:'Зажми подсвеченную кнопку удара.';
+}
 function updatePadCues(pad,i) {
+  if (!i && match.trial?.trigger) updateConvoy(pad);
   const p=match.f[i];
   const opening=i===0 && canPrimeSpecial() && !inputs[0].block && !cancelledOpening;
   if (pad.opening!==opening) {
