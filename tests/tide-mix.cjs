@@ -29,7 +29,9 @@ const {chromium}=require('playwright');
       'railWind','railAim','railShot','railHit','railCrit',
       'grappleWind','grappleReach','grappleCatch','grappleLift','grappleSlam',
       'wyrmWind','wyrmFirst','wyrmSecond','wyrmThird','wyrmHit',
-      'roarWind','roarGuard','roarCatch','roarWave','roarBoost','roarHit'];
+      'roarWind','roarGuard','roarCatch','roarWave','roarBoost','roarHit',
+      'drawWind','drawReady','drawShot','drawGold','drawHit',
+      'ramWind','ramRush','ramReady','ramHit','ramBreak'];
     const result=await page.evaluate(async names=>{
       const rate=48000;
       const bytes=await (await fetch('assets/battle.mp3')).arrayBuffer();
@@ -111,7 +113,9 @@ const {chromium}=require('playwright');
         ['yara',{}],['tar',{}],['tar',{special:true}],
         ['mari',{}],['mari',{},0,'manual'],['kai',{}],['kai',{},0,'far'],
         ['vega',{}],['vega',{},0,'far'],['atlas',{block:true}],
-        ['lin',{},0,0],['lin',{},0,1],['lin',{},0,2],['shen',{}],['shen',{light:true}]]) {
+        ['lin',{},0,0],['lin',{},0,1],['lin',{},0,2],['shen',{}],['shen',{light:true}],
+        ['jess',{}],['jess',{},38,'edge'],['jess',{},47,'gold'],['jess',{},90],
+        ['hank',{}],['hank',{block:true},0,'edge'],['hank',{block:true}]]) {
         const reflectionGap=hero==='brig' && variant;
         const manual=variant==='manual',far=variant==='far';
         const timeline=new Map();
@@ -120,7 +124,8 @@ const {chromium}=require('playwright');
         // mine under a stationary opponent so the discharge and KO overlap.
         const rival={kira:'tai',lyra:'golem',ruta:'bron',bron:'lyra',goro:'ruta',kess:'aya',brig:reflectionGap?'kess':'goro',
           yara:'brig',tar:reply.special?'yara':'kess',mari:manual?'kai':'tar',kai:'yara',
-          vega:far?'atlas':'golem',atlas:'mari',lin:variant===2?'atlas':'golem',shen:'tar'}[hero];
+          vega:far?'atlas':'golem',atlas:'mari',lin:variant===2?'atlas':'golem',shen:'tar',
+          jess:'golem',hank:reply.block?'atlas':'tar'}[hero];
         const opponent=rival?heroIndex(rival):0;
         const m=new Match('versus',[heroIndex(hero),opponent],0,1,name=>{
           if (!timeline.has(tick)) timeline.set(tick,[]);
@@ -135,12 +140,14 @@ const {chromium}=require('playwright');
         if (hero==='bron') m.f[0].x=850;
         const gap={siv:600,kira:640,volt:240,lyra:620,felix:240,ruta:795,bron:200,
           aya:150,goro:560,kess:710,brig:reflectionGap||195,yara:320,tar:reply.special?525:220,mari:manual?235:620,kai:far?370:275,
-          vega:far?940:610,atlas:210,lin:[350,505,870][variant],shen:reply.light?180:210};
+          vega:far?940:610,atlas:210,lin:[350,505,870][variant],shen:reply.light?180:210,
+          jess:580,hank:variant==='edge'?480:reply.block?730:210};
         if (hero==='vega' || hero==='lin') m.f[0].x=640-gap[hero]/2;
         m.f[1].x=m.f[0].x+(gap[hero]||170);
         m.f[1].hp=({rin:25,zar:30,veya:28,siv:22,ulf:25,kira:23,volt:22,lyra:24,felix:23,ruta:25,bron:27,aya:30,goro:28,kess:25,brig:reflectionGap?28:24,
           yara:23,tar:reply.special?29:21,mari:manual?22:24,kai:far?12:27,vega:far?15:26,atlas:25,
-          lin:[16,21,27][variant],shen:reply.light?29:21})[hero]||10;
+          lin:[16,21,27][variant],shen:reply.light?29:21,
+          jess:variant?27:16,hank:reply.block?27:18})[hero]||10;
         const cleanse=hero==='veya' && reply.light;
         if (cleanse) m.f[0].hp=6;
         for (;tick<240 && !m.outro;tick++) {
@@ -196,6 +203,21 @@ const {chromium}=require('playwright');
           if (caught!==!!reply.light || !waves?.includes(caught?'roarBoost':'roarWave') ||
               waves.includes(caught?'roarWave':'roarBoost'))
             throw Error('Expected exactly one roar variant on impact');
+        }
+        // A tap bypasses the cue, a timed release earns the gold report,
+        // and holding through the window must fire a single ordinary shot.
+        if (hero==='jess' || hero==='hank') {
+          const expected=hero==='jess'
+            ? ['drawWind',...(hold?['drawReady']:[]),variant?'drawGold':'drawShot','drawHit']
+            : ['ramWind','ramRush',...(reply.block?['ramReady','ramBreak']:['ramHit'])];
+          const played=[...timeline.values()].flat().filter(name=>/^(draw|ram)/.test(name));
+          const last=timeline.get(tick-1);
+          // Include the worst overlap: charge cue, impact and KO on one tick.
+          const ready=hero==='jess'?'drawReady':'ramReady';
+          if (played.join()!==expected.join() || !last?.includes(expected.at(-1)) ||
+              last.includes(ready)!==(variant==='edge') || !last.includes('finish') ||
+              (hero==='jess' && !last.includes(expected.at(-2))))
+            throw Error('Unexpected '+hero+' finishing sounds: '+played.join());
         }
         const web=await render(timeline,{music:true});
         const local=await render(timeline,{music:true,local:true});

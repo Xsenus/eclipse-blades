@@ -120,6 +120,80 @@ function sound(name) {
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
       break;
+    case 'drawWind':
+      // A ratcheting cylinder, then the hammer locking into place.
+      tone('noise',680,2310,.167,.204,0,-.17,.042);
+      for (const [t,f] of [[0,1020],[.045,1490],[.118,730]]) {
+        tone('noise',5940,1260,.052,.239,t,0,.002);
+        tone('triangle',f,f*.64,.069,.153,t,0,.003);
+      }
+      tone('sine',2490,2440,.146,.082,.119,.22,.003);
+      break;
+    case 'drawReady':
+      // One bright spur ring, audible before the shortest golden release.
+      tone('sine',1880,1840,.204,.166,0,0,.003);
+      tone('sine',3090,3000,.173,.108,.003,-.18,.003);
+      tone('sine',4510,4370,.098,.053,.002,.22,.003);
+      tone('noise',6260,2900,.058,.149,0,0,.002);
+      break;
+    case 'drawShot':
+    case 'drawGold':
+      // A dry crack, a short pressure wave and slapback from the canyon.
+      tone('noise',7770,1170,.103,.406,0,0,.002);
+      tone('noise',2140,179,.212,.329,.004,-.18,.004);
+      tone('triangle',431,101,.119,.151,.003,0,.003);
+      tone('sine',161,46,.237,.199,.009,0,.006);
+      tone('noise',2470,324,.219,.211,.112,.39,.009);
+      if (name==='drawGold') {
+        // Extra report and a spinning casing, even on a miss.
+        tone('noise',4950,750,.148,.268,.052,-.42,.004);
+        tone('sine',2550,1910,.246,.141,.131,.35,.003);
+        tone('sine',3720,3430,.127,.101,.214,.21,.004);
+      }
+      break;
+    case 'drawHit':
+      // Leave the first transient for the shot and the standard hit.
+      tone('triangle',2550,427,.241,.175,.036,.47,.004);
+      tone('noise',5920,1740,.123,.232,.016,-.21,.003);
+      tone('sine',1302,620,.213,.122,.065,.47,.006);
+      break;
+    case 'ramWind':
+      // Hoof scraping the dirt under a short nasal snort.
+      tone('noise',840,2850,.217,.327,0,-.21,.012);
+      tone('noise',1140,354,.245,.276,.047,0,.065);
+      tone('triangle',248,134,.196,.184,.039,0,.039);
+      tone('triangle',267,146,.178,.129,.046,0,.043);
+      break;
+    case 'ramRush':
+      // Stagger the hoofbeats and shorten the stride as the bull accelerates.
+      for (const [t,pan] of [[0,-.26],[.052,.22],[.163,-.22],[.201,.26]]) {
+        tone('triangle',341,113,.105,.224,t,pan,.003);
+        tone('noise',2910,426,.09,.255,t,pan,.003);
+      }
+      tone('noise',432,2140,.269,.237,0,0,.12);
+      break;
+    case 'ramReady':
+      // A rising bellow identifies the guard-breaking charge.
+      tone('triangle',109,291,.258,.184,0,0,.014);
+      tone('triangle',118,308,.244,.133,.006,0,.019);
+      tone('triangle',368,817,.193,.131,0,0,.012);
+      tone('noise',361,1950,.251,.249,.008,-.23,.044);
+      tone('noise',2540,740,.141,.238,.073,.21,.023);
+      break;
+    case 'ramHit':
+    case 'ramBreak':
+      // A hollow thump underneath the normal impact. The long run-up
+      // adds the crack of timber followed by fragments on both sides.
+      tone('triangle',568,106,.217,.191,.017,0,.004);
+      tone('noise',1680,314,.236,.314,.028,-.22,.006);
+      tone('sine',142,47,.242,.178,.044,0,.012);
+      if (name==='ramBreak') {
+        for (const [t,pan,f] of [[.048,.34,1180],[.109,-.48,790],[.18,.47,640]]) {
+          tone('noise',4830,626,.143,.235,t,pan,.002);
+          tone('triangle',f,f*.43,.109,.127,t,pan,.003);
+        }
+      }
+      break;
     case 'wyrmWind':
       // A jade seal rattles, followed by a flame drawing breath.
       for (const [delay,pan] of [[0,-.28],[.038,.25]]) {
