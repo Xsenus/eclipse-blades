@@ -1,10 +1,11 @@
 'use strict';
 // node tests/phone-perf.cjs [pairs=3] [report.json]
-// PHONE_BASELINE=5e295d0 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
+// PHONE_BASELINE=94e652c STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
 // PHONE_CONTROL=844 or 390 repeats the paired arena at just that screen width.
 // Set PHONE_COMPARE=canopy to compare Yara's dive in two revisions with the Hunt release.
-// Add PHONE_STAGE=bamboo,palace to include only those specials alongside the control pairs.
+// Add PHONE_STAGE=canyon,saloon to include only those specials alongside the control pairs.
 // PHONE_SLOW=1 limits the network for the fight launch only, after browsing the menus.
+// PHONE_LIGHT=1 compares automatic and light graphics on HEAD for the same arena.
 // Without PHONE_BASELINE, compare 98a8a4f to the working tree as before.
 // Same-origin in-memory snapshots. No running game server or checkout switch required.
 const {chromium}=require('playwright');
@@ -23,6 +24,8 @@ const compareHead=Boolean(process.env.PHONE_BASELINE);
 const dwell=Number(process.env.STAGE_HOLD_MS||0);
 assert.ok(Number.isFinite(dwell)&&dwell>=0);
 const slow=process.env.PHONE_SLOW==='1';
+const light=process.env.PHONE_LIGHT==='1';
+if (light) assert.equal(baseline,head,'Use PHONE_BASELINE=HEAD to isolate light graphics');
 const control=Number(process.env.PHONE_CONTROL||0);
 const sizes=[[390,844],[844,390]].filter(([w])=>!control || w===control);
 assert.ok([0,390,844].includes(control),'Expected PHONE_CONTROL=390 or 844');
@@ -80,7 +83,9 @@ const scenes={
   launch:{pair:'vega/golem',gap:610,damage:26},
   lunar:{pair:'atlas/tar',gap:210,damage:25},
   bamboo:{pair:'lin/atlas',gap:870,damage:27},
-  palace:{pair:'shen/tar',gap:210,damage:21}
+  palace:{pair:'shen/tar',gap:210,damage:21},
+  canyon:{pair:'jess/golem',gap:580,damage:16},
+  saloon:{pair:'hank/atlas',gap:730,damage:27}
 };
 const comparison=process.env.PHONE_COMPARE||'roofs';
 assert.ok(Object.hasOwn(scenes,comparison),'Unknown comparison arena');
@@ -102,7 +107,8 @@ async function measure(browser,key,viewport,stage='roofs') {
         offline:false,latency:140,downloadThroughput:900000,uploadThroughput:300000,connectionType:'cellular3g'
       }));
     }
-    const sample=await page.evaluate(async ({stage,dwell,pair,gap,counter,volley,hold,slow})=>{
+    const sample=await page.evaluate(async ({stage,dwell,pair,gap,counter,volley,hold,slow,lite})=>{
+      if (lite) save.lightGraphics=true;
       const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
       const ready=async()=>{
         await document.fonts.ready;
@@ -183,6 +189,8 @@ async function measure(browser,key,viewport,stage='roofs') {
       if (stage==='cenote' && (match.stats[0].pounces!==1 || match.stats[0].swats!==1 || match.f[0].hp!==100)) throw Error('Missed intercept');
       if (stage==='reef' && match.stats[0].autoPearls!==1) throw Error('Missed distant pearl');
       if (stage==='abyss' && match.stats[0].surges!==1) throw Error('Missed advancing thrust or wave');
+      if (stage==='canyon' && match.stats[0].draws!==1) throw Error('Missed quick shot');
+      if (stage==='saloon' && match.stats[0].bullRushes!==1) throw Error('Missed long charge');
       if (stage==='bamboo' && match.stats[0].spires!==1) throw Error('Missed third pillar');
       if (stage==='palace' && match.stats[0].roars!==1) throw Error('Missed roar');
       if (stage==='launch' && match.stats[0].bullseyes!==1) throw Error('Missed charged shot');
@@ -195,7 +203,8 @@ async function measure(browser,key,viewport,stage='roofs') {
       return {nextFrame,menuMs,menuArtBytes,previewArtBytes,readyMs,first,draws,spacing:frames.slice(1).map((t,i)=>t-frames[i]),writes,
         requests:requests.length,bytes:requests.reduce((sum,r)=>sum+r.transferSize,0),
         width:canvas.width,height:canvas.height,damage:100-match.f[1].hp};
-    },{stage,dwell,slow,...scenes[stage]});
+    },{stage,dwell,slow,lite:light && key==='after',...scenes[stage]});
+    if (light && key==='after') assert.ok(sample.width<=960 && sample.width*sample.height<=960*541);
     assert.deepEqual(errors,[]);
     assert.ok(sample.damage>0 && sample.spacing.length>2);
     return sample;
@@ -224,7 +233,7 @@ function summary(rows) {
   let browser;
   try {
     browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'});
-    const meta={baseline,head,compareHead,dirty:git('status','--porcelain').toString(),chromium:browser.version(),pairs,dwell,control,comparison,focusStage,slow,dpr:2};
+    const meta={baseline,head,compareHead,dirty:git('status','--porcelain').toString(),chromium:browser.version(),pairs,dwell,control,comparison,focusStage,slow,light,dpr:2};
     const rows={},stats={};
     for (const [width,height] of sizes) {
       for (let i=0;i<pairs;i++) for (const key of (i%2?['after','before']:['before','after'])) {

@@ -125,6 +125,8 @@ const sheetImage=hero=>battleImage(hero.sheet);
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  jess:[[110,86],[109,87],[111,85],[116,61],[114,82],[130,70],[128,132],[116,32],[73,19],[91,144],[123,90],[105,89],[117,81],[97,144],[131,66],[134,71],[55,99],[113,44],[143,55],[119,37]],
+  hank:[[112,90],[115,86],[121,85],[116,58],[111,73],[126,62],[125,134],[109,25],[69,26],[74,142],[124,86],[103,84],[110,69],[76,141],[125,49],[137,61],[124,138],[41,83],[121,121],[128,31]],
   lin:[[112,83],[111,82],[119,83],[115,58],[80,61],[128,67],[127,130],[113,27],[78,20],[90,141],[126,87],[106,87],[57,101],[95,141],[127,64],[19,69],[106,64],[107,18],[100,142],[126,53]],
   shen:[[108,85],[110,84],[117,83],[109,57],[75,48],[129,55],[125,132],[102,16],[63,15],[79,141],[130,83],[96,80],[51,97],[78,140],[128,60],[15,65],[122,79],[84,40],[125,85],[134,52]],
   vega:[[108,82],[108,84],[116,85],[114,57],[77,61],[131,67],[130,128],[113,28],[78,20],[89,142],[125,89],[107,88],[56,101],[97,141],[51,107],[21,72],[109,60],[121,62],[132,49],[111,17]],
@@ -183,6 +185,14 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if (p.hero.ability==='draw') {
+        const wind=p.draw?.wind??drawSpec.wind;
+        return [n<.1?16:n<.2?17:n<wind+.06?18:19,0];
+      }
+      if (p.hero.ability==='ram') {
+        if (p.struck) return [19,0];
+        return [n+1e-9<ramSpec.start?16:17+(Math.floor((n-ramSpec.start+1e-9)/.09)%2),0];
+      }
       if (p.hero.ability==='wyrm') {
         if (n+1e-9<.15) return [16,-1.1-n*3];
         if (n+1e-9<wyrmSpec.wind) return [17,-1.8+(n-.15)*3.2];
@@ -1760,6 +1770,115 @@ function templeImpact({type,dir,seed},u,c) {
     line(dx*radius,dy*radius,dx*(radius+18),dy*(radius+18),4,i%2?c:'#ffffd0');
   }
 }
+// The ring above Jess stays visible when the thumb covers the lightning key.
+// The gold sector and progress marker use the same clock as releaseDraw.
+const badgeStar=new Path2D('M0 -25L7 -9L24 -8L11 4L15 21L0 12L-15 21L-11 4L-24 -8L-7 -9Z');
+function drawSight(p,o,c) {
+  const gold=drawReady(p);
+  const color=gold?'#ffe264':c;
+  const d=(o.x-p.x)*p.dir;
+  ctx.save();ctx.translate(p.x,floorY-drawSpec.y);
+  if (d>130) {
+    ctx.setLineDash([12,11]);
+    const stop=p.dir*Math.min(d,drawSpec.range);
+    line(p.dir*108,-19,stop,0,4,'#271531');
+    line(p.dir*108,-19,stop,0,2,color);
+    ctx.setLineDash([]);
+    if (d<=drawSpec.range && o.y<=drawSpec.height) {
+      ctx.save();ctx.translate(stop,0);
+      const r=gold?25:40-p.time*13;
+      ctx.lineWidth=4;ctx.strokeStyle=color;
+      ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.stroke();
+      for (let i=0;i<4;i++) {line(r-9,0,r+13,0,4,'#fff7cb');ctx.rotate(TAU/4);}
+      ctx.restore();
+    }
+  }
+  if (!p.draw.released) {
+    ctx.translate(clamp(p.x,52,1228)-p.x,-154);
+    const phi=t=>-TAU/4+TAU*t/drawSpec.auto;
+    const arc=(r,a,b,w,col)=>{
+      ctx.beginPath();ctx.arc(0,0,r,a,b);ctx.strokeStyle=col;ctx.lineWidth=w;ctx.stroke();
+    };
+    if (gold) glow(0,0,80,'#ffd636cf');
+    ctx.beginPath();ctx.arc(0,0,43,0,TAU);ctx.fillStyle='#171222e6';ctx.fill();
+    arc(34,0,TAU,7,'#695044');
+    arc(34,phi(drawSpec.open),phi(drawSpec.close),10,'#ffd428');
+    ctx.fillStyle=gold?'#ffed8c':'#cc9f67';ctx.fill(badgeStar);
+    ctx.save();ctx.rotate(phi(p.time));
+    line(24,0,45,0,10,'#311c14');line(24,0,45,0,6,'#fff');
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function ramTrack(p,c) {
+  const r=p.ram;
+  const end=ramSpec.advance+ramSpec.range,mark=ramSpec.boostAt+ramSpec.range;
+  const edge=Math.min(end,p.dir>0?1210-r.startX:r.startX-70);
+  const surge=r.boosted?'#ffe271':c;
+  ctx.save();ctx.translate(r.startX,floorY+8);ctx.scale(p.dir,1);
+  ctx.lineCap='round';
+  line(0,0,edge,0,18,'#071c31c7');
+  line(0,0,Math.min(edge,mark),0,5,c);
+  if (edge>=mark) {
+    line(mark,0,edge,0,6,'#ffce60');
+    for (let x=mark;x<edge-15;x+=48) {
+      line(x,-12,x+12,0,5,'#ffe4a2');line(x,12,x+12,0,5,'#ffe4a2');
+    }
+  }
+  const front=Math.min(edge,r.travel+ramSpec.range);
+  line(front,6,front,-ramSpec.height,4,surge);
+  ctx.translate(r.travel,0);
+  if (p.time>=ramSpec.start) {
+    for(let i=0;i<9;i++) {
+      const y=-15-i*20,dx=(r.travel+i*29)%125;
+      line(-36-dx,y,-90-dx-i%4*23,y+3,3+i%4,surge+'b4');
+    }
+    ctx.beginPath();ctx.ellipse(18,-88,107,90,-.19,-1.12,1.37);
+    ctx.lineWidth=r.boosted?13:5;ctx.strokeStyle=surge;ctx.stroke();
+    ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke();
+  }
+  ctx.restore();
+}
+function westImpact(effect,u,c) {
+  const {type,dir,seed}=effect;
+  ctx.scale(dir,1);
+  if (type==='drawShot' || type==='drawGold') {
+    const gold=type==='drawGold',tip=drawSpec.range;
+    const tint=gold?'#ffcf35':c;
+    ctx.globalAlpha*=Math.max(0,1-u*1.9);
+    line(105,-22,tip,6,gold?26:14,tint+'7c');
+    line(105,-22,tip,6,gold?10:5,'#fff9db');
+    ctx.translate(108,-22);glow(0,0,95,'#ffab27');
+    ctx.beginPath();ctx.moveTo(-8,0);ctx.lineTo(51,-36);ctx.lineTo(40,-10);
+    ctx.lineTo(167,0);ctx.lineTo(40,10);ctx.lineTo(51,36);ctx.closePath();
+    ctx.fillStyle='#fff4bb';ctx.fill();
+    if (gold) for (let i=0;i<4;i++) {
+      ctx.translate(68,0);ctx.strokeStyle='#fff092';ctx.lineWidth=4;
+      ctx.beginPath();ctx.ellipse(0,0,13,29+i*8,0,0,TAU);ctx.stroke();
+    }
+    return;
+  }
+  const sand=type==='ramRush' || type==='ramReady';
+  const heavy=type==='ramBreak' || type==='ramReady';
+  const start=type.endsWith('Wind') || type==='drawReady';
+  if (start) {
+    if(type==='drawReady') ctx.translate(105,-22);
+    ctx.globalAlpha*=Math.max(0,1-u*2.5);
+  }
+  const col=heavy?'#ffec83':c;
+  glow(0,0,heavy?138:74,col+'cd');
+  for(let i=0;i<(heavy?18:10);i++) {
+    const a=seed+i*2.4,x=Math.cos(a),y=Math.sin(a);
+    const size=(start?28:61)+14*(i%6);
+    const r=start?size*(1-u*2):20+size*u;
+    const h=sand?-Math.abs(y):y;
+    line(x*r,h*r,x*(r+26),h*(r+26),i%4+2,i%2?col:'#fff6d2');
+  }
+  if (type==='drawHit' || type==='ramBreak') {
+    ctx.rotate(u*1.2);ctx.scale(1+u*2,1+u*2);
+    ctx.strokeStyle='#ffffca';ctx.lineWidth=3;ctx.stroke(badgeStar);
+  }
+}
 // Vega folds the bayonet under the rail while sighting. Local origin is the trigger.
 const railBody=new Path2D('M-32 -7L-37 -14H-11L-7 -19H23L27 -13H53L60 -8H74V-2H55L50 4H22L16 0H-12L-20 -5L-31 1Z');
 const railBlade=new Path2D('M35 4L64 3L93 -3L77 7L47 12Z');
@@ -2531,6 +2650,12 @@ function blade(p,frame,angle,color) {
     ctx.restore();
   }
   ctx.lineCap='round';
+  if (p.hero.ability==='draw' || p.hero.ability==='ram') {
+    if (frame===18 && drawReady(p)) glow(0,0,36,'#ffeb81eb');
+    if (frame<16 && attackFor(p)) glow(0,0,24,color+'c9');
+    ctx.restore();
+    return;
+  }
   if (p.hero.ability==='wyrm' || p.hero.ability==='roar') {
     templeWeapon(p,frame,color);
     ctx.restore();
@@ -2666,8 +2791,41 @@ function clipHitFlash() {
   ctx.clip(box);
   ctx.setTransform(m);
 }
-const mirrorTint=p=>['recall','grapple','roar'].includes(p.hero.ability)?'#77d9ff':'#ff6845';
+const mirrorTint=p=>['recall','grapple','roar','draw'].includes(p.hero.ability)?'#77d9ff':'#ff6845';
 const matchTint=(p,match)=>p.side && match.ids[0]===match.ids[1]?mirrorTint(p):p.hero.color;
+// A slow device may simulate the entire 200 ms dash between two paints.
+// Preserve its actual path until the next paint without delaying the match.
+const unseenDashes=new WeakMap();
+function rememberDash(p) {
+  if (p.time===0) unseenDashes.set(p,{x:p.x,y:p.y,end:p.x,top:p.y,dir:p.heading});
+  else {
+    const trace=unseenDashes.get(p);
+    if (trace) {trace.end=p.x;trace.top=p.y;}
+  }
+}
+function showMissedDash(p,clock,color) {
+  const trace=unseenDashes.get(p);
+  if (!trace) return;
+  if (p.action==='dash' || reduceWharfMotion.matches || (trace.end-trace.x)*trace.dir<32) {
+    unseenDashes.delete(p);
+    return;
+  }
+  trace.shown??=clock;
+  const fade=1-(clock-trace.shown)/.14;
+  if (fade<=0) {
+    unseenDashes.delete(p);
+    return;
+  }
+  ctx.save();
+  ctx.globalAlpha=.66*fade;
+  ctx.lineCap='round';
+  for (let n=0;n<5;n++) {
+    const y=floorY-40-n*26;
+    const inset=(n-2)**2*9;
+    line(trace.x+trace.dir*inset,y-trace.y,trace.end-trace.dir*(30+inset),y-trace.top,6-n%2*3,n===2?'#fff':color);
+  }
+  ctx.restore();
+}
 function fighterArt(p,t,mirror) {
   const color=mirror ? mirrorTint(p):p.hero.color;
   const sheet=sheetImage(p.hero);
@@ -2705,7 +2863,7 @@ function fighterArt(p,t,mirror) {
   } else if (p.action==='hurt') ctx.rotate(-.12*Math.sin(Math.min(1,p.time/.24)*Math.PI));
   if (p.wheel && frame>=17) wheelFlight(p,color);
   else if (p.piston || p.action==='dash' ||
-      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar'].includes(p.hero.ability))) {
+      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram'].includes(p.hero.ability))) {
     glow(0,-78,123,color+'77');
     for (let i=1;i<=3;i++) {
       ctx.globalAlpha=.21/i;
@@ -2840,6 +2998,8 @@ function particles(effect) {
   ctx.globalAlpha=1-u;
   if (type.startsWith('tempo') || type.startsWith('sand')) {
     sandsEffect(effect,u,color);
+  } else if (type.startsWith('draw') || type.startsWith('ram')) {
+    westImpact(effect,u,color);
   } else if (type.startsWith('wyrm') || type.startsWith('roar')) {
     templeImpact(effect,u,color);
   } else if (type.startsWith('rail') || type.startsWith('grapple')) {
@@ -3472,6 +3632,40 @@ const orbitShip=new Path2D('M-42 -4 L-51 -16 L-40 -16 L-17 -5 L1 -8 L30 -4 L49 2
 const moonRock=new Path2D('M-9 -14 L4 -15 L14 -5 L11 8 L-4 13 L-12 6 L-14 -4Z');
 // Wind carries bamboo leaves over the water and lanterns above the palace.
 const bambooLeaf=new Path2D('M-22 0Q-2 -11 22 0Q-4 8 -22 0Z');
+// Keep dust, cards and lamp light behind the combat layer.
+const tumble=new Path2D('M-24 -7Q15 -29 21 4Q-6 36 -23 -1Q-14 -29 16 -18Q29 -5 6 20Q-32 19 -16 -13L15 12M-18 6L14 -10M-10 19L3 -22M-8 -14L23 5M-20 -15Q-32 31 16 13L-17 -8M9 24L-7 -22');
+function westWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  ctx.save();ctx.translate(-dx,0);
+  if (stage==='canyon') {
+    ctx.globalAlpha=.58+.08*Math.sin(t);
+    stageLight(196,175,126,'#ffc475b4');
+    ctx.globalAlpha=.68;
+    for (let i=0;i<30;i+=sceneryStep(i)) {
+      const x=(i*379+t*(88+i%4*43))%1580-152;
+      const y=343+i*127%248+Math.sin(i+t)*21;
+      line(x,y,x+6+i%5*3,y-1,1+i%3,'#ffe8a3ba');
+    }
+    const x=(t*184+410)%2310-223;
+    const h=Math.abs(Math.sin(t*4.1));
+    ctx.translate(x,559-h*33);ctx.rotate(t*6.3);
+    ctx.strokeStyle='#6d3418';ctx.lineWidth=3;ctx.stroke(tumble);
+  } else {
+    ctx.globalAlpha=.53+.09*Math.cos(t*4);
+    for (const x of [44,312,969,1228]) stageLight(x,x<100||x>1130?78:123,90,'#ffad4ab3');
+    ctx.globalAlpha=.78;
+    for (let i=0;i<8;i+=sceneryStep(i)) {
+      const x=125+i*389%1020+24*Math.sin(t+i);
+      const y=(i*261+t*(65+i%3*21))%850-267;
+      ctx.save();ctx.translate(x,y);ctx.rotate(.8*Math.sin(t*2+i));
+      ctx.scale(.43*Math.cos(3*t+i),.43);
+      ctx.fillStyle='#f8dfb1';ctx.fillRect(-15,-21,30,42);
+      ctx.rotate(Math.PI/4);ctx.fillStyle=i%2?'#cf2727':'#231833';ctx.fillRect(-7,-7,14,14);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
 function templeWeather(stage,t,dx) {
   if (reduceWharfMotion.matches) return;
   ctx.save();ctx.translate(-dx,0);
@@ -3832,6 +4026,7 @@ function neonWeather(stage,t,dx) {
   ctx.restore();
 }
 function weather(stage,t,dx) {
+  if (stage==='canyon' || stage==='saloon') return westWeather(stage,t,dx);
   if (stage==='bamboo' || stage==='palace') return templeWeather(stage,t,dx);
   if (stage==='launch' || stage==='lunar') return orbitWeather(stage,t,dx);
   if (stage==='reef' || stage==='abyss') return depthsWeather(stage,t,dx);
@@ -4158,7 +4353,7 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
   return {left,zoom:1280/width};
 }
 // Source Y where the far edge of the playable floor begins in each panorama.
-const boardEdges={bamboo:450,palace:446,launch:476,lunar:476,reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
+const boardEdges={canyon:386,saloon:353,bamboo:450,palace:446,launch:476,lunar:476,reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
 function paintPanorama(g,stage,bg,dx) {
   if (boardEdges[stage.id]) {
     const edge=boardEdges[stage.id];
@@ -4299,6 +4494,9 @@ function drawMatch(match,shake,portrait=false) {
   ctx.restore();
   for (const p of match.f) {
     const tint=matchTint(p,match);
+    showMissedDash(p,match.clock,tint);
+    if (p.draw && !p.struck) drawSight(p,match.f[1-p.side],tint);
+    if (p.ram && !p.struck) ramTrack(p,tint);
     if (p.wyrm) pillarTell(p.wyrm,tint);
     if (p.action==='special' && p.hero.ability==='roar' && !p.struck) lionTell(p,tint);
     if (targeting(p)) railSight(p,match.f[1-p.side],tint);
