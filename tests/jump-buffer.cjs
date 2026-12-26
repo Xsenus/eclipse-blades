@@ -1,14 +1,15 @@
 'use strict';
 // GAME_URL=http://127.0.0.1:4173/ node tests/jump-buffer.cjs
 const assert=require('node:assert/strict');
-const {chromium}=require('playwright');
+const {chromium,webkit}=require('playwright');
+const useWebKit=process.env.WEBKIT==='1';
 const {join}=require('node:path');
 
 (async()=>{
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'});
+  const browser=useWebKit?await webkit.launch():await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'});
   try {
     const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2});
-    const cdp=await p.context().newCDPSession(p),errors=[];
+    const cdp=useWebKit?null:await p.context().newCDPSession(p),errors=[];
     p.on('pageerror',error=>errors.push(error.message));
     const sizes=[
       [320,568,{top:44,bottom:34}],[568,320,{left:47,right:47,bottom:21}],
@@ -16,7 +17,7 @@ const {join}=require('node:path');
     ];
     const frames=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
     const resize=async([width,height,insets])=>{
-      await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets});
+      if (cdp) await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets});
       await p.setViewportSize({width,height});
       await frames();
     };
@@ -110,50 +111,96 @@ const {join}=require('node:path');
       assert.deepEqual(await check(),takeoff);
       assert.deepEqual(await check(125),idle);
     }
+    // Reject a jump that's too early without dropping a buffered air attack.
+    const early=await p.evaluate(()=>{
+      const a=descend(32);
+      save.attackBuffer=190;
+      match.set(a,'air');a.struck=true;a.time=moves.air.end-.12;
+      press('light');advance(1);
+      if (a.buffer!=='light') throw Error('Air attack missing before jump tap');
+      press('jump');
+      const pending=[a.buffer,!!a.nextJump];
+      advance(15);
+      save.attackBuffer=0;
+      return [...pending,a.action];
+    });
+    const slides=[];
+    if (cdp) {
+      // Re-entering the arrow releases a virtual key, not the touch.
+      for (const end of ['touchEnd','touchCancel']) {
+        await p.evaluate(()=>prepare('heavy',.13));
+        const arrow=await finger('right');
+        await touch('touchStart',arrow);
+        await touch('touchMove',await finger('jump'));
+        assert.deepEqual(await check(),{...queued,action:'heavy'});
+        await touch('touchMove',arrow);
+        const afterSlide=await check();
+        await touch(end);
+        const result=await check(14);
+        slides.push([afterSlide.queued,afterSlide.cue,result.jumped]);
+      }
+    }
+    assert.deepEqual({early,slides},{early:['light',false,'air'],
+      slides:cdp?[[true,true,true],[true,true,false]]:[]});
+    console.log('Early jump preserves air attack and slide back preserves queued jump');
     await p.evaluate(()=>prepare('heavy',.13));
     await pad('jump').tap();
     assert.deepEqual(await check(14),{...queued,action:'heavy'});
     assert.deepEqual(await check(2),takeoff);
-    await p.evaluate(()=>descend(16));
-    await touch('touchStart',await finger('jump'));
-    await touch('touchCancel');
-    assert.deepEqual(await check(16),idle,'Pointer cancelled before the next simulation tick');
+    // WebKit has taps, but Playwright only exposes separate touch-down,
+    // hold, swipe, cancellation and safe area overrides through Chromium CDP.
+    if (cdp) {
+      await p.evaluate(()=>descend(16));
+      await touch('touchStart',await finger('jump'));
+      await touch('touchCancel');
+      assert.deepEqual(await check(16),idle,'Pointer cancelled before the next simulation tick');
+    }
     await p.evaluate(()=>descend(19));
-    await touch('touchStart',await finger('jump'));
+    if (cdp) await touch('touchStart',await finger('jump'));
+    else await pad('jump').tap();
     assert.deepEqual(await check(19),idle,'Too early by one tick');
-    await touch('touchEnd');
-    await touch('touchStart',await finger('jump'));
-    assert.deepEqual(await check(),takeoff);
-    assert.deepEqual(await check(220),idle,'A hold must never repeat');
-    await touch('touchEnd');
-    console.log('Safe areas, 150 ms landing boundary, feedback and held jump OK');
-
+    if (cdp) {
+      await touch('touchEnd');
+      await touch('touchStart',await finger('jump'));
+      assert.deepEqual(await check(),takeoff);
+      assert.deepEqual(await check(220),idle,'A hold must never repeat');
+      await touch('touchEnd');
+      console.log('Safe areas, 150 ms landing boundary, feedback and held jump OK');
+    }
     for (const why of ['block','cancel','damage','pause','rotate']) {
+      if (why==='cancel' && !cdp) continue;
       await p.evaluate(()=>descend(16));
       const jump=await finger('jump');
-      await touch('touchStart',jump);
+      if (cdp) await touch('touchStart',jump);
+      else await pad('jump').tap();
       assert.deepEqual(await check(),queued);
-      if (why==='block') await touch('touchStart',jump,await finger('block',2));
-      await touch(why==='cancel'?'touchCancel':'touchEnd');
+      if (why==='block') {
+        if (cdp) await touch('touchStart',jump,await finger('block',2));
+        else await pad('block').tap();
+      }
+      if (cdp) await touch(why==='cancel'?'touchCancel':'touchEnd');
       if (why==='damage') await p.evaluate(()=>match.hit(match.f[1],match.f[0],moves.light));
       if (why==='pause') {await tap('pause');await tap('close');}
       if (why==='rotate') await resize(sizes[2]);
       assert.deepEqual(await check(48),idle,why);
     }
-    await tap('pause');await tap('settings');
-    for(const name of ['padStick','padMirror','padGestures','padFloating']) await option(name).tap();
-    await p.locator('.settings .bar.gold').tap();await p.locator('.pause .bar.gold').tap();
-    const center=await finger('joystick'),r=await pad('joystick').boundingBox();
-    const up={...center,y:center.y-r.height*.8};
-    assert.ok(center.x>p.viewportSize().width/2);
-    for (const end of ['touchCancel','touchEnd']) {
-      await p.evaluate(()=>descend(16));
-      await touch('touchStart',center);await touch('touchMove',up);
-      assert.deepEqual(await check(4),queued);
-      await touch(end);
-      assert.deepEqual(await check(12),end==='touchCancel'?idle:takeoff);
+    console.log('Jump taps, layout, landing boundary, block, damage, pause and rotation OK');
+    if (cdp) {
+      await tap('pause');await tap('settings');
+      for(const name of ['padStick','padMirror','padGestures','padFloating']) await option(name).tap();
+      await p.locator('.settings .bar.gold').tap();await p.locator('.pause .bar.gold').tap();
+      const center=await finger('joystick'),r=await pad('joystick').boundingBox();
+      const up={...center,y:center.y-r.height*.8};
+      assert.ok(center.x>p.viewportSize().width/2);
+      for (const end of ['touchCancel','touchEnd']) {
+        await p.evaluate(()=>descend(16));
+        await touch('touchStart',center);await touch('touchMove',up);
+        assert.deepEqual(await check(4),queued);
+        await touch(end);
+        assert.deepEqual(await check(12),end==='touchCancel'?idle:takeoff);
+      }
+      console.log('Pointer cancellation, multitouch and mirrored floating stick OK');
     }
-    console.log('Shield, pointer cancellation, damage, pause, rotation and mirrored floating stick OK');
 
     const count=await p.evaluate(()=>{
       const verify=(ok,msg)=>{if (!ok) throw Error(msg);};

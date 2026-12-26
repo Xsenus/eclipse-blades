@@ -1,5 +1,20 @@
 'use strict';
 
+const fallGravity=2090;
+// Predict a descending fighter with the same position-first integration as
+// Match.control. A held frame (hitstop) spends no active simulation steps.
+function landsWithin(p,steps,dt) {
+  if (!p.y) return true;
+  if (p.vy>=0) return false;
+  let {y,vy}=p;
+  for (let i=0;i<steps;i++) {
+    y+=vy*dt;
+    if (y<=0) return true;
+    vy-=fallGravity*dt;
+  }
+  return false;
+}
+
 const moves = {
   light:  { wind:.115, end:.325, range:228, damage:8, push:130 },
   second: { wind:.12, end:.34, range:236, damage:9, push:150 },
@@ -2125,7 +2140,7 @@ class Match {
     else if (p.wheel) this.turnWheel(p,targetX,dt);
     else {
       p.y=Math.max(0,p.y+p.vy*dt);
-      p.vy=p.y>0 ? p.vy-2090*dt:0;
+      p.vy=p.y>0 ? p.vy-fallGravity*dt:0;
     }
     const direction=p.rootTime ? 0:Number(!!input.right)-Number(!!input.left);
     p.retreating=direction*p.dir<0;

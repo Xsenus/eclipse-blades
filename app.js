@@ -1780,7 +1780,7 @@ function moveStick(event) {
     }
     return;
   }
-  if (keys.includes('jump') || keys.includes('dash')) releaseControl([0,keys.pop()],true,event.pointerId);
+  if (keys.includes('jump') || keys.includes('dash')) releaseControl([0,keys.pop()],true);
   steerStick(keys,intent.x);
 }
 function stickDirection(dead,held,x) {
@@ -1959,18 +1959,17 @@ game.addEventListener('pointermove',event=>{
     return;
   }
   if (action!=='left' && action!=='right') return;
-  if (pair[2]) releaseControl([pair[0],pair.pop()],true,event.pointerId);
+  if (pair[2]) releaseControl([pair[0],pair.pop()],true);
   if (action===pair[1]) return;
   switchFinger(event.pointerId,pair,action);
 });
-function releaseControl([side,...keys],discardTap,pointerId) {
+function releaseControl([side,...keys],discardTap) {
   // keyState keeps an action held if another finger or a keyboard key owns it.
   for (const action of keys) {
     keyState(side,action,false);
     if (discardTap && !inputs[side][action]) {
       delete taps[side][action];
       const p=match.f[side];
-      if (action==='jump' && p.nextJump && p.nextJump.pointer===pointerId) p.nextJump=null;
       if (p.buffer===action && strikeKeys.includes(action)) p.buffer='';
     }
   }
@@ -1979,12 +1978,12 @@ function release(event) {
   const pair=fingers.get(event.pointerId);
   fingers.delete(event.pointerId);
   if (arrowTap?.id===event.pointerId) endArrowTap(event);
+  // Sliding back to movement releases a virtual key, not the queued command.
+  // Keep the original owner until that pointer ends or cancels.
   if (pair && match.f[0].nextJump?.pointer===event.pointerId) {
     if (event.type==='pointerup') match.f[0].nextJump.pointer=null;
     else match.f[0].nextJump=null;
   }
-  // Sliding back to movement releases the virtual dash key, not the command.
-  // Keep its owner through direction changes until that pointer ends or cancels.
   if (pair && match.f[0].dashPointer===event.pointerId) {
     if (event.type!=='pointerup') match.f[0].nextDash=0;
     match.f[0].dashPointer=null;
@@ -1999,7 +1998,7 @@ function release(event) {
     }
     resetStick();
   }
-  if (pair) releaseControl(pair,event.type!=='pointerup',event.pointerId);
+  if (pair) releaseControl(pair,event.type!=='pointerup');
 }
 game.addEventListener('lostpointercapture',release);
 game.addEventListener('pointerup',release);
@@ -2144,16 +2143,18 @@ function canQueueJump(p) {
     !inputs[0].block && !taps[0].block && p.action!=='hurt' && p.action!=='dash' &&
     (!p.nextJump || p.hp>=p.nextJump.hp);
 }
+const jumpBufferSteps=18;
 function requestJump(pointer) {
   const p=match.f[0],attack=attackFor(p);
-  if (!canQueueJump(p) || (p.y && p.vy>=0)) return;
+  // Leave a queued air strike or dash intact when landing is still too far away.
+  if (!canQueueJump(p) || !landsWithin(p,jumpBufferSteps,1/120)) return;
   if (attack) {
     const elapsed=attackTime(p,attack);
-    if (elapsed<attack.wind || attack.end-elapsed>.15+1e-9) return;
+    if (elapsed<attack.wind || attack.end-elapsed>jumpBufferSteps/120+1e-9) return;
   }
   p.buffer='';
   p.nextDash=0;
-  p.nextJump={pointer,hp:p.hp,ticks:18};
+  p.nextJump={pointer,hp:p.hp,ticks:jumpBufferSteps};
 }
 // An ordinary dash tap lives in Match.control for 190 ms during attacks but is
 // consumed immediately on cooldown. Opt-in solo input instead submits one tap
