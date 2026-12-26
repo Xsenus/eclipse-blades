@@ -1146,6 +1146,19 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 :is(.panel.pause:has([data-do=sparring]),.panel.exercises) .bar:not(.gold) svg{display:none}
 :is(.panel.pause:has([data-do=sparring]),.panel.exercises) .bar:not(.gold) span{margin:0}
 :is(.panel.pause:has([data-do=sparring]),.panel.exercises) .gold{grid-column:1/-1}
+.panel.pause:has([data-do=trainingSide]) .gold{
+  grid-column:auto;font-size:.96em;letter-spacing:.02em;padding:.35em;gap:.35em;
+}
+.panel.pause:has([data-do=trainingSide]) .gold span{margin:0}
+.panel.pause:has([data-do=trainingSide]) .gold svg:first-child{width:1.25em}
+.panel.pause:has([data-do=trainingSide]) .gold svg:last-child{display:none}
+.pause [data-do=trainingSide]{
+  flex-direction:column;gap:.12em;align-self:stretch;
+  border:1px solid #6fe1f5ab;border-radius:.42em;background:linear-gradient(120deg,#163c56,#0b1b32);
+}
+.pause [data-do=trainingSide] span{font:1em Russo,Arial,sans-serif;color:#9df6ff}
+.pause [data-do=trainingSide] small{font-size:max(11px,.8em);color:#bfdaef}
+.pause [data-do=trainingSide]:active{background:#225977}
 .sparModes,.sparRange{
   display:grid;gap:.55em;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));
 }

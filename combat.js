@@ -307,7 +307,7 @@ class Match {
     }
     if (this.practice) {
       this.f[0].energy=100;
-      this.f[1].x=705;
+      this.placeTraining();
       this.drillTime=0;
     }
     if (announce) this.sound('round');
@@ -374,6 +374,14 @@ class Match {
   get goal() {
     return this.practice ? this.drill || lessons[this.lesson]?.goal : null;
   }
+  // Mirror spawn points only. The player still owns slot 0 and the trainer slot 1.
+  placeTraining(playerX=340,trainerX=705) {
+    const [player,trainer]=this.f;
+    player.x=this.trainingRight ? 1280-playerX:playerX;
+    trainer.x=this.trainingRight ? 1280-trainerX:trainerX;
+    player.dir=this.trainingRight ? -1:1;
+    trainer.dir=-player.dir;
+  }
   startDrill(name,repeat=false) {
     this.reset(!repeat);
     this.lesson=lessons.length;
@@ -381,8 +389,8 @@ class Match {
     if (!repeat) this.tries=this.successes=0;
     this.feedback='';
     this.seriesStage=name==='series' ? 'wait':null;
-    if (this.seriesStage) this.f[0].x=565;
-    this.f[1].x=this.f[0].x+150;
+    const start=this.seriesStage ? 565:340;
+    this.placeTraining(start,start+150);
   }
   seriesResult(message,success=false) {
     this.tries++;
