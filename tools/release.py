@@ -32,7 +32,27 @@ def font(data):
     return target.getvalue()
 
 
-def package():
+def adapt_portal(script, platform):
+    if script.count("localStorage.") != 4:
+        raise ValueError("Review changed save-slot access")
+    script = script.replace("localStorage.", "portal.storage.")
+    sound = "const audible=unlocked && !document.hidden && !save.muted;"
+    if script.count(sound) != 1:
+        raise ValueError("Review audio and pause transitions")
+    script = script.replace(sound, """portal.gameplay(view==='fight' && !dialog && !match?.done);
+  const audible=unlocked && !document.hidden && !save.muted && !portal.suspended;""")
+    script = script.replace("if (document.hidden) pause();", "if (document.hidden || portal.suspended) pause();")
+    startup = source("tools/portal/save.js") + "\n" + source(f"tools/portal/{platform}.js")
+    return startup + "\nconst portal = await connectPortal();\n" + script + """
+portal.ready(hidden => {
+  if (hidden) blurGame();
+  game.inert = hidden;
+  syncMusic();
+});
+"""
+
+
+def package(platform="xsenplay", vk_bridge=None):
     html = source("index.html")
     scripts = re.findall(r'<script src="([\w-]+\.js)"></script>', html)
     if not scripts or scripts[-1] != "app.js" or scripts.count("offline.js") != 1:
@@ -47,6 +67,8 @@ def package():
     if script.count(relative) != 1:
         raise ValueError("Review the trial strip's background URL")
     script = script.replace(relative, """'url("'+new URL('assets/'+tile.dataset.scenery+'.webp',document.baseURI).href+'")'""")
+    if platform in {"yandex", "vk"}:
+        script = adapt_portal(script, platform)
     module = script.encode()
     subprocess.run(["node", "--input-type=module", "--check"], input=module, check=True)
     entry = asset("eclipse", module, "js")
@@ -62,6 +84,21 @@ def package():
     html = html.replace('href="style.css"', f'href="./{sheet}"')
     output = {"index.html": html.encode(), "manifest.webmanifest": source("manifest.webmanifest").encode(),
               entry: module, sheet: css}
+    if platform in {"yandex", "vk"}:
+        sdk = "/sdk.js"
+        if platform == "vk":
+            if not vk_bridge:
+                raise ValueError("Use --vk-bridge <path to installed @vkontakte/vk-bridge>")
+            import json
+            info = json.loads((vk_bridge / "package.json").read_text(encoding="utf8"))
+            if info.get("name") != "@vkontakte/vk-bridge" or info.get("version") != "3.1.0":
+                raise ValueError("Use @vkontakte/vk-bridge@3.1.0")
+            bridge = (vk_bridge / "dist/browser.min.js").read_bytes()
+            sdk = asset("vk-bridge", bridge, "js")
+            output[sdk] = bridge
+            output["assets/vk-license.txt"] = (vk_bridge / "LICENSE").read_bytes()
+        html = html.replace("</head>", f'  <script src="{sdk}"></script>\n</head>')
+        output["index.html"] = html.encode()
     for path in (ROOT / "assets").rglob("*"):
         if not path.is_file():
             continue
@@ -75,13 +112,15 @@ def package():
         else:
             raise ValueError("Unexpected asset: " + relative)
     for path in re.findall(r'(?:href|src)="(?:\./)?([^"]+)"', html):
+        if platform == "yandex" and path == "/sdk.js":
+            continue
         if path not in output:
             raise ValueError("Dangling relative URL: " + path)
     return output
 
 
-def build(destination):
-    files = package()
+def build(destination, platform, vk_bridge):
+    files = package(platform, vk_bridge)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(destination, "w") as archive:
         for name, payload in sorted(files.items()):
@@ -98,4 +137,7 @@ def build(destination):
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path, help="path to the output ZIP file")
-    build(parser.parse_args().destination)
+    parser.add_argument("--platform", choices=["xsenplay", "yandex", "vk", "android"], default="xsenplay")
+    parser.add_argument("--vk-bridge", type=Path)
+    args = parser.parse_args()
+    build(args.destination, args.platform, args.vk_bridge)
