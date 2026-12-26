@@ -124,6 +124,8 @@ const sheetImage=hero=>battleImage(hero.sheet);
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  ruta:[[103,82],[105,83],[117,84],[106,56],[72,54],[125,63],[130,124],[105,24],[71,19],[82,143],[128,89],[96,86],[55,102],[92,142],[42,104],[24,68],[40,94],[46,127],[124,126],[123,59]],
+  bron:[[41,83],[44,84],[34,74],[104,71],[61,55],[136,59],[128,114],[117,18],[69,16],[77,131],[60,79],[18,103],[36,101],[84,134],[22,100],[13,70],[112,19],[49,77],[130,60],[47,83]],
   lyra:[[104,84],[110,84],[119,83],[113,54],[77,57],[128,67],[129,126],[107,25],[73,21],[86,143],[130,87],[95,90],[58,103],[93,145],[41,103],[22,65],[30,90],[55,13],[101,112],[96,49]],
   felix:[[101,81],[100,82],[118,81],[110,53],[72,59],[128,61],[132,122],[108,20],[73,16],[90,141],[129,87],[97,88],[53,104],[93,144],[120,59],[24,67],[42,68],[117,19],[109,20],[121,107]],
   kira:[[107,82],[106,84],[118,81],[104,56],[75,57],[129,65],[130,124],[106,28],[76,25],[88,145],[131,89],[99,89],[59,104],[93,145],[44,105],[24,68],[51,91],[82,120],[140,123],[132,34]],
@@ -168,6 +170,12 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if (p.hero.ability==='gear' || p.hero.ability==='piston') {
+        const spec=p.hero.ability==='gear'?gearSpec:pistonSpec;
+        if (n<.145) return [16,0];
+        if (n+1e-9<spec.wind) return [17,0];
+        return n<spec.wind+.17?[18,0]:[19,0];
+      }
       if (p.hero.ability==='wheel') {
         if (n+1e-9<wheelSpec.start) return [16,-2.83];
         if (p.wheel) return [p.wheel.progress<.2?17:p.wheel.progress<.74?18:19,0];
@@ -1472,6 +1480,136 @@ function circusImpact(effect,u,color) {
     ctx.restore();
   }
 }
+// Teeth and the cut-outs share a single path, reused by the throw and the rolling gear.
+const flywheelPlate=new Path2D();
+for (let i=0;i<12;i++) {
+  for (const [offset,r] of [[0,30],[.14,36],[.55,36],[.7,30]]) {
+    const a=(i+offset)*TAU/12;
+    flywheelPlate.lineTo(r*Math.cos(a),r*Math.sin(a));
+  }
+}
+flywheelPlate.closePath();
+for (let i=0;i<6;i++) {
+  const a=i*TAU/6;
+  flywheelPlate.moveTo(19*Math.cos(a)+5.5,19*Math.sin(a));
+  flywheelPlate.arc(19*Math.cos(a),19*Math.sin(a),5.5,0,TAU);
+}
+const wrenchHead=new Path2D('M 31 -5 Q 40 -18 52 -11 L 42 -5 L 42 5 L 52 11 Q 40 18 31 5 Z');
+function steamWeapon(p,color,frame) {
+  if (p.hero.ability==='piston') {
+    // The piston housings are part of the sprite. Light follows the leading fist.
+    if (p.action==='special' || frame===5 || frame===7) {
+      glow(0,0,frame===18?36:21,color+'a6');
+      if (frame===17) {
+        ctx.strokeStyle='#e3feff';ctx.lineWidth=1.3;ctx.beginPath();
+        ctx.arc(0,0,23,0,TAU*clamp(p.time/pistonSpec.wind,0,1));ctx.stroke();
+      }
+    }
+    return;
+  }
+  if (frame>=16) {
+    if (frame<18) {
+      ctx.scale(.57,.57);
+      brassGear(color,false,p.time*14);
+    }
+    return;
+  }
+  // Open jaw, polished spine, inset dark channel and a leather grip.
+  line(-12,0,36,0,10,'#221521');
+  line(-12,0,35,0,7,'#e69944');
+  line(8,-2,33,-2,2,'#fff3bb');
+  line(10,1,29,1,2,'#79413b');
+  line(-9,0,3,0,7,'#552535');
+  ctx.lineJoin='round';ctx.lineWidth=3;ctx.strokeStyle='#281825';ctx.stroke(wrenchHead);
+  ctx.fillStyle='#ffc066';ctx.fill(wrenchHead);
+  line(34,-6,43,-11,2,'#fff6b5');
+  line(35,5,43,10,2,'#ae5832');
+}
+function brassGear(color,hot,angle) {
+  ctx.rotate(angle);
+  ctx.lineJoin='round';ctx.lineWidth=5;ctx.strokeStyle=hot?'#ff6131':'#311822';
+  ctx.stroke(flywheelPlate);
+  ctx.fillStyle=hot?'#fff493':'#ffba58';ctx.fill(flywheelPlate,'evenodd');
+  ctx.lineWidth=2;ctx.strokeStyle=hot?'#ffffff':'#fff4bb';ctx.stroke(flywheelPlate);
+  ctx.beginPath();ctx.arc(0,0,10,0,TAU);ctx.fillStyle='#452437';ctx.fill();
+  line(-7,0,7,0,8,hot?'#fff':color);
+}
+function rollingGear(g,color) {
+  const hot=g.boosted;
+  ctx.save();ctx.translate(g.x,floorY-36);ctx.scale(g.dir,1);
+  if (hot) {
+    glow(0,0,90,color+'cf');
+    for (let i=-2;i<=2;i++) {
+      const length=122-15*Math.abs(i)+26*Math.sin(g.elapsed*42+i);
+      line(-length,i*13,-15,i*13,12,color+'66');
+      line(-length*.87,i*13,-15,i*13,4,'#fff7a8');
+    }
+  } else {
+    glow(0,0,56,color+'96');
+    // A double arrow on the floor shows the exact acceleration point.
+    const x=gearSpec.boostAt-Math.abs(g.x-g.start);
+    if ((g.end-g.x)*g.dir>x) {
+      for (let i=0;i<=14;i+=14) {
+        line(x-14+i,11,x+i,22,4,color);
+        line(x-14+i,33,x+i,22,4,color);
+      }
+    }
+  }
+  brassGear(color,hot,Math.abs(g.x-g.start)/36);
+  ctx.restore();
+}
+function pressureGauge(p,color) {
+  const u=Math.min(p.time/pistonSpec.wind,1);
+  ctx.save();ctx.translate(p.x,floorY-p.y);ctx.scale(p.dir,1);
+  const end=pistonSpec.range;
+  line(0,0,end,0,3,color+'77');
+  line(0,0,end*u,0,5,color);
+  for(let i=0;i<6;i++) {
+    const x=end-i*8;
+    line(x,-7,x,-(i?15:27),3,color);
+  }
+  ctx.restore();
+}
+function steamImpact(effect,u,color) {
+  const {type,dir}=effect;
+  ctx.scale(dir,1);
+  if (type==='pistonWind' || type==='gearWind') {
+    const radius=104*(1-u);
+    ctx.strokeStyle=color+'a8';ctx.lineWidth=3;
+    ctx.beginPath();
+    for(let i=0;i<4;i++) {
+      const a=u*5+i*TAU/4;
+      ctx.moveTo(radius*Math.cos(a),radius*Math.sin(a));
+      ctx.arc(0,0,radius,a,a+.76);
+    }
+    ctx.stroke();
+    return;
+  }
+  if (type==='pistonBlast') {
+    const end=pistonSpec.range;
+    for (let i=0;i<3;i++) {
+      const x=end-41*i+78*u;
+      ctx.strokeStyle=i?'#f4ffffaf':color;ctx.lineWidth=6*(1-u);
+      ctx.beginPath();ctx.ellipse(x,-6,20+16*u,54+55*u-i*8,0,0,TAU);ctx.stroke();
+      line(61+u*120,(i-1)*26,x,(i-1)*32,6-i,'#e5ffffcf');
+    }
+    return;
+  }
+  const wall=type==='pistonWall',blast=type==='gearBreak' || wall || type==='pistonHit';
+  if (type.startsWith('gear')) ctx.translate(0,-28);
+  if (wall) {
+    line(41,-175,41,96,16,color+'72');line(41,-166,41,92,4,'#fff');
+    for (let i=-4;i<3;i++) line(41,i*31,55,i*31-13,6,color);
+  }
+  glow(0,0,blast?106:68,color+'bb');
+  for (let i=0;i<(blast?16:8);i++) {
+    const a=effect.seed+i*2.4;
+    const x=Math.cos(a)*(wall?-1:1),y=Math.sin(a);
+    const r=18+(42+i%5*28)*(2*u-u*u);
+    const dx=wall?-Math.abs(x):x,dy=type.startsWith('gear')?-Math.abs(y):y;
+    line(dx*r,dy*r,dx*(r+21),dy*(r+21),i%2?5:3,i%2?color:'#fff5bc');
+  }
+}
 function blade(p,frame,angle,color) {
   const [x,y]=hands[p.hero.id][frame];
   ctx.save();
@@ -1489,6 +1627,11 @@ function blade(p,frame,angle,color) {
     ctx.restore();
   }
   ctx.lineCap='round';
+  if (p.hero.ability==='gear' || p.hero.ability==='piston') {
+    steamWeapon(p,color,frame);
+    ctx.restore();
+    return;
+  }
   if (p.hero.ability==='wheel' || p.hero.ability==='trump') {
     circusWeapon(p,color,frame);
     ctx.restore();
@@ -1601,11 +1744,12 @@ function fighterArt(p,t,mirror) {
   }
   if (p.action==='hurt') ctx.rotate(-.12*Math.sin(Math.min(1,p.time/.24)*Math.PI));
   if (p.wheel && frame>=17) wheelFlight(p,color);
-  else if (p.action==='dash' || (p.action==='special' && p.hero.ability!=='mine' && p.hero.ability!=='trump')) {
+  else if (p.piston || p.action==='dash' ||
+      (p.action==='special' && !['mine','trump','gear','piston'].includes(p.hero.ability))) {
     glow(0,-78,123,color+'77');
     for (let i=1;i<=3;i++) {
       ctx.globalAlpha=.21/i;
-      ctx.drawImage(sheet,(frame%4)*384,Math.floor(frame/4)*384,384,384,-75-i*26,-148,150,150);
+      ctx.drawImage(sheet,(frame%4)*384,Math.floor(frame/4)*384,384,384,-75-i*26*(p.piston?p.piston.dir*p.dir:1),-148,150,150);
     }
     ctx.globalAlpha=1;
   }
@@ -1732,6 +1876,8 @@ function particles(effect) {
   ctx.globalAlpha=1-u;
   if (type.startsWith('tempo') || type.startsWith('sand')) {
     sandsEffect(effect,u,color);
+  } else if (type.startsWith('gear') || type.startsWith('piston')) {
+    steamImpact(effect,u,color);
   } else if (type.startsWith('wheel') || type.startsWith('trump')) {
     circusImpact(effect,u,color);
   } else if (type.startsWith('slide') || type.startsWith('mine')) {
@@ -2282,6 +2428,41 @@ function northWeather(stage,t,dx) {
   }
   ctx.restore();
 }
+function railwayWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  ctx.save();
+  ctx.translate(-dx,0);
+  if (stage==='depot') {
+    // Reflections on the running boards follow the three locomotive lights.
+    ctx.globalAlpha=.7+.18*Math.sin(4*t)+.07*Math.sin(9*t);
+    glow(640,361,123,'#ffbf57ad');
+    for (const x of [521,761]) glow(x,452,54,'#ffc144ab');
+    for (let i=0;i<14;i++) {
+      const u=(i/14+t*.24)%1;
+      ctx.globalAlpha=Math.sin(u*Math.PI)*.21;
+      ctx.save();
+      ctx.translate(640+(i%2?-1:1)*(207+u*210),543-135*u+14*Math.sin(i));
+      ctx.scale(1+u,.65+u);
+      glow(0,0,89,'#ffecd9');ctx.restore();
+    }
+  } else {
+    // Two rows of passing lamps and a guard rail move faster than the valley.
+    const span=416;
+    line(-315,528,1595,528,7,'#142445');
+    line(-315,524,1595,524,2,'#b8cbff94');
+    for (let i=0;i<6;i++) {
+      const x=-302+i*span-(t*279)%span;
+      ctx.fillStyle='#17233b';ctx.fillRect(x,502,16,73);
+      ctx.fillStyle='#c9ecff';ctx.fillRect(x,509,16,10);
+      glow(Math.round(x)+8,514,36,'#57ddffbc');
+    }
+    for(let i=0;i<12;i++) {
+      const x=1490-(i*651+t*(336+i*21))%1878;
+      line(x,257+i*26,x-24-i*3,257+i*26,2,'#fff9d337');
+    }
+  }
+  ctx.restore();
+}
 function circusWeather(stage,t,dx) {
   if (reduceWharfMotion.matches) return;
   ctx.save();
@@ -2369,6 +2550,7 @@ function neonWeather(stage,t,dx) {
   ctx.restore();
 }
 function weather(stage,t,dx) {
+  if (stage==='depot' || stage==='express') return railwayWeather(stage,t,dx);
   if (stage==='ring' || stage==='carnival') return circusWeather(stage,t,dx);
   if (stage==='neon' || stage==='reactor') return neonWeather(stage,t,dx);
   if (stage==='fjord' || stage==='wolfhall') return northWeather(stage,t,dx);
@@ -2611,6 +2793,7 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
       peak=Math.max(peak,164);
     }
     if (p.wheel) peak=Math.max(peak,wheelSpec.peak*Math.sin(Math.PI*Math.min(.5,p.wheel.progress+.14)));
+    include(p.gear?.x,gearSpec.radius);
     include(p.harpoon?.x,72);
   }
   for (const bolt of match.bolts||[]) {
@@ -2639,7 +2822,7 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
   return {left,zoom:1280/width};
 }
 // Source Y where the far edge of the playable floor begins in each panorama.
-const boardEdges={ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
+const boardEdges={depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
 function drawMatch(match,shake,portrait=false) {
   const height=portrait ? 1280*canvas.height/canvas.width:720;
   ctx.setTransform(canvas.width/1280,0,0,canvas.height/height,0,0);
@@ -2701,6 +2884,7 @@ function drawMatch(match,shake,portrait=false) {
   for (const p of match.f) {
     const tint=p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color;
     if (p.action==='special' && p.hero.ability==='slide') slideTrail(p,tint);
+    if (p.action==='special' && p.hero.ability==='piston' && !p.struck) pressureGauge(p,tint);
     if (p.trumpX!=null) trumpField(p,tint);
     if (p.mine || (p.action==='special' && p.hero.ability==='mine' && !p.struck)) mineArt(p,tint);
     if (p.action==='special' && p.hero.ability==='forgeHammer' && !p.struck) hammerZone(p,tint);
@@ -2733,6 +2917,7 @@ function drawMatch(match,shake,portrait=false) {
     if (p.hero.ability==='aegis' && p.action==='special' && !p.struck)
       sunShield(p,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
     if (p.trumpX!=null) fallingTrump(p,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
+    if (p.gear) rollingGear(p.gear,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
     if (p.sandTime>0) sandClock(p);
     if (p.rootTime>0) bindVines(p);
     if (p.harpoon) harpoonLine(p,pose(p,match.clock)[0],p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);

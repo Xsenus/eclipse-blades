@@ -318,10 +318,12 @@ input{accent-color:var(--sun)}
   .trial .tip{width:68%;min-height:0;font-size:.95em}
   .storm .bonus{border:none;padding-top:0;font-size:.95em}
 }
-@media(max-aspect-ratio:9/10) and (max-height:660px) {
+@media(max-aspect-ratio:9/10) and (max-height:795px) {
   .storm #screen{gap:1dvh 1.5vw;padding-block:max(1.5dvh,env(safe-area-inset-top)) max(1.5dvh,env(safe-area-inset-bottom))}
   .trials{gap:1dvh}
-  .trial{gap:.16em;padding:.4em .8em}
+  .trial{gap:.2em;padding:.4em .8em}
+  .trialStatus{position:absolute;right:.65em;top:.65em}
+  .trial .tip{width:74%}
   .trial strong{font-size:1.28em}
   .trial .tip{line-height:1.23}
   .storm .level small{display:none}

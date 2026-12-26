@@ -1,6 +1,6 @@
 'use strict';
 // Upgrade an installed build using the actual manifests of both releases.
-// Use FROM_NEON=1, FROM_NORTH=1, FROM_SANDS=1 or FROM_EMBER=1 to exercise the next release in the same harness.
+// Use FROM_CIRCUS=1, FROM_NEON=1, FROM_NORTH=1, FROM_SANDS=1 or FROM_EMBER=1 to exercise the next release in the same harness.
 // Requires Git history. The server only serves resources listed by the game.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -10,6 +10,7 @@ const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),prefix='/eclipse-blades/';
 const upgrades=[
+  ['circus','68ee85d09f904a00c409f1320a215c972b1a5014',25,{spark:2,skid:2,bigtop:2,ace:1},'steam','ruta','depot'],
   ['neon','5fcb0de60a740d579a8509db70869473c57679d4',23,{spark:2,tow:2,skid:2,circuit:1},'circus','lyra','ring'],
   ['north','91af89deca891104a7c70ddb8c8a42cca3c8a67e',21,{spark:2,rhythm:2,tow:2,cleave:1},'neon','kira','neon'],
   ['sands','95a7ac6ba16dbfb4a88821367d7f669072838819',19,{spark:2,kiln:2,rhythm:2,grains:1},'north','siv','fjord'],
