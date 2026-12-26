@@ -4807,7 +4807,11 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
       low=Math.max(0,Math.min(low,Math.min(x,p.pearl?.x??x)-pearlSpec.radius));
       high=Math.min(1280,Math.max(high,Math.max(x,p.pearl?.x??x)+pearlSpec.radius));
     }
-    const width=Math.max(high-low,1280/match.zoom);
+    // Leave room below the health bars for a high launch. Keep both feet
+    // and fists visible without changing the reach or height of any move.
+    const peak=Math.max(a.y,b.y);
+    const clearance=Math.min(1,(peak+234)/(floorY-120));
+    const width=Math.max(high-low,1280/match.zoom,1280*clearance);
     const left=clamp(match.focus*(1-width/1280),Math.max(0,high-width),Math.min(low,1280-width));
     return {left,zoom:1280/width};
   }
@@ -5020,14 +5024,17 @@ function drawMatch(match,shake,portrait=false) {
   const j=shake && !reduceWharfMotion.matches ? match.shake:0;
   ctx.translate((Math.random()-.5)*j,(Math.random()-.5)*j);
   const lens=fightLens(match,portrait,height);
-  ctx.translate(0,floorY*height/720);
+  // At full width a rising uppercut can still carry a jumper above the
+  // bars. Use the lower strip of the stage, preserving a margin for shadows.
+  const drop=portrait?0:clamp(Math.max(match.f[0].y,match.f[1].y)+234+120-floorY,0,75);
+  ctx.translate(0,floorY*height/720+drop);
   ctx.scale(lens.zoom,lens.zoom);
   ctx.translate(-lens.left,-floorY);
   // Cover the taller viewport with scenery without stretching or moving the floor.
   ctx.save();
-  if (portrait && height>720*lens.zoom) {
+  if (drop || (portrait && height>720*lens.zoom)) {
     const center=lens.left+640/lens.zoom;
-    const fill=height/(720*lens.zoom);
+    const fill=drop?1+drop/floorY:height/(720*lens.zoom);
     ctx.translate(center,floorY);
     ctx.scale(fill,fill);
     ctx.translate(-center,-floorY);

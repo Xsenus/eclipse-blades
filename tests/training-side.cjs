@@ -28,6 +28,15 @@ const wk=process.env.WEBKIT==='1';
     await p.evaluate(()=>{save.muted=true;save.padMirror=true;applyPadOptions();persist();});
     await tap('training');await tap('arena');await tap('battle');
     await positions(340,705);
+    // Keep this part in the walk lesson even on a slow browser. The next
+    // lesson would move the trainer before the spawn check after the pause.
+    await p.evaluate(()=>{
+      const tick=fightStep;
+      window.resumeSteps=()=>{fightStep=tick;};
+      fightStep=()=>{
+        if (Math.abs(match.f[1].x-match.f[0].x)>260) tick();
+      };
+    });
     for (const [width,height,insets] of [[320,568,{top:44,bottom:34}],[568,320,{left:47,right:47,bottom:21}],
       [1280,720,{}],[390,844,{top:47,bottom:34}],[844,390,{left:47,right:47,bottom:21}]]) {
       await cdp?.send('Emulation.setSafeAreaInsetsOverride',{insets});
@@ -81,6 +90,7 @@ const wk=process.env.WEBKIT==='1';
     }
     // A completed step survives a side change. A cross-up uses the actual positions.
     await p.evaluate(()=>{
+      resumeSteps();
       for (let i=0;i<100 && match.goal==='walk';i++) match.step(1/120,[{right:true},{}]);
       showLesson();
     });

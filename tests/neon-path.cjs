@@ -135,7 +135,7 @@ const prime=series!=='neon';
             if (second && !keys[0].special) return;
             // A second button during the countdown cancels a queued special.
             // Wait for the actual paint before holding the normal attack.
-            if (match.trial.id==='followup' && match.stats[0].paints && !keys[0].light) return;
+            if (match.trial.id==='followup' && match.stats[0].paints && !inputs[0].light) return;
             step(dt,keys);
             if (first) match.testFirst=[!!keys[0].special,!!inputs[0].special,match.f[0].action];
             if (second) match.testSecond=[wave ? match.f[0].tempoQueued : match.f[0].pearlQueued,match.stats[0].specials];

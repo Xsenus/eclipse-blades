@@ -194,6 +194,24 @@ const useWebKit=process.env.WEBKIT==='1';
           assert.equal((await inspect(48,18,70,'uppercutSky')).vy,720);
           await inspect(64,18,70);
           await shot('sky');
+          if (width>height) {
+            // Verify the projected top of the entire sprite at the apex.
+            const top=await p.evaluate(()=>{
+              const actual=fighterArt;
+              let y;
+              fighterArt=(p,...args)=>{
+                if (p.hp===70) {
+                  const m=ctx.getTransform();
+                  y=((floorY-p.y-234)*m.d+m.f)*720/canvas.height;
+                }
+                actual(p,...args);
+              };
+              try {advance(95);} finally {fighterArt=actual;}
+              return y;
+            });
+            assert.ok(top>=119.9,'Head under the health bars at '+top);
+            await shot('apex');
+          }
         }
       }
       await p.evaluate(()=>restoreTicks());
