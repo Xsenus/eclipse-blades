@@ -120,6 +120,61 @@ function sound(name) {
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
       break;
+    case 'wheelWind':
+      // A flint strike and the intake of air as the hoop catches fire.
+      tone('noise',5900,1720,.059,.262,0,0,.002);
+      tone('sine',1810,1410,.077,.114,.006,0,.003);
+      tone('noise',290,2480,.136,.327,.008,0,.051);
+      tone('triangle',132,403,.125,.177,.014,0,.048);
+      break;
+    case 'wheelLift':
+      // Two rushes of flame follow the rotating hoop.
+      tone('triangle',108,369,.264,.185,0,0,.026);
+      for (const [t,pan] of [[0,-.34],[.188,.34]]) {
+        tone('noise',2730,177,.267,.453,t,pan,.025);
+        tone('noise',760,4570,.17,.29,t+.016,-pan,.051);
+        tone('sine',312,147,.185,.146,t+.009,pan,.023);
+      }
+      break;
+    case 'wheelClear':
+      // A bright, brief ring above the passing ridge.
+      tone('noise',1210,5200,.131,.235,0,.24,.027);
+      tone('sine',1430,1810,.129,.192,0,0,.005);
+      tone('sine',2940,3520,.104,.116,.013,-.19,.008);
+      break;
+    case 'wheelLand':
+      tone('sine',215,44,.306,.248,0,0,.007);
+      tone('noise',1780,126,.314,.38,0,0,.009);
+      for (const [t,pan] of [[.024,-.25],[.061,.31],[.138,-.46],[.19,.45]])
+        tone('noise',4790,1210,.147,.258,t,pan,.004);
+      break;
+    case 'trumpWind':
+      // Dry, closely spaced paper flicks as the deck fans open.
+      for (const [t,pan] of [[0,-.28],[.039,-.12],[.068,.08],[.09,.25]]) {
+        tone('noise',4350,1050,.061,.293,t,pan,.002);
+        tone('triangle',770,322,.048,.128,t,pan,.003);
+      }
+      break;
+    case 'trumpMark':
+      tone('noise',5220,1970,.085,.244,0,0,.003);
+      tone('triangle',740,328,.109,.176,0,0,.005);
+      tone('sine',1230,2320,.244,.135,.016,.19,.051);
+      tone('sine',1254,2350,.231,.111,.018,-.19,.05);
+      break;
+    case 'trumpDrop':
+      // A narrow, descending whistle ends just before the card lands.
+      tone('sine',2580,355,.214,.183,0,0,.042);
+      tone('noise',6810,690,.205,.348,.008,0,.078);
+      tone('triangle',860,101,.166,.133,.051,0,.058);
+      break;
+    case 'trumpHit':
+      // A flat strike followed by the quick flutter of an embedded card.
+      tone('noise',4210,415,.115,.362,0,0,.003);
+      tone('triangle',338,72,.22,.243,0,0,.005);
+      tone('sine',1290,967,.205,.094,.009,0,.003);
+      for (const [t,vol] of [[.043,.147],[.08,.124],[.131,.092],[.207,.061]])
+        tone('triangle',551,213,.071,vol,t,0,.003);
+      break;
     case 'slideWind':
       // Engage the clutch, then spin the motor up before the low dash.
       tone('noise',4750,670,.063,.27,0,0,.003);
