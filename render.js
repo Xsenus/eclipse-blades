@@ -428,7 +428,62 @@ function wharfBackdrop(bg,match,dx) {
   }
   ctx.restore();
 }
+// Keep all motion above the playing surface and use the match clock, so
+// pausing the game also stops wind and the distant induction arcs.
+function mountainWeather(stage,time) {
+  const t=reduceWharfMotion.matches ? 0:time;
+  ctx.save();
+  if (stage==='forge') {
+    const phase=t%6.4;
+    for (const x of [130,1120]) {
+      glow(x,490,247,'#ff5b183e');
+      for (let i=0;i<24;i++) {
+        const u=(t*(.18+.01*(i%4))+i*.618)%1;
+        ctx.globalAlpha=(1-u)*.85;
+        const px=x+(i*113%270)-135+18*Math.sin(t*1.6+i+u*7);
+        const y=526-u*380;
+        line(px,y,px+2,y-3-i%7,1.2+i%2,i%3?'#ff9540':'#fff8b3');
+      }
+    }
+    if (phase>5.8) {
+      const a=(phase-5.8)/.6;
+      ctx.globalAlpha=Math.sin(a*Math.PI)*.54;
+      const x=Math.floor(t/6.4)%2 ? 328:980;
+      glow(x,95,225,'#96caff99');
+      let px=x,py=-20;
+      for(let i=1;i<13;i++){
+        const nx=x+Math.sin(i*9.1+Math.floor(a*4))*19+4*i;
+        line(px,py,nx,i*17,2,'#c5f0ff');
+        px=nx;py=i*17;
+      }
+    }
+  } else {
+    // Petals at three depths follow the same crosswind.
+    for(let i=0;i<45;i++) {
+      const layer=i%3,phase=t*(.95+layer*.2)+i;
+      const x=(i*407+(51+layer*35)*t+24*Math.sin(phase))%1370-40;
+      const y=20+(i*113+t*(16+6*layer))%485+16*Math.sin(phase);
+      ctx.globalAlpha=.36+.2*layer;
+      ctx.fillStyle=i%2?'#fee1f3':'#ff89c1';
+      ctx.beginPath();
+      ctx.ellipse(x,y,1.3+layer*.6,3+layer,phase,0,TAU);
+      ctx.fill();
+    }
+    for(let i=0;i<3;i++){
+      const u=(t*.24+i*.36)%1,x=2000*u-400;
+      const y=188+i*122+16*Math.sin(t+i);
+      ctx.globalAlpha=Math.sin(u*Math.PI)*.42;
+      ctx.beginPath();
+      ctx.moveTo(x-250,y-14);
+      ctx.quadraticCurveTo(x-124,y+22,x,y);
+      ctx.strokeStyle='#fff';ctx.lineWidth=1.3;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
 function weather(stage,t) {
+  if (stage==='forge' || stage==='heights') return mountainWeather(stage,t);
   const rain=stage==='roofs';
   if (stage==='dock') {
     const beacon=.45+.3*Math.sin(t*3);
@@ -591,6 +646,7 @@ function drawMatch(match,shake,portrait=false) {
   const bg=art[stage.art];
   const dx=(match.focus-640)*.21;
   if (stage.id==='wharf') wharfBackdrop(bg,match,dx);
+  else if (stage.id==='forge' || stage.id==='heights') ctx.drawImage(bg,-299-dx,-8,1878,736);
   else ctx.drawImage(bg,-457-dx,-8,2194,736);
   const charging=match.f.some(p=>p.action==='special' && p.time<moves.special.wind);
   ctx.fillStyle=charging?'#04071294':'#04071238';

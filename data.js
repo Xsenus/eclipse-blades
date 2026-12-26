@@ -31,7 +31,9 @@ const arenas = [
   {id:'core', name:'Сердце кольца', art:'a3', thumb:'thumbs/a3'},
   {id:'dock', name:'Орбитальный док', art:'a4', thumb:'thumbs/a4'},
   {id:'garden', name:'Лунный сад', art:'a5', thumb:'thumbs/a5'},
-  {id:'wharf', name:'Верфь фонарей', art:'a6', thumb:'thumbs/a6'}
+  {id:'wharf', name:'Верфь фонарей', art:'a6', thumb:'thumbs/a6'},
+  {id:'forge', name:'Грозовая кузня', art:'a7', thumb:'thumbs/a7'},
+  {id:'heights', name:'Сады ветра', art:'a8', thumb:'thumbs/a8'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
