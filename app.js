@@ -2115,8 +2115,9 @@ window.addEventListener('resize',resize);
 function embers(t) {
   const w=effects.width,h=effects.height;
   fx.clearRect(0,0,w,h);
-  for (let i=0;i<65;i++) {
-    const x=(w*1.3+i*149.47-t*(10+i%7))%w;
+  for (let i=0;i<65;i+=sceneryStep(i)) {
+    // Keep particles inside the canvas even after a long play session.
+    const x=((w*1.3+i*149.47-t*(10+i%7))%w+w)%w;
     const y=h-((i*183.7+t*(12+i%23))%h);
     const size=(1+i%3)*h/1050;
     fx.fillStyle=i%5 ? '#ff9c43':'#9eefff';
@@ -2174,7 +2175,8 @@ let last=null,acc=0,pendingDraw=null,nextPaint=null;
 // Limit painting only. Keep input, simulation and sound on every animation
 // tick. Anchor to the previous deadline for 60/90/120 Hz and uneven frames.
 function paintDue(now,firstStep=false) {
-  if (save.eco!==true) return true;
+  const quietMenu=view!=='fight' && save.lightGraphics===true;
+  if (save.eco!==true && !quietMenu) return true;
   const interval=1000/30;
   // Let the first stride or dash use the next slot up to half a frame early. Keep
   // the regular deadline below, so repeated presses cannot add extra paints.
@@ -2183,9 +2185,21 @@ function paintDue(now,firstStep=false) {
   nextPaint+=interval;
   return true;
 }
+// The only continuously animated canvas outside a match is the ember layer.
+// If reduced motion changes live, clear the previous frame and let the loop
+// go idle. Combat input and rendering still need animation frames.
+function animateEmbers() {
+  return (view==='home' || view==='scene') && !reduceWharfMotion.matches;
+}
+function syncEmbers() {
+  if (reduceWharfMotion.matches) fx.clearRect(0,0,effects.width,effects.height);
+  else if (animateEmbers()) requestDraw();
+}
+if (reduceWharfMotion.addEventListener) reduceWharfMotion.addEventListener('change',syncEmbers);
+else reduceWharfMotion.addListener?.(syncEmbers);
 function requestDraw() {
   if (document.hidden || pendingDraw!==null) return;
-  if (!dialog && (view==='fight' || view==='home' || view==='scene')) {
+  if (!dialog && (view==='fight' || animateEmbers())) {
     pendingDraw=requestAnimationFrame(animate);
   }
 }
@@ -2388,7 +2402,7 @@ function animate(now) {
     }
     if (mode==='training') showLesson();
     if (match.done) results();
-  } else if (!dialog && (view==='home' || view==='scene') && paintDue(now)) embers(now/1000);
+  } else if (!dialog && animateEmbers() && paintDue(now)) embers(now/1000);
   requestDraw();
 }
 // A shared link opens the series, leaving the saved tab and all locks intact.

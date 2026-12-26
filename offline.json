@@ -1,11 +1,11 @@
 {
-  "version": "dea018049822abd26bed727eabbae92e109ac654343e7b10fbdc7570b5cbab1c",
-  "bytes": 49454610,
+  "version": "708c3c88246cf4361cfa00e8ad92497d3cdbe1cb658125386b49beea3208e149",
+  "bytes": 49455367,
   "files": [
     {
       "url": "app.js",
-      "bytes": 115668,
-      "hash": "5746add1ad30a09c2c20c8432f1df3e756c805e310e28e7bb7eb6ffb7e3f8694"
+      "bytes": 116425,
+      "hash": "12930481fd5c5614a533fea48e7f39b3725b5de7ed77c8b98b2a54fc4eec3815"
     },
     {
       "url": "assets/a0.webp",
