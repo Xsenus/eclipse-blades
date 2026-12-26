@@ -324,13 +324,18 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
 .profile h3 svg{width:1em}
 .profile p{font-size:.95em;min-height:3em;margin-top:.3em}
 .maps{display:grid;width:100%;gap:1em;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(var(--rows),minmax(0,1fr));height:min(29em,63dvh)}
-.maps button{justify-content:flex-start;padding:1.3em}
+.maps button{justify-content:flex-start;padding:1em}
+@media (min-aspect-ratio:9/10) {
+  .maps:has(button:nth-child(13)) button{padding:.6em;text-align:left}
+  .maps:has(button:nth-child(13)) span{font-size:max(11px,1.15em)}
+}
 .maps span{font-size:1.45em}
 .faces .shuffle,.maps .shuffle{
   background:radial-gradient(ellipse at 50% 20%,#174465,#08192f 82%);
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   padding:.2em;gap:.15em;color:#9cecff;
 }
+.faces .shuffle:nth-child(14),.maps .shuffle:nth-child(14){grid-column:span 2}
 .shuffle svg{width:2.25em;height:2.25em;max-height:47%}
 .faces .shuffle span,.maps .shuffle span{font-size:.9em;letter-spacing:.015em;overflow-wrap:normal}
 @media(max-aspect-ratio:9/10){

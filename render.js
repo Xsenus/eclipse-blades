@@ -807,7 +807,57 @@ function tideWeather(stage,t,dx) {
   }
   ctx.restore();
 }
+// The panorama and the lights use the same camera offset. Only the nearer
+// leaves have parallax. Nothing here changes the simulation.
+function maskWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  const night=stage==='festival';
+  ctx.save();
+  if (night) {
+    // Two fireworks above the distant roofs, staggered to leave quiet gaps.
+    for(let k=0;k<2;k++){
+      const u=(t+1.8*k)%4.7;
+      if (u>1.45) continue;
+      const x=(k?897:508)-dx,y=k?204:160;
+      const r=111*(1-Math.exp(-u*2));
+      ctx.globalAlpha=.86*Math.sin(Math.PI*u/1.45);
+      ctx.beginPath();
+      for(let i=0;i<32;i++){
+        const a=i*TAU/32,cs=Math.cos(a),sn=Math.sin(a);
+        const reach=r*(i%2?.72:1);
+        ctx.moveTo(x+reach*cs,y+reach*sn+31*u*u);
+        ctx.lineTo(x+(reach-9)*cs,y+(reach-9)*sn+27*u*u);
+      }
+      ctx.strokeStyle=k?'#ffc6b9':'#ffdf7c';ctx.lineWidth=2;ctx.stroke();
+    }
+    ctx.globalAlpha=.42+.17*Math.sin(t*2);
+    glow(844-dx,96,85,'#ffd89e82');
+  } else {
+    ctx.globalAlpha=.53+.28*Math.sin(1.65*t);
+    glow(1118-dx,146,103,'#55ffbd');
+    glow(1053-dx,195,55,'#36ffae');
+    // Sunlit spray drifting off the waterfall.
+    ctx.beginPath();
+    for(let i=0;i<40;i++){
+      const x=(i*79%202)-14-dx;
+      const y=185+(i*219+t*(185+i%8))%321;
+      ctx.moveTo(x,y);ctx.lineTo(x-1,y+9+i%21);
+    }
+    ctx.strokeStyle='#d3fffecd';ctx.lineWidth=1.6;ctx.stroke();
+  }
+  ctx.globalAlpha=.72;
+  for(let i=0;i<24;i++) {
+    const y=(i*351+t*(39+i%17))%610-30;
+    const x=(i*223+t*(43+i%13))%1510-85-dx*1.34+25*Math.sin(i+t);
+    ctx.fillStyle=night?(i%2?'#ff9b9b':'#ff4760'):(i%2?'#c9ee64':'#236649');
+    ctx.beginPath();
+    ctx.ellipse(x,y,2.7,4+1.7*Math.sin(t*3+i),i+t,0,TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
 function weather(stage,t,dx) {
+  if (stage==='festival' || stage==='jade') return maskWeather(stage,t,dx);
   if (stage==='sun' || stage==='lagoon') return tideWeather(stage,t,dx);
   if (stage==='forge' || stage==='heights') return mountainWeather(stage,t);
   const rain=stage==='roofs';
@@ -1005,6 +1055,11 @@ function drawMatch(match,shake,portrait=false) {
   const bg=art[stage.art];
   const dx=(match.focus-640)*.21;
   if (stage.id==='wharf') wharfBackdrop(bg,match,dx);
+  else if (stage.id==='festival' || stage.id==='jade') {
+    const left=(stage.id==='festival'?-156:-324)-dx;
+    ctx.drawImage(bg,0,0,bg.width,520,left,-8,1878,584);
+    ctx.drawImage(bg,0,520,bg.width,bg.height-520,left,576,1878,152);
+  }
   else if (stage.id==='sun') {
     // Keep both the observatory and the edge of the playable floor in frame.
     const edge=Math.round(bg.height*.835);
