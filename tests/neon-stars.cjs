@@ -1,7 +1,7 @@
 'use strict';
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
-const circus=process.env.CIRCUS==='1';
+const series=process.env.STEAM==='1'?'steam':process.env.CIRCUS==='1'?'circus':'neon';
 
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'});
@@ -10,9 +10,10 @@ const circus=process.env.CIRCUS==='1';
     const errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     await p.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
-    const results=await p.evaluate(circus=>{
+    const results=await p.evaluate(series=>{
       mode='storm';
-      return (circus?circusLevels:neonLevels).map(trial=>{
+      const prime=series!=='neon';
+      return trialRoutes.find(r=>r.id===series).stages.map(trial=>{
         const wins=[];
         for (let seed=1;seed<=20;seed++) {
           // Reset only the AI's random stream. Keep the normal novice decisions.
@@ -24,7 +25,7 @@ const circus=process.env.CIRCUS==='1';
           match.ai=(a,b,dt)=>ai(a,b,dt,rng);
           clearInput();
           const scenario=trial.id+' seed '+seed;
-          if (circus) {
+          if (prime) {
             for (let i=0;i<300 && match.intro>.3+1e-9;i++) fightStep();
             if (!canPrimeSpecial() || Math.abs(match.intro-.3)>1e-9)
               throw Error('Missing opening cue for '+scenario);
@@ -39,14 +40,16 @@ const circus=process.env.CIRCUS==='1';
           if (match.intro>0 || !match.f.every(f=>f.hp===100 && f.energy===60))
             throw Error('Expected full health and 60 energy at the start of '+scenario);
           if (enemy.x-player.x!==trial.startGap) throw Error('Wrong starting range for '+scenario);
+          if (trial.id==='buffer' && (player.x!==850 || enemy.x!==1050))
+            throw Error('Expected the fighters by the right wall for '+scenario);
 
-          // Neon taps on frame one. Circus already released during the cue.
+          // Neon taps on frame one. Circus and Steam already released during the cue.
           for (let i=0;i<12000 && !match.outro;i++) {
-            if (!circus && i===0) keyState(0,'special',true);
-            if (!circus && i===8) keyState(0,'special',false);
+            if (!prime && i===0) keyState(0,'special',true);
+            if (!prime && i===8) keyState(0,'special',false);
             if (i===9) keyState(0,'light',true);
             fightStep();
-            if (circus && i===0 && (player.action!=='special' || inputs[0].special || taps[0].special))
+            if (prime && i===0 && (player.action!=='special' || inputs[0].special || taps[0].special))
               throw Error('First tick did not consume the queued tap for '+scenario);
           }
           if (!match.outro) throw Error('Unfinished round '+scenario);
@@ -57,10 +60,12 @@ const circus=process.env.CIRCUS==='1';
         }
         return {id:trial.id,starWins:wins.length,first:wins[0]};
       });
-    },circus);
-    assert.deepEqual(results.map(r=>r.id),circus?['bigtop','ace','vault']:['skid','circuit','under']);
+    },series);
+    const ids={steam:['spin','buffer','fullsteam'],circus:['bigtop','ace','vault'],neon:['skid','circuit','under']};
+    assert.deepEqual(results.map(r=>r.id),ids[series]);
     for (const {id,starWins,first} of results) {
-      assert.ok(starWins>0,id+' needs a win with its bonus star on at least one of seeds 1–20');
+      const minimum=series==='steam'?3:1;
+      assert.ok(starWins>=minimum,id+' needs at least '+minimum+' wins with a star on seeds 1–20');
       assert.ok(first.hp>0 && first.hp<=100,id+' winner must still have health');
       console.log(id,starWins+'/20 wins with a star',first);
     }
