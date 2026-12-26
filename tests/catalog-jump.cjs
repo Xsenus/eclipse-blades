@@ -40,17 +40,19 @@ const wk=process.env.WEBKIT==='1';
       assert.deepEqual(invalid,[]);
     };
     // Include both sides of the old 15-card boundary, and a future partial page.
-    const sizes=await p.evaluate(()=>[49,51,53,61].map(n=>{
+    const sizes=await p.evaluate(()=>[49,51,53,55,56,61].map(n=>{
       const fixture=Array.from({length:n},(_,i)=>heroes[i%heroes.length]);
       const div=document.createElement('div');
       div.innerHTML=catalog(fixture,'hero',0);
       return [...div.firstElementChild.children].map(page=>page.childElementCount);
     }));
-    assert.deepEqual(sizes,[[10,10,10,10,9],[11,10,10,10,10],[11,11,11,10,10],[11,10,10,10,10,10]]);
+    assert.deepEqual(sizes,[[10,10,10,10,9],[11,10,10,10,10],[11,11,11,10,10],[11,11,11,11,11],[12,11,11,11,11],[11,10,10,10,10,10]]);
     async function jump(kind) {
       await ready(0);
       const pages=await p.evaluate(()=>[...$('#catalog').children].map(page=>
         [...page.children].map(el=>el.dataset.preview+'.webp')));
+      assert.ok(pages.flat().length>=55);
+      assert.ok(pages.every(page=>page.length<=12));
       const last=pages.length-1;
       const offscreen=pages.slice(1,-1).flat();
       const selected=await p.evaluate(()=>[...ids,selecting,arena]);
@@ -72,6 +74,8 @@ const wk=process.env.WEBKIT==='1';
       unloaded();
       assert.deepEqual(await p.evaluate(()=>[...ids,selecting,arena]),selected);
       assert.equal(await p.evaluate(()=>document.activeElement.dataset.do),kind+':'+pages.slice(0,-1).flat().length);
+      await size(320,568);await ready(last);
+      await shot(kind+'-last-compact');
       await size(390,844);await ready(last);
       await shot(kind+'-last');
       await tap('openPages');

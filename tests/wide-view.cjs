@@ -1,6 +1,6 @@
 'use strict';
 // GAME_URL=http://127.0.0.1:4173/ RUNS=3 node tests/wide-view.cjs
-// DEPTHS=1 adds the two underwater stages. WIDE_STAGE=reef times that arena.
+// PRISM=1 adds both crystal arenas. WIDE_STAGE=geode times that arena.
 // RUNS=0 checks the projection, memory lifetime and fallback without timings.
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -165,6 +165,7 @@ async function check(browser,id,dpr) {
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'});
   try {
     const stages=new Set([benchmark,'canopy','roofs']);
+    if (process.env.PRISM==='1') stages.add('geode').add('terrace');
     if (process.env.KITCHEN==='1') stages.add('bistro').add('market');
     if (process.env.TOYBOX==='1') stages.add('workshop').add('railway');
     if (process.env.NOCTURNE==='1') stages.add('castle').add('chapel');
