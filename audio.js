@@ -146,6 +146,22 @@ function arenaIntro(stage) {
       tone('triangle',298,109,.297,.101*gain,t,pan,.009);
       tone('noise',1210,136,.251,.155*gain,t,pan,.011);
     }
+  } else if (stage==='yard') {
+    // The board rolls past, both trucks knocking over each paving joint.
+    tone('noise',374,936,.72,.207,.022,-.54,.253);
+    tone('noise',970,261,.84,.196,.318,.56,.185);
+    for (const [t,pan] of [[.185,-.48],[.457,0],[.782,.53]]) {
+      tone('triangle',392,131,.124,.098,t,pan,.003);
+      tone('noise',2460,513,.092,.153,t+.046,pan,.003);
+    }
+  } else if (stage==='rooftop') {
+    // Wind over the parapet, then the short metallic ring of the corner bell.
+    tone('noise',385,1720,.832,.129,.053,-.53,.261);
+    tone('noise',1420,384,.828,.155,.334,.39,.197);
+    tone('noise',4890,364,.128,.202,.381,.29,.003);
+    tone('sine',832,826,.748,.095,.384,.25,.004);
+    tone('sine',1982,1964,.49,.057,.387,.28,.005);
+    tone('sine',839,828,.497,.044,.444,-.38,.012);
   }
 }
 function sound(name) {
@@ -154,6 +170,67 @@ function sound(name) {
     case 'success':
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
+      break;
+    case 'graffitiWind':
+      // The mixing ball rattles against opposite ends of the spray can.
+      for (const [t,pan,f] of [[0,-.26,2200],[.081,.29,1570],[.143,-.26,2180],[.218,.29,1550]]) {
+        tone('noise',5620,919,.091,.276,t,pan,.003);
+        tone('sine',f,f*.87,.082,.107,t+.002,pan,.003);
+      }
+      tone('triangle',722,1096,.237,.085,.012,0,.071);
+      break;
+    case 'graffitiSpray':
+      // A valve click, followed by a broad sweep of pressurised paint.
+      tone('triangle',1600,632,.069,.136,0,0,.003);
+      tone('noise',3340,6420,.243,.363,.003,-.22,.036);
+      tone('noise',6410,2820,.217,.273,.054,.28,.061);
+      tone('noise',2190,1180,.213,.265,.085,0,.038);
+      tone('sine',1650,1770,.216,.054,.009,0,.023);
+      break;
+    case 'graffitiHit':
+      // A wet slap and a few spatters, distinct from the hiss on a miss.
+      tone('triangle',446,112,.127,.166,.012,0,.007);
+      tone('noise',2777,321,.184,.319,.016,-.17,.008);
+      for (const [t,pan,f] of [[.035,-.33,488],[.069,.27,807],[.127,.14,551]])
+        tone('sine',f,f*2.15,.087,.108,t,pan,.006);
+      break;
+    case 'graffitiFade':
+      tone('noise',4380,533,.151,.169,0,.25,.013);
+      tone('sine',755,298,.123,.105,.012,0,.009);
+      tone('sine',597,224,.091,.068,.081,-.29,.006);
+      break;
+    case 'uppercutWind':
+      // The glove flexes and the boxer draws breath.
+      tone('triangle',258,114,.124,.169,0,0,.008);
+      tone('noise',1890,407,.126,.356,.003,-.19,.009);
+      tone('noise',731,2530,.166,.347,.016,.21,.072);
+      tone('triangle',157,240,.154,.082,.014,0,.046);
+      break;
+    case 'uppercutStep':
+      // A pivot on the front foot, with a short rubber squeak.
+      tone('sine',224,59,.196,.174,0,0,.007);
+      tone('noise',2010,217,.137,.227,.005,.29,.005);
+      tone('noise',680,2210,.163,.223,.035,-.21,.061);
+      tone('triangle',917,1287,.068,.087,.052,.14,.008);
+      tone('triangle',1287,825,.083,.063,.079,.19,.009);
+      break;
+    case 'uppercutSwing':
+      tone('noise',516,3700,.169,.418,0,-.28,.027);
+      tone('noise',3380,781,.202,.302,.039,.31,.031);
+      tone('triangle',187,776,.192,.174,0,0,.019);
+      break;
+    case 'uppercutHit':
+    case 'uppercutSky':
+      // A compact glove strike. Only a rising catch carries the air rush up.
+      tone('triangle',452,103,.124,.164,.012,0,.004);
+      tone('noise',3250,570,.162,.316,.021,.19,.005);
+      tone('sine',142,51,.226,.182,.045,0,.011);
+      if (name==='uppercutSky') {
+        tone('triangle',298,1623,.297,.148,.061,0,.038);
+        tone('noise',658,4790,.317,.294,.062,-.31,.099);
+        tone('noise',3300,601,.222,.217,.136,.34,.039);
+        tone('sine',178,65,.21,.117,.151,0,.007);
+      }
       break;
     case 'scarabWind':
       // The sickle leaves its sheath and the scarab opens its wing cases.
