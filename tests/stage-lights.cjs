@@ -18,7 +18,7 @@ async function check(browser,dpr,portrait) {
     const client=await page.context().newCDPSession(page);
     if (runs) await client.send('Performance.enable',{timeDomain:'threadTicks'});
     const cpu=async()=>(await client.send('Performance.getMetrics')).metrics.find(m=>m.name==='TaskDuration').value;
-    const stages=portrait?['clouds','wolfhall','forge','sun','prism','sungate']:['canopy','cenote','clouds','wolfhall','forge'];
+    const stages=portrait?['clouds','wolfhall','forge','sun','prism','sungate','launch','lunar']:['launch','lunar','canopy','cenote','clouds','wolfhall','forge'];
     for (const stage of stages) {
       const result=await page.evaluate(async ({id,portrait})=>{
         await document.fonts.ready;
