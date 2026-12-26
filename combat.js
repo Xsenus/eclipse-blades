@@ -74,6 +74,12 @@ function projectileArrival(p,r,spec,radius=spec.radius) {
   }
   return distance/(r.speed??spec.speed);
 }
+function pearlArrival(p,o) {
+  if (!o.pearl || p.y>pearlSpec.height) return Infinity;
+  const x=pearlTarget(o,p);
+  if (Math.abs(x-p.x)>pearlSpec.radius) return Infinity;
+  return Math.abs(x-o.pearl.x)/pearlSpec.speed;
+}
 function cannonHeight(travel) {
   const u=travel/cannonSpec.bounce;
   if (u<1) return 104+96*u-178*u*u;
@@ -355,8 +361,7 @@ class Match {
     // A cast that places a marker or launches a projectile has no direct hit.
     // Use the actual hazard's clock and position once it exists.
     const guard=aegisSpec.guard;
-    if (o.pearl && Math.abs(p.x-o.pearl.end)<=pearlSpec.radius && p.y<=pearlSpec.height &&
-        Math.abs(o.pearl.end-o.pearl.x)<=guard*pearlSpec.speed) return true;
+    if (pearlArrival(p,o)<=guard) return true;
     if (o.falcon && falconSpec.turn+falconSpec.dive-o.falcon.elapsed<=guard &&
         Math.abs(p.x-o.falcon.mark)<=falconSpec.radius && p.y<=falconSpec.height) return true;
     if (o.mine && Math.abs(p.x-o.mine.x)<=mineSpec.radius && p.y<=mineSpec.height &&
@@ -511,7 +516,7 @@ class Match {
     const ridge=ridgeArrival(p,o.ridge),gear=projectileArrival(p,o.gear,gearSpec);
     const chime=chimeArrival(p,o);
     const ball=projectileArrival(p,o.ball,cannonSpec);
-    const pearl=projectileArrival(p,o.pearl,pearlSpec);
+    const pearl=pearlArrival(p,o);
     const intercept=p.hero.ability==='anchor' && p.energy>=60 && !p.ball ? anchorArrival(p,o):Infinity;
     const absorb=p.hero.ability==='chime' && !p.chimes.length && p.energy>=60 && d<=chimeSpec.reach &&
       (gear<Infinity && gear>=chimeSpec.wind ||
@@ -1331,8 +1336,9 @@ class Match {
       const r=p.pearl,o=this.f[1-p.side];
       if (!r || r.placed===this.clock) continue;
       const before=Math.abs(r.x-r.start);
+      const target=pearlTarget(p,o);
       r.elapsed+=dt;
-      r.x+=r.dir*Math.min(dt*s.speed,Math.abs(r.end-r.x));
+      r.x+=r.dir*Math.min(dt*s.speed,Math.abs(target-r.x));
       const distance=Math.abs(r.x-r.start);
       const end=Math.abs(r.x-r.end)<1e-9;
       const armed=distance+1e-9>=s.arm || end;

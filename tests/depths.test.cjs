@@ -255,3 +255,65 @@ test('Все три испытания достижимы с полным здо
     assert.equal(wins,3,trial.title);
   }
 });
+
+test('ИИ защищается от взрыва, а не от пролёта. Баст ловит близкий взрыв только после второго тапа',()=>{
+  for (const gap of [235,510]) for (const manual of [true,false]) {
+    const m=start(mari,gap,{},bast);
+    const [a,b]=m.f;
+    step(m,15);
+    step(m,1,{special:manual});
+    step(m,13);
+    assert.equal(m.canIntercept(b,a,gap),false,'До вылета нет снаряда для перехвата');
+    step(m);
+    const close=gap===235 && manual;
+    assert.equal(m.canIntercept(b,a,gap),close);
+    const reply=m.ai(b,a,1/120,()=>.1);
+    assert.equal(!!reply.special,close);
+    assert.ok(!reply.block);
+    if (close) {
+      step(m,1,{},reply);
+      step(m,16);
+      assert.equal(m.stats[1].catches,1);
+      assert.equal(b.hp,100);
+    }
+  }
+  const m=start(mari,510,{},bast);
+  const [a,b]=m.f;
+  for (let tick=1;tick<=66;tick++) {
+    step(m);
+    if (tick<30) continue;
+    b.think=0;
+    assert.equal(m.canIntercept(b,a,510),tick>=54);
+    assert.equal(!!m.ai(b,a,1/120,()=>.1).block,tick>=66);
+  }
+});
+
+test('Метка взрыва совпадает с эффектом у обеих стен, после вылета и при поздней очереди',()=>{
+  const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','data.js'),'utf8');
+  const target=require('node:vm').runInNewContext(source+'\npearlTarget');
+  for (const side of [0,1]) for (const wall of [true,false]) for (const manual of [true,false]) {
+    const m=start(mari,100,{},0,side);
+    const p=m.f[side],o=m.f[1-side];
+    if (wall) {
+      p.x=side?170:1110;
+      o.x=side?70:1210;
+    }
+    step(m,10);
+    step(m,1,...(side?[{},{special:manual}]:[{special:manual}]));
+    const x=wall ? side?35:1245 : p.x+p.dir*(manual?180:510);
+    assert.equal(target(p,o),x);
+    step(m,19);
+    assert.equal(target(p,o),x);
+    for (let i=0;i<73 && p.pearl;i++) step(m);
+    assert.equal(m.effects.find(e=>e.type===(manual?'pearlPop':'pearlBurst'))?.x,x);
+  }
+  const m=start(mari,420);
+  step(m,85);
+  const [a,b]=m.f;
+  m.freeze=.05;
+  step(m,1,special);
+  const x=target(a,b);
+  assert.equal(x,a.pearl.x+6);
+  step(m,10);
+  assert.equal(m.effects.find(e=>e.type==='pearlPop').x,x);
+});

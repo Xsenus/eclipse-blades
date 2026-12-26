@@ -44,6 +44,16 @@ const clawSpec={guard:.1, wind:.575, end:1.025, range:230, height:245, damage:21
   boostWind:.775, boostDamage:29, advance:375, push:240, launch:560};
 const pearlSpec={wind:.25, end:.7, offset:78, reach:510, speed:720, radius:130, height:145, y:92,
   damage:24, manualDamage:22, arm:180, push:320, launch:340};
+// The warning, the camera and the opponent all see the same blast point.
+// A tap during hitstop takes effect on the next moving tick, never behind the orb.
+function pearlTarget(p,o) {
+  const r=p.pearl,dir=r ? r.dir:Math.sign(o.x-p.x)||p.dir;
+  const start=r ? r.start:p.x;
+  const end=r ? r.end:Math.min(1245,Math.max(35,start+dir*pearlSpec.reach));
+  if (!p.pearlQueued) return end;
+  const next=r ? Math.abs(r.x-start)+pearlSpec.speed/120:0;
+  return start+dir*Math.min(Math.abs(end-start),Math.max(pearlSpec.arm,next));
+}
 const surgeSpec={start:.125, wind:.325, second:.625, end:1.025, advance:90, range:220, finishRange:340,
   height:145, damage:10, finishDamage:12, boostDamage:17, push:110, stun:.2};
 const heroes = [
