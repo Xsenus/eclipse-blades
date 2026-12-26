@@ -33,7 +33,9 @@ const {chromium}=require('playwright');
       'drawWind','drawReady','drawShot','drawGold','drawHit',
       'ramWind','ramRush','ramReady','ramHit','ramBreak',
       'javelinWind','javelinMark','javelinThrow','javelinBolt','javelinCenter','javelinEdge',
-      'stompWind','stompFirst','stompReady','stompSecond','stompHit'];
+      'stompWind','stompFirst','stompReady','stompSecond','stompHit',
+      'scarabWind','scarabLaunch','scarabRise','scarabHit','scarabGold',
+      'jawsWind','jawsLeap','jawsSnap','jawsHit','jawsFang'];
     const result=await page.evaluate(async names=>{
       const rate=48000;
       const bytes=await (await fetch('assets/battle.mp3')).arrayBuffer();
@@ -121,7 +123,7 @@ const {chromium}=require('playwright');
       const muted=await render([[0,names]],{mute:true});
       const zero=await render([[0,names]],{fx:0});
       const intros=[];
-      for (const stage of ['saloon','summit','maze']) {
+      for (const stage of ['saloon','summit','maze','delta','crypt']) {
         const full=await render([],{stage});
         const cut=await render([],{stage,cut:true});
         const local=await render([],{stage,music:true,local:true});
@@ -137,7 +139,9 @@ const {chromium}=require('playwright');
         ['lin',{},0,0],['lin',{},0,1],['lin',{},0,2],['shen',{}],['shen',{light:true}],
         ['jess',{}],['jess',{},38],['jess',{},39,'edge'],['jess',{},47,'gold'],['jess',{},90],
         ['hank',{}],['hank',{block:true},0,'edge'],['hank',{block:true}],
-        ['rhea',{}],['rhea',{},0,'edge'],['minos',{}],['minos',{},0,'far'],['minos',{},0,'both']]) {
+        ['rhea',{}],['rhea',{},0,'edge'],['minos',{}],['minos',{},0,'far'],['minos',{},0,'both'],
+        ['nefra',{}],['nefra',{},0,'edge'],['nefra',{},0,'gold'],['nefra',{},0,'far'],
+        ['sebek',{}],['sebek',{jump:true}]]) {
         const reflectionGap=hero==='brig' && variant;
         const manual=variant==='manual',far=variant==='far';
         const timeline=new Map();
@@ -147,7 +151,8 @@ const {chromium}=require('playwright');
         const rival={kira:'tai',lyra:'golem',ruta:'bron',bron:'lyra',goro:'ruta',kess:'aya',brig:reflectionGap?'kess':'goro',
           yara:'brig',tar:reply.special?'yara':'kess',mari:manual?'kai':'tar',kai:'yara',
           vega:far?'atlas':'golem',atlas:'mari',lin:variant===2?'atlas':'golem',shen:'tar',
-          jess:'golem',hank:reply.block?'atlas':'tar',rhea:'golem',minos:far?'atlas':'tar'}[hero];
+          jess:'golem',hank:reply.block?'atlas':'tar',rhea:'golem',minos:far?'atlas':'tar',
+          nefra:variant?'shen':'golem',sebek:'tar'}[hero];
         const opponent=rival?heroIndex(rival):0;
         const m=new Match('versus',[heroIndex(hero),opponent],0,1,name=>{
           if (!timeline.has(tick)) timeline.set(tick,[]);
@@ -164,14 +169,16 @@ const {chromium}=require('playwright');
           aya:150,goro:560,kess:710,brig:reflectionGap||195,yara:320,tar:reply.special?525:220,mari:manual?235:620,kai:far?370:275,
           vega:far?940:610,atlas:210,lin:[350,505,870][variant],shen:reply.light?180:210,
           jess:580,hank:variant==='edge'?480:reply.block?730:210,
-          rhea:variant==='edge'?850:580,minos:far?520:215};
+          rhea:variant==='edge'?850:580,minos:far?520:215,
+          nefra:variant==='edge'?348:far?750:variant==='gold'?490:300,sebek:350};
         if (hero==='vega' || hero==='lin') m.f[0].x=640-gap[hero]/2;
         m.f[1].x=m.f[0].x+(gap[hero]||170);
         m.f[1].hp=({rin:25,zar:30,veya:28,siv:22,ulf:25,kira:23,volt:22,lyra:24,felix:23,ruta:25,bron:27,aya:30,goro:28,kess:25,brig:reflectionGap?28:24,
           yara:23,tar:reply.special?29:21,mari:manual?22:24,kai:far?12:27,vega:far?15:26,atlas:25,
           lin:[16,21,27][variant],shen:reply.light?29:21,
           jess:variant?27:16,hank:reply.block?27:18,
-          rhea:variant==='edge'?16:25,minos:far?17:variant==='both'?30:13})[hero]||10;
+          rhea:variant==='edge'?16:25,minos:far?17:variant==='both'?30:13,
+          nefra:variant && !far?26:16,sebek:reply.jump?29:20})[hero]||10;
         const cleanse=hero==='veya' && reply.light;
         if (cleanse) m.f[0].hp=6;
         for (;tick<240 && !m.outro;tick++) {
@@ -256,6 +263,19 @@ const {chromium}=require('playwright');
               (hero==='rhea' && !last.includes('javelinBolt')))
             throw Error('Unexpected '+hero+' finishing sounds: '+played.join());
         }
+        if (hero==='nefra' || hero==='sebek') {
+          // Check short, rising and landed scarabs separately. At the first
+          // gold distance, the rise, hit and KO all happen on the same tick.
+          const expected=hero==='nefra'
+            ? ['scarabWind','scarabLaunch',...(variant?['scarabRise']:[]),variant && !far?'scarabGold':'scarabHit']
+            : ['jawsWind','jawsLeap','jawsSnap',reply.jump?'jawsFang':'jawsHit'];
+          const played=[...timeline.values()].flat().filter(name=>/^(scarab|jaws)/.test(name));
+          const last=timeline.get(tick-1)||[];
+          if (played.join()!==expected.join() || !last.includes(expected.at(-1)) ||
+              last.includes('scarabRise')!==(variant==='edge') || last.includes('jawsSnap')!==(hero==='sebek') ||
+              !last.includes('crash') || !last.includes('finish'))
+            throw Error('Unexpected '+hero+' finishing sounds: '+played.join());
+        }
         const web=await render(timeline,{music:true});
         const local=await render(timeline,{music:true,local:true});
         fights.push({events:Array.from(timeline.values()).flat(),web:web.peak,local:local.peak});
@@ -273,7 +293,7 @@ const {chromium}=require('playwright');
     }
     for (const {stage,full,cut,local} of result.intros) {
       console.log(stage,'intro peak',full.peak.toFixed(4),'side',full.sidePeak.toFixed(4),'local bound',local.peak.toFixed(4));
-      // The original round signal is mono. Only the two new rooms add reflections.
+      // The original round signal is mono. The arena accents add quiet stereo detail.
       if (stage==='saloon') assert.equal(full.sidePeak,0);
       else assert.ok(full.sidePeak>.001 && full.sidePeak<.1,stage);
       assert.ok(full.peak>0 && full.peak<1 && local.peak<1,stage);

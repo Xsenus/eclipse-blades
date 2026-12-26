@@ -129,6 +129,23 @@ function arenaIntro(stage) {
       tone('noise',3190,556,.17,.143*gain,t,pan,.006);
       tone('sine',713,492,.26,.076*gain,t,pan,.005);
     }
+  } else if (stage==='delta') {
+    // Water touches the reeds. A distant bird calls over a nearby splash.
+    tone('noise',751,311,.826,.172,.034,-.48,.236);
+    tone('noise',1430,473,.681,.152,.214,.37,.137);
+    tone('sine',1600,2710,.131,.066,.358,-.53,.032);
+    tone('sine',2670,1420,.193,.056,.464,-.42,.018);
+    tone('noise',2680,629,.188,.167,.767,.53,.014);
+    tone('sine',421,887,.156,.074,.778,.44,.009);
+  } else if (stage==='crypt') {
+    // Sand falls as a stone seal slides shut. Its thud travels up the vault.
+    tone('noise',940,217,.649,.158,.077,-.27,.195);
+    tone('triangle',169,74,.594,.083,.112,0,.151);
+    tone('noise',1960,4530,.746,.096,.319,.33,.222);
+    for (const [t,pan,gain] of [[.436,0,1],[.582,-.46,.58],[.816,.54,.35]]) {
+      tone('triangle',298,109,.297,.101*gain,t,pan,.009);
+      tone('noise',1210,136,.251,.155*gain,t,pan,.011);
+    }
   }
 }
 function sound(name) {
@@ -137,6 +154,84 @@ function sound(name) {
     case 'success':
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
+      break;
+    case 'scarabWind':
+      // The sickle leaves its sheath and the scarab opens its wing cases.
+      tone('noise',4340,943,.115,.227,0,.24,.004);
+      tone('sine',1223,1512,.218,.123,.006,0,.007);
+      tone('triangle',342,725,.188,.139,.017,0,.068);
+      for (const [t,pan] of [[.065,-.31],[.129,.33]]) {
+        tone('noise',5790,1360,.065,.218,t,pan,.003);
+        tone('sine',2840,2250,.092,.078,t,pan,.004);
+      }
+      break;
+    case 'scarabLaunch':
+      // The beats tighten as the wings take over from the initial throw.
+      tone('triangle',207,364,.239,.171,0,0,.013);
+      tone('noise',680,3150,.216,.277,.003,0,.036);
+      tone('triangle',491,774,.219,.082,.011,0,.032);
+      for (const [i,t] of [0,.047,.086,.119,.147,.171].entries()) {
+        tone('noise',2110+410*i,613,.056,.243,t,i%2 ? .35:-.35,.003);
+      }
+      break;
+    case 'scarabRise':
+      tone('sine',689,2770,.223,.133,0,0,.009);
+      tone('triangle',391,1140,.147,.151,.012,0,.019);
+      tone('noise',1240,5770,.191,.253,.006,.33,.052);
+      tone('noise',3720,1020,.118,.165,.051,-.33,.017);
+      break;
+    case 'scarabHit':
+    case 'scarabGold':
+      // A gold hit leaves two bright, inharmonic rings after the initial cut.
+      tone('triangle',1678,411,.194,.146,.017,.28,.003);
+      tone('noise',5340,694,.152,.244,.029,-.24,.004);
+      tone('sine',812,345,.139,.102,.055,0,.009);
+      if (name==='scarabGold') {
+        tone('sine',1619,1562,.351,.142,.071,0,.004);
+        tone('sine',3562,3310,.232,.079,.084,-.38,.005);
+        tone('noise',6970,2130,.147,.185,.124,.41,.004);
+      }
+      break;
+    case 'jawsWind':
+      // A low throat rattle punctuated by two shifting armour plates.
+      tone('triangle',211,96,.153,.173,0,0,.014);
+      tone('triangle',187,84,.143,.128,.005,0,.016);
+      tone('noise',3560,678,.171,.277,.008,-.23,.037);
+      for (const t of [.016,.089]) {
+        tone('noise',3450,596,.084,.218,t,.29,.003);
+        tone('sine',673,552,.083,.119,t,0,.005);
+      }
+      break;
+    case 'jawsLeap':
+      // A surge of water breaks into droplets across the leap.
+      tone('sine',225,59,.226,.185,0,0,.012);
+      tone('noise',641,3790,.248,.362,0,-.23,.039);
+      tone('noise',1940,454,.331,.301,.061,.31,.046);
+      tone('triangle',144,451,.256,.137,.008,0,.074);
+      for (const [t,pan,f] of [[.099,.4,798],[.144,-.36,496],[.223,.27,617]])
+        tone('sine',f,f*1.82,.097,.082,t,pan,.009);
+      break;
+    case 'jawsSnap':
+      // The teeth close in quick succession, followed by the weight of the landing.
+      for (const [t,pan,f] of [[0,-.21,911],[.024,.23,595]]) {
+        tone('noise',5180,738,.092,.329,t,pan,.002);
+        tone('triangle',f,147,.106,.169,t,0,.003);
+      }
+      tone('sine',143,41,.304,.222,.053,0,.008);
+      tone('noise',1860,297,.248,.247,.077,-.26,.012);
+      break;
+    case 'jawsHit':
+    case 'jawsFang':
+      tone('triangle',533,133,.19,.181,.012,0,.005);
+      tone('noise',3610,425,.179,.252,.041,-.29,.006);
+      tone('noise',2120,309,.134,.218,.092,.27,.004);
+      if (name==='jawsFang') {
+        // Catching a jumper adds a long, rough snarl over the landing.
+        tone('triangle',261,71,.359,.167,.072,0,.029);
+        tone('triangle',278,81,.338,.119,.084,0,.025);
+        tone('noise',632,2570,.237,.247,.094,.31,.082);
+        tone('noise',4830,713,.176,.232,.168,-.43,.004);
+      }
       break;
     case 'javelinWind':
       // A bronze shaft slides through the hand, its tip starting to sing.
