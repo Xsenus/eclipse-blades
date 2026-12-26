@@ -734,7 +734,7 @@ class Match {
     } else if (p.hero.ability==='grapple' && d<=moves.light.range && !aegisOpen(o) &&
         o.action!=='block' && (o.stun || p.comboTime || attackFor(o)) && random()<[.4,.66,.87][level]) {
       intent.light=true;
-    } else if ((tempo || ulf || o.recall || ['slide','trump','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','wyrm','roar','draw','ram'].includes(p.hero.ability)) &&
+    } else if ((tempo || ulf || o.recall || ['slide','trump','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','wyrm','roar','ram'].includes(p.hero.ability)) &&
         d<=moves.light.range && !aegisOpen(o) &&
         (o.stun || (o.struck && attackFor(o)) || p.comboTime || o.action==='block') &&
         random()<[.36,.57,.79][level]) {
