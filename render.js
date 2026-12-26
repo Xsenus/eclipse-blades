@@ -36,14 +36,19 @@ function adjustResolution(elapsed) {
   }
   // A few missed refreshes every second can feel uneven without ever hitting
   // five consecutive 50 ms frames. On wide touch screens, reduce pixel work
-  // once per match. Single hitches decay, and neither input nor simulation slows.
-  if (balanced || canvas.width<=1120 || !phoneBattle.matches || portraitFight.matches || save.eco) {
+  // in two stages. Single hitches decay, and neither input nor simulation slows.
+  if (canvas.width<=960 || !phoneBattle.matches || portraitFight.matches || save.eco) {
     lateBudget=0;
     return false;
   }
-  lateBudget=Math.max(0,lateBudget+(elapsed>=.025 ? 6:-1));
-  if (lateBudget>=18) {
-    balanced=true;
+  // At 1120 or below, require sustained misses before going to 960.
+  // Reset each tier's debt so that a resize cannot trigger both at once.
+  const lastTier=canvas.width<=1120;
+  lateBudget=Math.max(0,lateBudget+(elapsed>=.025 ? (lastTier ? 4:6):-1));
+  if (lateBudget>=(lastTier ? 36:18)) {
+    lateBudget=0;
+    if (lastTier) game.classList.add('reduced');
+    else balanced=true;
     fitBattleCanvas();
     return true;
   }
@@ -125,6 +130,8 @@ const sheetImage=hero=>battleImage(hero.sheet);
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  rhea:[[111,91],[110,66],[128,66],[93,44],[44,59],[131,57],[128,127],[107,22],[90,22],[108,143],[114,78],[89,71],[60,85],[110,144],[141,69],[130,60],[100,28],[26,59],[132,17],[139,83]],
+  minos:[[111,99],[117,74],[134,71],[107,50],[33,51],[131,55],[129,137],[92,15],[95,16],[114,142],[126,75],[95,62],[116,61],[82,144],[142,81],[133,58],[105,26],[129,112],[88,16],[131,140]],
   jess:[[110,86],[109,87],[111,85],[116,61],[114,82],[130,70],[128,132],[116,32],[73,19],[91,144],[123,90],[105,89],[117,81],[97,144],[131,66],[134,71],[55,99],[113,44],[143,55],[119,37]],
   hank:[[112,90],[115,86],[121,85],[116,58],[111,73],[126,62],[125,134],[109,25],[69,26],[74,142],[124,86],[103,84],[110,69],[76,141],[125,49],[137,61],[124,138],[41,83],[121,121],[128,31]],
   lin:[[112,83],[111,82],[119,83],[115,58],[80,61],[128,67],[127,130],[113,27],[78,20],[90,141],[126,87],[106,87],[57,101],[95,141],[127,64],[19,69],[106,64],[107,18],[100,142],[126,53]],
@@ -185,6 +192,14 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if (p.hero.ability==='javelin') {
+        const t=n+1e-9;
+        return [t<javelinSpec.mark?16:t<javelinSpec.throw?17:t<javelinSpec.wind?18:19,0];
+      }
+      if (p.hero.ability==='stomp') {
+        if (p.tempoQueued) return [n+1e-9<stompWave.wind?18:19,0];
+        return [n+1e-9<stompSpec.wind?16:17,0];
+      }
       if (p.hero.ability==='draw') {
         const wind=p.draw?.wind??drawSpec.wind;
         return [n<.1?16:n<.2?17:n<wind+.06?18:19,0];
@@ -1770,6 +1785,155 @@ function templeImpact({type,dir,seed},u,c) {
     line(dx*radius,dy*radius,dx*(radius+18),dy*(radius+18),4,i%2?c:'#ffffd0');
   }
 }
+// The inner ellipse and outer rim use the actual two damage radii.
+const thunderGlyph=new Path2D('M5 -28L-20 4H-3L-8 30L20 -5H3L14 -28Z');
+const skyBolt=new Path2D('M-12 -805L44 -605L9 -620L56 -430L10 -447L34 -312L-18 -243L26 -254L-17 -115L5 -128L0 0 M31 -310L124 -410L112 -378L178 -450 M-12 -120L-108 -226L-94 -218L-151 -314');
+const spearhead=new Path2D('M55 -11L102 0L55 11L62 0Z');
+function thunderSpear(c) {
+  line(-38,0,67,0,7,'#162145');
+  line(-38,-1,67,-1,3,'#ffcd58');
+  for (const x of [-35,-7,8,52]) line(x,-4,x,4,4,'#fff4af');
+  ctx.fillStyle=c;ctx.fill(spearhead);
+  ctx.strokeStyle='#113856';ctx.lineWidth=2;ctx.stroke(spearhead);
+  line(58,0,93,0,3,'white');
+}
+function thunderMark(p,c) {
+  const {mark,wind,radius,core}=javelinSpec;
+  const u=clamp((p.time-mark)/(wind-mark),0,1);
+  ctx.save();ctx.translate(p.javelinX,floorY);
+  ctx.fillStyle='#091931c9';
+  ctx.beginPath();ctx.ellipse(0,0,radius,27,0,0,TAU);ctx.fill();
+  for (const r of [radius,core]) {
+    ctx.beginPath();ctx.ellipse(0,0,r,r===core?16:27,0,0,TAU);
+    ctx.strokeStyle=r===core?'#fff8a9':c;ctx.lineWidth=5;ctx.stroke();
+    if (r===core) {ctx.fillStyle='#ffce4677';ctx.fill();}
+    for (const x of [-r,r]) line(x,0,x,-25-u*52,4,r===core?'#ffdd76':c);
+  }
+  // Keep the countdown outside the opponent's silhouette.
+  ctx.translate(0,-276);
+  ctx.fillStyle='#071934ed';
+  ctx.beginPath();ctx.arc(0,0,43,0,TAU);ctx.fill();
+  ctx.strokeStyle=c;ctx.lineWidth=6;
+  ctx.beginPath();ctx.arc(0,0,38,-TAU/4,TAU*(.75-u));ctx.stroke();
+  ctx.fillStyle=u>.79?'#ffda59':'#fff';ctx.fill(thunderGlyph);
+  ctx.restore();
+}
+function stompTell(p,c) {
+  const ready=p.tempoReady,second=p.tempoQueued && !p.struck;
+  if (!ready && !second && p.struck) return;
+  const s=second||ready?stompWave:stompSpec;
+  const range=Math.min(s.range,p.dir>0?1210-p.x:p.x-70);
+  const color=second?'#93ffda':ready?'#ffdb53':c;
+  ctx.save();ctx.translate(p.x,floorY+7);
+  ctx.save();ctx.scale(p.dir,1);
+  line(0,0,range,0,15,'#1d1025ce');
+  line(0,0,range,0,5,color);
+  line(range,6,range,-s.height,4,color);
+  for (let x=60;x<range-15;x+=57) {
+    line(x,-13,x+12,0,4,color);line(x+12,0,x,13,4,color);
+  }
+  ctx.restore();
+  if (ready || second) {
+    const left=ready?clamp((stompSpec.close-p.time)/(stompSpec.close-stompSpec.open),0,1):1;
+    ctx.translate(0,-279);
+    ctx.fillStyle='#21152aec';
+    ctx.beginPath();ctx.arc(0,0,46,0,TAU);ctx.fill();
+    ctx.strokeStyle=color;ctx.lineWidth=6;
+    ctx.beginPath();ctx.arc(0,0,41,-TAU/4,TAU*(left-.25));ctx.stroke();
+    if (ready) caption('×2',0,14,39,color);
+    else {
+      line(-18,0,-4,14,8,color);line(-4,14,20,-15,8,color);
+    }
+  }
+  ctx.restore();
+}
+const lavaCrest=new Path2D('M-59 2L-48 -12L-58 -43L-33 -28L-44 -62L-20 -52L-24 -77L-9 -68L-9 -90L26 -67L35 -43L49 -49L60 -15L57 1Z');
+const faultRock=new Path2D('M0 5L-9 -37L-2 -48L9 -30L8 2Z');
+function stompFront(r,c) {
+  ctx.save();ctx.translate(r.x,floorY);ctx.scale(r.dir,1);
+  const tail=Math.min(Math.abs(r.x-r.start),196);
+  line(-tail,0,0,0,16,'#f34b27b8');
+  for (let x=20;x<tail;x+=41) {
+    const height=76*(1-x/206);
+    line(-x,0,-x-18,-height,8,c);
+    line(-x+7,2,-x-7,-height*.75,3,'#fff6b7');
+  }
+  ctx.scale(stompWave.radius/60,stompWave.height/90);
+  ctx.fillStyle='#b0271d';ctx.fill(lavaCrest);
+  ctx.strokeStyle=c;ctx.lineWidth=6;ctx.stroke(lavaCrest);
+  ctx.scale(.8,.74);ctx.fillStyle='#ffcf46';ctx.fill(lavaCrest);
+  ctx.scale(.77,.72);ctx.fillStyle='#fff9ce';ctx.fill(lavaCrest);
+  ctx.restore();
+  // Shards lifted by the front drop back at the same point on the floor.
+  ctx.save();ctx.translate(r.start,floorY);ctx.scale(r.dir,1);
+  const travelled=Math.abs(r.x-r.start);
+  for (let i=Math.max(0,Math.ceil((travelled-215)/31));i*31<travelled;i++) {
+    const d=travelled-i*31;
+    const lift=Math.sin(Math.PI*d/215);
+    ctx.save();ctx.translate(i*31,-lift*(10+i%3*6));
+    ctx.rotate((i%3-1)*.43-.24);
+    ctx.scale(.85,lift*(.82+.26*(i%4)));
+    ctx.fillStyle='#492537';ctx.fill(faultRock);
+    ctx.strokeStyle=c;ctx.lineWidth=2.8;ctx.stroke(faultRock);
+    line(-2,-41,3,-26,3,'#ffdd92');
+    ctx.fillStyle='#ffd792';ctx.fillRect(-11,-60-(i*23)%31,6,7);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function olympusImpact(effect,u,c) {
+  const {type,dir,seed,age}=effect;
+  if (type==='javelinMark' || type==='stompReady') return;
+  if (type==='javelinThrow') {
+    if (age>.19) return;
+    ctx.scale(dir,1);ctx.translate(82+age*790,-75-age*3130);
+    ctx.rotate(-1.32);ctx.scale(1.5,1.5);
+    line(-196,0,0,0,14,c+'88');thunderSpear(c);
+    return;
+  }
+  if (type==='javelinBolt') {
+    ctx.lineJoin='bevel';
+    ctx.globalAlpha*=clamp(1.25-u*1.95,0,1);
+    for (const width of [38,18,7]) {
+      ctx.strokeStyle=width===7?'#fff':width===18?c:c+'55';
+      ctx.lineWidth=width;ctx.stroke(skyBolt);
+    }
+    glow(0,-16,194,c);
+    ctx.scale(1,.22);glow(0,0,javelinSpec.radius*1.3,'#ffffff');
+    return;
+  }
+  ctx.scale(dir,1);
+  if (type.endsWith('Wind')) {
+    ctx.translate(30,0);glow(0,0,75,c+'80');
+    const r=86*(1-u);
+    for (let i=0;i<8;i++) {
+      ctx.rotate(TAU/8);line(r,0,r+15,-9,4,c);
+    }
+    return;
+  }
+  if (type==='stompFirst' || type==='stompSecond') {
+    const size=type==='stompFirst'?stompSpec.range:132;
+    ctx.globalAlpha*=Math.max(0,1-u*1.3);
+    ctx.translate(size/2,0);
+    const radius=size*.5*Math.min(1,u*5+.42);
+    ctx.beginPath();ctx.ellipse(0,0,radius,26,0,0,TAU);
+    ctx.strokeStyle='#ffbf50';ctx.lineWidth=6;ctx.stroke();
+    for(let i=0;i<12;i++) {
+      const dx=(i/11-.5)*size;
+      const y=Math.min(0,u*(310*u-200-13*(i%5)));
+      ctx.fillStyle=i%2?'#ff9742':'#ffe88e';
+      ctx.fillRect(dx,y,5+i%4,12);
+    }
+    return;
+  }
+  const core=type==='javelinCenter';
+  glow(0,0,core?166:93,core?'#fff5a1':c);
+  for (let i=0;i<12;i++) {
+    const r=30+(1-(1-u)**2)*(62+i%4*22);
+    ctx.rotate(TAU/12+seed*.05);
+    line(r,0,r+17,0,4+i%4,i%2?'#ffefad':c);
+  }
+}
 // The ring above Jess stays visible when the thumb covers the lightning key.
 // The gold sector and progress marker use the same clock as releaseDraw.
 const badgeStar=new Path2D('M0 -25L7 -9L24 -8L11 4L15 21L0 12L-15 21L-11 4L-24 -8L-7 -9Z');
@@ -2650,6 +2814,16 @@ function blade(p,frame,angle,color) {
     ctx.restore();
   }
   ctx.lineCap='round';
+  if (p.hero.ability==='javelin' || p.hero.ability==='stomp') {
+    if (frame<16 && p.hero.ability==='javelin' && frame!==13 && frame!==15) {
+      if (p.action==='idle') ctx.rotate(-1.28-angle);
+      thunderSpear(color);
+    } else if (frame<16 && attackFor(p)) glow(0,0,32,color+'cf');
+    else if (frame===17 && p.tempoReady) glow(0,0,32,'#ffc849bc');
+    else if (frame===18 && !p.struck) glow(0,0,40,color+'dd');
+    ctx.restore();
+    return;
+  }
   if (p.hero.ability==='draw' || p.hero.ability==='ram') {
     if (frame===18 && drawReady(p)) glow(0,0,36,'#ffeb81eb');
     if (frame<16 && attackFor(p)) glow(0,0,24,color+'c9');
@@ -2791,7 +2965,7 @@ function clipHitFlash() {
   ctx.clip(box);
   ctx.setTransform(m);
 }
-const mirrorTint=p=>['recall','grapple','roar','draw'].includes(p.hero.ability)?'#77d9ff':'#ff6845';
+const mirrorTint=p=>['recall','grapple','roar','draw','stomp'].includes(p.hero.ability)?'#77d9ff':'#ff6845';
 const matchTint=(p,match)=>p.side && match.ids[0]===match.ids[1]?mirrorTint(p):p.hero.color;
 // A slow device may simulate the entire 200 ms dash between two paints.
 // Preserve its actual path until the next paint without delaying the match.
@@ -2863,7 +3037,7 @@ function fighterArt(p,t,mirror) {
   } else if (p.action==='hurt') ctx.rotate(-.12*Math.sin(Math.min(1,p.time/.24)*Math.PI));
   if (p.wheel && frame>=17) wheelFlight(p,color);
   else if (p.piston || p.action==='dash' ||
-      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram'].includes(p.hero.ability))) {
+      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram','javelin','stomp'].includes(p.hero.ability))) {
     glow(0,-78,123,color+'77');
     for (let i=1;i<=3;i++) {
       ctx.globalAlpha=.21/i;
@@ -2998,6 +3172,8 @@ function particles(effect) {
   ctx.globalAlpha=1-u;
   if (type.startsWith('tempo') || type.startsWith('sand')) {
     sandsEffect(effect,u,color);
+  } else if (type.startsWith('javelin') || type.startsWith('stomp')) {
+    olympusImpact(effect,u,color);
   } else if (type.startsWith('draw') || type.startsWith('ram')) {
     westImpact(effect,u,color);
   } else if (type.startsWith('wyrm') || type.startsWith('roar')) {
@@ -3632,6 +3808,41 @@ const orbitShip=new Path2D('M-42 -4 L-51 -16 L-40 -16 L-17 -5 L1 -8 L30 -4 L49 2
 const moonRock=new Path2D('M-9 -14 L4 -15 L14 -5 L11 8 L-4 13 L-12 6 L-14 -4Z');
 // Wind carries bamboo leaves over the water and lanterns above the palace.
 const bambooLeaf=new Path2D('M-22 0Q-2 -11 22 0Q-4 8 -22 0Z');
+// Both panoramas move with the camera. Keep particles above the combat lane.
+const petal=new Path2D('M-8 0Q-3 -8 9 -2Q6 5 -8 0Z');
+function olympusWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  ctx.save();ctx.translate(-dx,0);
+  if (stage==='summit') {
+    // Three distant birds riding the same updraft at slightly different heights.
+    ctx.strokeStyle='#344462c7';ctx.lineWidth=2.4;
+    for (let i=0;i<3;i++) {
+      const x=(t*48+350+i*47)%1830-224,y=180+Math.sin(t*.95+i)*18+i*11;
+      const w=14-2*i,a=Math.cos(t*4+i)*8-2;
+      ctx.beginPath();ctx.moveTo(x-w,y+a);ctx.quadraticCurveTo(x-3,y-4,x,y);
+      ctx.quadraticCurveTo(x+4,y-3,x+w,y+a);ctx.stroke();
+    }
+    for (let i=0;i<22;i+=sceneryStep(i)) {
+      const x=(t*(50+i%5*13)+i*419)%1800-220;
+      const y=(i*223+t*(17+i%3*9))%696-105+Math.cos(i+t)*10;
+      ctx.save();ctx.translate(x,y);ctx.rotate(t*1.6+i);
+      ctx.scale(1,.22+Math.abs(Math.sin(t*2+i)));
+      ctx.fillStyle=i%2?'#ffc3e7dc':'#ff709ccb';ctx.fill(petal);ctx.restore();
+    }
+  } else {
+    ctx.globalAlpha=.77+.16*Math.sin(4*t)+.06*Math.cos(9*t);
+    for (const x of [234,1046]) stageLight(x,470,139,'#ff5e20b0');
+    stageLight(640,478,142,'#ff88349a');
+    for (let i=0;i<32;i+=sceneryStep(i)) {
+      const lift=(i*73+t*(56+i%5*12))%455;
+      const x=136+(i*229%1030)+24*Math.sin(t+i);
+      ctx.fillStyle=i%3?'#ffc849':'#ff6928';
+      ctx.globalAlpha=.9*(1-lift/455);
+      ctx.fillRect(x,524-lift,2+i%3,3+i%6);
+    }
+  }
+  ctx.restore();
+}
 // Keep dust, cards and lamp light behind the combat layer.
 const tumble=new Path2D('M-24 -7Q15 -29 21 4Q-6 36 -23 -1Q-14 -29 16 -18Q29 -5 6 20Q-32 19 -16 -13L15 12M-18 6L14 -10M-10 19L3 -22M-8 -14L23 5M-20 -15Q-32 31 16 13L-17 -8M9 24L-7 -22');
 function westWeather(stage,t,dx) {
@@ -4026,6 +4237,7 @@ function neonWeather(stage,t,dx) {
   ctx.restore();
 }
 function weather(stage,t,dx) {
+  if (stage==='summit' || stage==='maze') return olympusWeather(stage,t,dx);
   if (stage==='canyon' || stage==='saloon') return westWeather(stage,t,dx);
   if (stage==='bamboo' || stage==='palace') return templeWeather(stage,t,dx);
   if (stage==='launch' || stage==='lunar') return orbitWeather(stage,t,dx);
@@ -4256,6 +4468,13 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
         high=Math.min(1280,Math.max(high,x+wyrmSpec.radius));
       }
     }
+    for (const p of match.f) {
+      const x=p.javelinX??p.aftershock?.x;
+      if (x==null) continue;
+      const r=p.aftershock?stompWave.radius:javelinSpec.radius;
+      low=Math.max(0,Math.min(low,x-r));
+      high=Math.min(1280,Math.max(high,x+r));
+    }
     for (const p of match.f) if (targeting(p)) {
       const x=clamp(p.x+p.dir*railSpec.far,0,1280);
       low=Math.min(low,x);
@@ -4300,6 +4519,8 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
       peak=Math.max(peak,164);
     }
     if (p.wheel) peak=Math.max(peak,wheelSpec.peak*Math.sin(Math.PI*Math.min(.5,p.wheel.progress+.14)));
+    include(p.javelinX,javelinSpec.radius);
+    include(p.aftershock?.x,stompWave.radius);
     include(p.gear?.x,gearSpec.radius);
     include(p.recall?.x,121);
     if (p.ball) include(p.ball.x,cannonSpec.radius);
@@ -4353,7 +4574,7 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
   return {left,zoom:1280/width};
 }
 // Source Y where the far edge of the playable floor begins in each panorama.
-const boardEdges={canyon:386,saloon:353,bamboo:450,palace:446,launch:476,lunar:476,reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
+const boardEdges={summit:426,maze:388,canyon:386,saloon:353,bamboo:450,palace:446,launch:476,lunar:476,reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
 function paintPanorama(g,stage,bg,dx) {
   if (boardEdges[stage.id]) {
     const edge=boardEdges[stage.id];
@@ -4495,6 +4716,8 @@ function drawMatch(match,shake,portrait=false) {
   for (const p of match.f) {
     const tint=matchTint(p,match);
     showMissedDash(p,match.clock,tint);
+    if (p.javelinX!=null) thunderMark(p,tint);
+    if (p.action==='special' && p.hero.ability==='stomp') stompTell(p,tint);
     if (p.draw && !p.struck) drawSight(p,match.f[1-p.side],tint);
     if (p.ram && !p.struck) ramTrack(p,tint);
     if (p.wyrm) pillarTell(p.wyrm,tint);
@@ -4546,6 +4769,7 @@ function drawMatch(match,shake,portrait=false) {
     if (p.pearl) pearlFlight(p.pearl,matchTint(p,match));
     if (p.falcon) huntingBird(p.falcon,matchTint(p,match));
     if (p.ball) roundShot(p.ball,matchTint(p,match));
+    if (p.aftershock) stompFront(p.aftershock,matchTint(p,match));
     if (p.gear) rollingGear(p.gear,matchTint(p,match));
     if (p.sandTime>0) sandClock(p);
     if (p.rootTime>0) bindVines(p);

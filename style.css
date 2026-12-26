@@ -1050,6 +1050,7 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   overflow:auto;touch-action:pan-y;
 }
 .attackBuffer h2{font-size:1.35em;line-height:44px;margin:0}
+.attackBuffer p{line-height:1.25}
 .attackBuffer strong{color:#a6f7ff}
 .padToggles{display:grid;gap:.5em;width:100%}
 .inputOption{
@@ -1083,7 +1084,7 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .panel.attackBuffer{padding-inline:.9em}
 }
 @media(max-height:455px) and (min-width:480px){
-  .padToggles{grid-template-columns:repeat(3,minmax(0,1fr));gap:.4em}
+  .padToggles{grid-template-columns:repeat(2,minmax(0,1fr));gap:.4em}
   .panel.attackBuffer{
     width:min(94%,100vw - max(env(safe-area-inset-left),env(safe-area-inset-right))*2 - 10px,660px);
     padding:.45em 1em .7em;gap:.45em
@@ -1103,6 +1104,13 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .inputOption{padding:.45em .5em}
   .inputOption small{line-height:1.2}
   .bufferChoices button{min-height:48px}
+  .bufferHint{font-size:12px}
+  .bufferHint svg{display:none}
+}
+@media(max-height:365px) and (min-width:480px){
+  .panel.attackBuffer{gap:.32em;padding:.4em .5em}
+  .bufferChoices button{min-height:46px}
+  .inputOption{padding-block:.32em}
 }
 
 /* Training menus stay clear of the notch and the home indicator. */

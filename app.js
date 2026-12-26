@@ -85,6 +85,7 @@ function clearInput() {
   for (const p of match?.f||[]) {
     p.buffer='';
     if (p.nextDash) p.nextDash=0;
+    if (p.nextJump) p.nextJump=null;
     if (!p.side || match.mode==='versus') {
       p.tempoDown=false;
       p.pearlDown=false;
@@ -527,15 +528,19 @@ function bufferSettings() {
         <input type="checkbox" data-option="padSlide" ${save.padSlide===true?'checked':''}>
       </label>
       <label class="inputOption">
-        <span>У края кнопки<small><strong>1 игрок</strong> · Чуть мимо? Сработает ближайший удар или блок.</small></span>
+        <span>У края кнопки<small><strong>1 игрок</strong> · Сработает ближайший удар или блок.</small></span>
         <input type="checkbox" data-option="padEdge" ${save.padEdge===true?'checked':''}>
       </label>
       <label class="inputOption">
-        <span>Буфер рывка<small><strong>1 игрок</strong> · Задай рывок в последние 150 мс удара или перезарядки.</small></span>
+        <span>Буфер рывка<small><strong>1 игрок</strong> · За 150 мс до конца удара или перезарядки.</small></span>
         <input type="checkbox" data-option="dashBuffer" ${save.dashBuffer===true?'checked':''}>
       </label>
+      <label class="inputOption">
+        <span>Буфер прыжка<small><strong>1 игрок</strong> · За 150 мс до приземления или конца удара. Без повтора.</small></span>
+        <input type="checkbox" data-option="jumpBuffer" ${save.jumpBuffer===true?'checked':''}>
+      </label>
     </div>
-    <p><strong>Буфер удара</strong> позволяет нажать атаку или спецприём заранее.</p>
+    <p><strong>Буфер удара и спецприёма</strong> · Как рано нажать?</p>
     <div class="bufferChoices" role="group" aria-label="Насколько рано можно нажать">
       ${[...bufferChoices].map(([ms,label])=>
         `<button data-do="buffer:${ms}" aria-pressed="${ms===save.attackBuffer}">
@@ -953,7 +958,7 @@ function select() {
 const portraitSizes=new Map([
   ...['p0','p1','p2','p3','p4','p5','p6','p7','p8','p9','p10'].map(key=>[key,216]),
   ...['p11','p12','p13','p14','p15','p16'].map(key=>[key,184]),
-  ...Array.from({length:24},(_,i)=>['p'+(17+i),208]) // p17–p40
+  ...Array.from({length:26},(_,i)=>['p'+(17+i),208]) // p17–p42
 ]);
 function fighterArtKeys() {
   // Allow for a rotation, the 16px canvas grid and the 500/504 portrait crop.
@@ -1112,7 +1117,8 @@ function updatePadCues(pad,i) {
     pad.opening=opening;
   }
   const next=attackFor(p) && strikeKeys.includes(p.buffer) ? p.buffer:'';
-  if (p.nextDash) queueCue(pad,'dash',p.nextDash);
+  if (p.nextJump) queueCue(pad,'jump');
+  else if (p.nextDash) queueCue(pad,'dash',p.nextDash);
   else queueCue(pad,opening && taps[i].special ? 'special':next);
   const rooted=p.rootTime>0;
   // A short reel may finish while Siv is still recovering. Show the prompt
@@ -1124,12 +1130,17 @@ function updatePadCues(pad,i) {
     pad.follow=follow;
   }
   const ability=p.hero.ability;
-  if (ability==='rail' || ability==='grapple' || ability==='wyrm' || ability==='roar' || ability==='ram') {
+  if (ability==='rail' || ability==='grapple' || ability==='wyrm' || ability==='roar' || ability==='ram' ||
+      ability==='javelin' || ability==='stomp') {
     // These hints use the current positions. The enemy can still dodge or defend.
     const o=match.f[1-i],gap=Math.abs(o.x-p.x);
     let cue='';
     if (!match.outro && p.energy>=60 && !p.y && !p.stun &&
         (p.action==='idle' || p.action==='walk')) {
+      if (ability==='javelin' && gap<=javelinSpec.reach+javelinSpec.radius)
+        cue=gap<=javelinSpec.reach+javelinSpec.core ? ' · центр метки':' · край метки';
+      if (ability==='stomp' && gap<=stompWave.range && o.y<=stompWave.height)
+        cue=gap<=stompSpec.range && o.y<=stompSpec.height ? ' · вблизи':' · в зоне волны';
       if (ability==='ram' && o.y<=ramSpec.height && gap<=ramSpec.advance+ramSpec.range)
         cue=gap>=ramSpec.range+ramSpec.boostAt ? ' · с разгоном':' · вблизи';
       if (ability==='rail' && o.y<=railSpec.height && gap>=railSpec.near && gap<=railSpec.far)
@@ -1146,8 +1157,12 @@ function updatePadCues(pad,i) {
         }
       }
     }
+    if (ability==='stomp') {
+      if (p.tempoReady) cue=' · нажми ещё раз';
+      else if (p.tempoQueued && !p.struck) cue=' · волна готова';
+    }
     if (pad.lock!==cue) {
-      pad.special.classList.toggle('inRange',!!cue);
+      pad.special.classList.toggle('inRange',!!cue && p.action!=='special');
       pad.special.setAttribute('aria-label',p.hero.special+cue);
       pad.lock=cue;
     }
@@ -1502,7 +1517,7 @@ game.addEventListener('input',event=>{
   } else if (key==='padRepeat') {
     $('.stickDemo .joystick').onresize();
     persist();
-  } else if (['eco','shake','vibration','padSlide','padEdge','dashBuffer','doubleTap'].includes(key)) persist();
+  } else if (['eco','shake','vibration','padSlide','padEdge','dashBuffer','jumpBuffer','doubleTap'].includes(key)) persist();
   else refreshSound();
 });
 // A tap during the visible “БОЙ!” cue starts the trial on the first active tick.
@@ -1530,10 +1545,13 @@ function keyState(side,action,down,pointerId) {
     match.f[side].pearlDown=false;
     if (!side) cancelledOpening=false;
   }
-  if (down && inputs[side][action] && strikeKeys.includes(action)) return;
+  if (down && inputs[side][action] && (strikeKeys.includes(action) ||
+      (!side && action==='jump' && jumpBufferOn()))) return;
   inputs[side][action]=down;
   if (down && match.intro<=0 && match.outro<=0) {
-    if (!side && action==='dash' && dashBufferOn()) requestDash(0,pointerId);
+    if (!side && match.f[0].nextJump && action!=='left' && action!=='right') match.f[0].nextJump=null;
+    if (!side && action==='jump' && jumpBufferOn()) requestJump(pointerId);
+    else if (!side && action==='dash' && dashBufferOn()) requestDash(0,pointerId);
     else {
       if (!side && match.f[0].nextDash && action!=='left' && action!=='right') match.f[0].nextDash=0;
       taps[side][action]=true;
@@ -1738,6 +1756,8 @@ function moveStick(event) {
         // A long hit stop can outlast the dwell. Do not stack two gestures
         // on the same simulation step or lose the first on pointercancel.
         if (stick.swipe.pending?.queue===taps[0]) return;
+        if (jump && jumpBufferOn()) return requestJump(event.pointerId);
+        if (!jump && match.f[0].nextJump) match.f[0].nextJump=null;
         if (!jump && dashBufferOn()) return requestDash(Math.sign(x),event.pointerId);
         if (stick.swipe.centerY!=null) stick.swipe.pending={queue:taps[0],action};
         if (jump && match.f[0].nextDash) match.f[0].nextDash=0;
@@ -1820,6 +1840,7 @@ function endArrowTap(event) {
   }
   clearArrowTap();
   const heading=tap.button.dataset.control==='left'?-1:1;
+  if (match.f[0].nextJump) match.f[0].nextJump=null;
   if (dashBufferOn()) requestDash(heading,null);
   else {
     taps[0].dash=true;
@@ -1957,8 +1978,12 @@ function release(event) {
   const pair=fingers.get(event.pointerId);
   fingers.delete(event.pointerId);
   if (arrowTap?.id===event.pointerId) endArrowTap(event);
-  // Sliding back to movement releases the virtual dash key, not the command.
-  // Keep its owner through direction changes until that pointer ends or cancels.
+  // Sliding back to movement releases a virtual key, not the queued command.
+  // Keep the original owner until that pointer ends or cancels.
+  if (pair && match.f[0].nextJump?.pointer===event.pointerId) {
+    if (event.type==='pointerup') match.f[0].nextJump.pointer=null;
+    else match.f[0].nextJump=null;
+  }
   if (pair && match.f[0].dashPointer===event.pointerId) {
     if (event.type!=='pointerup') match.f[0].nextDash=0;
     match.f[0].dashPointer=null;
@@ -2029,7 +2054,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    const powers={draw:'Отпусти молнию на золотой вспышке',ram:'Начни разбег издалека',
+    const powers={javelin:'Попади молнией по метке',stomp:'Нажми ещё раз на ×2',
+      draw:'Отпусти молнию на золотой вспышке',ram:'Начни разбег издалека',
       wyrm:'Наведи одну из трёх печатей',roar:'Подойди ближе и прими удар',
       rail:'Поймай цель в прицел',grapple:'Схвати соперника вблизи',
       pearl:'Вблизи нажми молнию дважды',surge:'Начни Прибой с близкой дистанции',
@@ -2107,6 +2133,29 @@ const stepInputs=[null,null];
 function bufferOpen(attack,elapsed) {
   return save.attackBuffer>0 && elapsed>=attack.wind && attack.end-elapsed<=save.attackBuffer/1000+1e-9;
 }
+// Match.control normally treats a held jump as another press on every step.
+// Opt-in solo jumps instead consume one edge, including a released stick flick.
+function jumpBufferOn() {
+  return save.jumpBuffer===true && mode!=='versus';
+}
+function canQueueJump(p) {
+  return !match.done && match.intro<=0 && match.outro<=0 && p.hp>0 && !p.stun && !p.rootTime &&
+    !inputs[0].block && !taps[0].block && p.action!=='hurt' && p.action!=='dash' &&
+    (!p.nextJump || p.hp>=p.nextJump.hp);
+}
+const jumpBufferSteps=18;
+function requestJump(pointer) {
+  const p=match.f[0],attack=attackFor(p);
+  // Leave a queued air strike or dash intact when landing is still too far away.
+  if (!canQueueJump(p) || !landsWithin(p,jumpBufferSteps,1/120)) return;
+  if (attack) {
+    const elapsed=attackTime(p,attack);
+    if (elapsed<attack.wind || attack.end-elapsed>jumpBufferSteps/120+1e-9) return;
+  }
+  p.buffer='';
+  p.nextDash=0;
+  p.nextJump={pointer,hp:p.hp,ticks:jumpBufferSteps};
+}
 // An ordinary dash tap lives in Match.control for 190 ms during attacks but is
 // consumed immediately on cooldown. Opt-in solo input instead submits one tap
 // on the first legal tick. The fighter (and its pending direction) is replaced
@@ -2118,7 +2167,7 @@ function dashWindow(p) {
   const attack=attackFor(p),limit=.15+1e-9;
   // Only a fresh jump cancels a pending dash. Landing with the original
   // jump still held must not revoke a command accepted in the air.
-  const heldJump=inputs[0].jump && !p.y && !p.nextDash;
+  const heldJump=inputs[0].jump && !jumpBufferOn() && !p.y && !p.nextDash;
   return !match.done && match.intro<=0 && match.outro<=0 && p.hp>0 && !p.stun && !p.rootTime &&
     !inputs[0].block && !heldJump && !taps[0].block && !taps[0].jump &&
     p.action!=='hurt' && p.action!=='dash' && p.action!=='special' && p.cooldown<=limit &&
@@ -2131,11 +2180,30 @@ function requestDash(heading,pointerId) {
   p.dashPointer=pointerId;
   p.nextDash=heading || Number(!!input.right)-Number(!!input.left) || p.dir;
 }
+function movementInput(p,input,jump,dash,heading) {
+  // Keep cast latches until the real release. A false release here can
+  // detonate a pearl or trigger a second special after the queued move.
+  const special=input.special && (p.hammerLatched || p.drawLatched || p.tempoDown || p.pearlDown || !!p.pearl);
+  return {...input,light:false,heavy:false,special,jump,dash,dashDirection:heading};
+}
 function playerControls(side,attack,withTaps) {
   const held=!side && cancelledOpening ? {...inputs[0],special:false}:inputs[side];
   const fresh=withTaps && taps[side];
   let input=fresh ? {...held,...fresh}:held;
   const p=match.f[side];
+  if (!side && jumpBufferOn()) {
+    if (p.nextJump && !canQueueJump(p)) p.nextJump=null;
+    if (p.nextJump) {
+      // Physics and attack time advance before Match.control reads the jump.
+      // Wait at most 18 active ticks (150 ms) for the feet to touch down.
+      const landing=p.y+p.vy*(1/120)<=0;
+      const ready=landing && (!attack || attackTime(p,attack)+1/120>=attack.end);
+      if (!landing) p.nextJump.ticks--;
+      if (ready || !p.nextJump.ticks) p.nextJump=null;
+      return movementInput(p,input,ready,false,0);
+    }
+    if (input.jump) input={...input,jump:false};
+  }
   if (!side && dashBufferOn()) {
     if (p.nextDash && !dashWindow(p)) p.nextDash=0;
     if (p.nextDash) {
@@ -2143,10 +2211,7 @@ function playerControls(side,attack,withTaps) {
       const ready=p.cooldown<=1/120 && (!attack || p.time+1/120>=attack.end);
       const heading=p.nextDash;
       if (ready) p.nextDash=0;
-      // Magn, Mari and Zar wait for a real release after a cast. Sending a fake
-      // release here could let a held special fire again after the dash.
-      const special=input.special && (p.hammerLatched || p.drawLatched || p.tempoDown || p.pearlDown || !!p.pearl);
-      return {...input,light:false,heavy:false,special,jump:false,dash:ready,dashDirection:heading};
+      return movementInput(p,input,false,ready,heading);
     }
     // Holding the button cannot renew a rejected, cancelled or spent tap.
     if (input.dash) input={...input,dash:false};
@@ -2163,13 +2228,13 @@ function playerControls(side,attack,withTaps) {
   const repeat=!defend && !p.buffer && elapsed+1/120>=attack.end;
   // Keep a held, buffered pearl latched until the physical release. A
   // filtered frame here would turn the hold into a second tap at launch.
-  const cast=p.drawLatched || p.pearlDown || !!p.pearl || (p.action==='special' &&
-    (p.hero.ability==='tempo' || p.hero.ability==='pearl' || p.hammerLatched));
+  const cast=p.drawLatched || p.tempoDown || p.pearlDown || !!p.pearl || (p.action==='special' &&
+    (doubleTap(p) || p.hero.ability==='pearl' || p.hammerLatched));
   // On normal timing Siv can also call the quick cut during a successful reel.
   const reel=save.attackBuffer===190 && p.harpoon?.hooked && !defend && fresh.light;
-  const out=fresh ? input:{...held};
+  const out=fresh ? input:{...input};
   for (const key of strikeKeys) {
-    // Zar and Mari read the second edge. Jess and Magn need the entire hold.
+    // Zar, Minos and Mari read the second edge. Jess and Magn need the entire hold.
     if ((key==='special' && cast) || (key==='light' && reel)) continue;
     if (input[key] && !(opening && fresh[key]) && !(repeat && held[key])) out[key]=false;
   }
@@ -2189,6 +2254,7 @@ function fightStep() {
     if (b.action==='dash') rememberDash(b);
   }
   if (a.nextDash && !dashWindow(a)) a.nextDash=0;
+  if (a.nextJump && (!canQueueJump(a) || (attackFor(a) && attackFor(a)!==first))) a.nextJump=null;
   // A hit, clash or a change of phase (Zar ×2) invalidates the old recovery.
   if (first && a.buffer && strikeKeys.includes(a.buffer) && attackFor(a)!==first) a.buffer='';
   if (second && b.buffer && strikeKeys.includes(b.buffer) && attackFor(b)!==second) b.buffer='';

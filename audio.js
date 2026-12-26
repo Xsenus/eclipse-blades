@@ -113,12 +113,111 @@ function wharfAmbience(previous,now) {
     tone('noise',820,260,.74,.07,.16,pan,.23);
   }
 }
+// Short, quiet reflections behind the round announcement. They end before
+// the opening bell and share the FX bus, including its mute and voice cleanup.
+function arenaIntro(stage) {
+  if (stage==='summit') {
+    tone('noise',390,1660,.78,.106,.02,-.49,.23);
+    tone('noise',1720,310,.86,.096,.25,.52,.19);
+    tone('triangle',144,55,.63,.074,.46,0,.052);
+    tone('noise',520,109,.75,.153,.42,.23,.074);
+  } else if (stage==='maze') {
+    tone('noise',740,246,.56,.139,.07,0,.159);
+    tone('triangle',207,129,.39,.078,.14,0,.069);
+    // A loose stone rattles down the corridor, with a weaker return.
+    for (const [t,pan,gain] of [[.38,-.44,1],[.51,.53,.71],[.69,-.58,.44]]) {
+      tone('noise',3190,556,.17,.143*gain,t,pan,.006);
+      tone('sine',713,492,.26,.076*gain,t,pan,.005);
+    }
+  }
+}
 function sound(name) {
   switch (name) {
     case 'tick': tone('sine',760,550,.07,.08); break;
     case 'success':
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
+      break;
+    case 'javelinWind':
+      // A bronze shaft slides through the hand, its tip starting to sing.
+      tone('noise',958,3730,.143,.256,0,-.31,.008);
+      tone('triangle',241,407,.153,.164,.007,0,.027);
+      tone('sine',1043,1226,.169,.139,.019,.23,.005);
+      tone('sine',2432,2620,.101,.073,.021,-.16,.004);
+      break;
+    case 'javelinMark':
+      // Two dry sparks locate the warning before the spear leaves the hand.
+      for (const [t,pan] of [[0,-.2],[.046,.2]]) {
+        tone('noise',7210,2170,.057,.238,t,pan,.002);
+        tone('sine',2126,1758,.073,.143,t,0,.003);
+      }
+      break;
+    case 'javelinThrow':
+      // The rising whistle recedes, leaving a gap before the lightning.
+      tone('noise',590,5570,.239,.342,0,-.32,.027);
+      tone('triangle',311,1862,.212,.177,0,0,.014);
+      tone('sine',1141,3520,.208,.103,.042,.4,.057);
+      tone('noise',3710,778,.196,.201,.106,.39,.045);
+      break;
+    case 'javelinBolt':
+      // Forks of static separate in stereo above a slower roll of thunder.
+      tone('noise',8520,531,.168,.369,0,0,.002);
+      tone('triangle',1690,127,.115,.152,.005,0,.004);
+      for (const [t,pan] of [[.038,-.41],[.109,.48]])
+        tone('noise',6290,975,.132,.267,t,pan,.003);
+      tone('sine',147,38,.419,.261,.052,0,.018);
+      tone('noise',1340,146,.469,.328,.096,.17,.023);
+      break;
+    case 'javelinCenter':
+      // A direct strike rings the spear like a struck bronze shield.
+      tone('sine',1514,1396,.335,.149,.013,0,.004);
+      tone('sine',3320,3012,.23,.081,.021,.24,.003);
+      tone('triangle',897,389,.219,.126,.036,-.25,.011);
+      tone('noise',5920,1740,.152,.188,.087,.19,.004);
+      break;
+    case 'javelinEdge':
+      tone('noise',4710,1230,.174,.284,.012,-.34,.004);
+      tone('triangle',911,283,.197,.151,.016,.39,.006);
+      tone('sine',2240,856,.165,.103,.073,.29,.005);
+      break;
+    case 'stompWind':
+      // A heavy hoof drags back, scattering grit before the lift.
+      tone('noise',2700,394,.227,.271,0,-.29,.011);
+      tone('triangle',447,125,.161,.144,.006,0,.007);
+      tone('noise',391,1040,.187,.243,.092,.29,.053);
+      tone('sine',155,249,.19,.17,.086,0,.052);
+      break;
+    case 'stompFirst':
+      // A dry crack leaves room in the upper register for the second tap.
+      tone('noise',3540,187,.142,.348,0,0,.003);
+      tone('triangle',379,115,.178,.204,.004,0,.006);
+      tone('sine',132,47,.236,.233,.011,0,.011);
+      tone('noise',753,246,.228,.271,.032,-.26,.015);
+      break;
+    case 'stompReady':
+      // Paired bright clicks above the first impact, even on a miss.
+      for (const [t,f] of [[0,1450],[.069,2110]]) {
+        tone('sine',f,f*1.12,.119,.162,t,0,.004);
+        tone('noise',4360,1790,.064,.203,t,.24,.003);
+      }
+      break;
+    case 'stompSecond':
+      // The stronger wave splits the stone and runs out to both sides.
+      tone('sine',189,41,.382,.243,0,0,.008);
+      tone('triangle',409,91,.277,.144,.007,0,.009);
+      tone('noise',2175,275,.261,.281,.009,0,.005);
+      for (const [t,pan] of [[.033,-.35],[.089,.47],[.168,-.56]]) {
+        tone('noise',4150,682,.14,.251,t,pan,.003);
+        tone('triangle',593,173,.113,.111,t,pan,.006);
+      }
+      break;
+    case 'stompHit':
+      // Fragments fall back onto the tiles after the standard hit.
+      tone('triangle',678,191,.177,.158,.014,0,.005);
+      for (const [t,f,pan] of [[.046,957,-.28],[.114,644,.33]]) {
+        tone('noise',3250,725,.113,.214,t,pan,.004);
+        tone('sine',f,f*.61,.136,.104,t,pan,.003);
+      }
       break;
     case 'drawWind':
       // A ratcheting cylinder, then the hammer locking into place.
@@ -1080,6 +1179,8 @@ function sound(name) {
     case 'round':
     case 'fight':
     case 'finish': {
+      // Match.reset calls this.sound before launch assigns the new global match.
+      if (name==='round' && this?.arena!=null) arenaIntro(arenas[this.arena]?.id);
       // Leave the first transient to the killing blow.
       const delay=name==='finish' ? .075:0;
       tone('sine',141,36,.89,.55,delay);
