@@ -2892,7 +2892,7 @@ function wharfBackdrop(bg,match,dx,portrait=false) {
   }
   ctx.restore();
 }
-// Fixed light pools flicker by opacity alone. When the portrait camera
+// Fixed light pools flicker by opacity alone. When the mobile camera
 // holds, rasterize just the visible part once in native canvas pixels.
 // Keep animated or rotating gradients on their normal drawing path.
 function clearStageLights(view) {
@@ -2901,11 +2901,14 @@ function clearStageLights(view) {
   view.lights.clear();
   view.lightPixels=0;
 }
-function stageLight(x,y,r,color) {
-  const view=stillView;
+function stageLight(sourceX,y,r,color,dx=0) {
+  const x=sourceX-dx;
+  const view=stillView || wideView;
   if (!view?.valid || view.lightsDisabled) return glow(x,y,r,color);
   const tiles=view.lights??=new Map();
-  const key=x+','+y+','+r+color;
+  // The landscape camera can settle by subpixel amounts. Use the fixed
+  // location in the artwork so this drift never allocates another tile.
+  const key=sourceX+','+y+','+r+color;
   let tile=tiles.get(key);
   if (!tile) {
     const m=ctx.getTransform();
@@ -3028,10 +3031,10 @@ function tideWeather(stage,t,dx) {
       line(x,y,x+10+8*Math.sin(t*3+i),y,1.5,'#a7fffa87');
     }
   } else {
-    const cx=1060-dx,cy=148;
+    const cx=1060,cy=148;
     ctx.globalAlpha=.4+.21*Math.sin(t*1.8);
-    stageLight(cx,cy,173,'#ffb83a90');
-    ctx.translate(cx,cy);
+    stageLight(cx,cy,173,'#ffb83a90',dx);
+    ctx.translate(cx-dx,cy);
     ctx.rotate(t*.13);
     ctx.beginPath();
     for (let i=0;i<36;i++) {
@@ -3106,9 +3109,8 @@ function skyWeather(stage,t,dx) {
   if (reduceWharfMotion.matches) return;
   ctx.save();
   if (stage==='clouds') {
-    const x=961-dx;
     ctx.globalAlpha=.5+.2*Math.sin(t*1.8);
-    stageLight(x,114,121,'#fffba9c9');
+    stageLight(961,114,121,'#fffba9c9',dx);
     ctx.globalAlpha=.65;
     ctx.beginPath();
     for(let i=0;i<9;i++) {
@@ -3128,9 +3130,9 @@ function skyWeather(stage,t,dx) {
     }
     ctx.lineWidth=1.7;ctx.strokeStyle='#fff8e177';ctx.stroke();
   } else {
-    const x=1075-dx;
+    const x=1075;
     ctx.globalAlpha=.47+.2*Math.sin(2*t);
-    stageLight(x,247,154,'#d79affb8');
+    stageLight(x,247,154,'#d79affb8',dx);
     for(let i=0;i<28;i++) {
       const y=586-(t*(19+i%11)+163*i)%584;
       const cx=(i*2053%1320)-dx*.6+Math.sin(i+t*.61)*17;
@@ -3144,7 +3146,7 @@ function skyWeather(stage,t,dx) {
     ctx.strokeStyle='#f7dfffbd';ctx.lineWidth=1.6;
     ctx.beginPath();
     for(let i=0;i<17;i++) {
-      const cx=x+62*Math.sin(i*9+t*.95),y=488+i*5;
+      const cx=x-dx+62*Math.sin(i*9+t*.95),y=488+i*5;
       ctx.moveTo(cx-8,y);
       ctx.lineTo(cx+10+7*Math.sin(t+i),y);
     }
@@ -3242,7 +3244,7 @@ function sandsWeather(stage,t,dx) {
   } else {
     // Sunlit sand moves in low, trailing gusts across the gate.
     ctx.globalAlpha=.4+.12*Math.sin(t*2);
-    stageLight(646-dx,99,202,'#ffe183');
+    stageLight(646,99,202,'#ffe183',dx);
     ctx.strokeStyle='#ffe196';
     ctx.beginPath();
     for(let i=0;i<43;i++) {
@@ -4011,6 +4013,7 @@ function drawPanorama(stage,bg,dx,portrait=false) {
   // During an active pan the parallax alone rules out reuse. Avoid even
   // reading back a transform on these frames.
   if (!portrait && Math.abs(view.dx-dx)>.02) {
+    clearStageLights(view);
     view.dx=dx;
     view.matrix=null;
     view.valid=false;
