@@ -400,6 +400,7 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
 header .favoriteKey{
   margin-left:auto;min-width:44px;min-height:44px;color:#ffcf7b;border-color:#ffa946a6;
 }
+header .favoriteKey:active{transform:none}
 header .favoriteKey[aria-pressed=true]{
   color:#ffce63;border-color:#ffca51;background:linear-gradient(140deg,#77441e,#302120);
 }
