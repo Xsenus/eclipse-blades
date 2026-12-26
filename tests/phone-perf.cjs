@@ -15,6 +15,9 @@ const commit=revision=>git('rev-parse','--verify','--end-of-options',revision+'^
 const baseline=commit(process.env.PHONE_BASELINE || '98a8a4f');
 const head=commit('HEAD');
 const compareHead=Boolean(process.env.PHONE_BASELINE);
+// Optional dwell time accounts for a player reading the map list before tapping.
+const dwell=Number(process.env.STAGE_HOLD_MS||0);
+assert.ok(Number.isFinite(dwell)&&dwell>=0);
 const pairs=Number(process.argv[2]||3);
 assert.ok(Number.isInteger(pairs)&&pairs>0,'Expected a positive number of pairs');
 const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.ttf':'font/ttf','.webp':'image/webp','.mp3':'audio/mpeg','.png':'image/png','.webmanifest':'application/manifest+json'};
@@ -42,7 +45,7 @@ async function measure(browser,key,viewport,stage='roofs') {
     page.on('pageerror',e=>errors.push(e.message));
     page.on('response',r=>{if(!r.ok() && r.url().includes('/assets/')) errors.push(r.url());});
     await page.goto('http://127.0.0.1:'+server.address().port+'/'+key+'/index.html');
-    const sample=await page.evaluate(async stage=>{
+    const sample=await page.evaluate(async ({stage,dwell})=>{
       const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
       const ready=async()=>{
         await document.fonts.ready;
@@ -63,7 +66,9 @@ async function measure(browser,key,viewport,stage='roofs') {
       }
       document.querySelector('[data-do="arena"]').click();
       await ready();
-      const start=performance.now(),previewArtBytes=imageAndFontBytes();
+      const previewArtBytes=imageAndFontBytes();
+      if (dwell) await new Promise(resolve=>setTimeout(resolve,dwell));
+      const start=performance.now();
       await launch();
       await frame();
       await frame();
@@ -109,7 +114,7 @@ async function measure(browser,key,viewport,stage='roofs') {
       return {menuMs,menuArtBytes,previewArtBytes,readyMs,first,draws,spacing:frames.slice(1).map((t,i)=>t-frames[i]),writes,
         requests:requests.length,bytes:requests.reduce((sum,r)=>sum+r.transferSize,0),
         width:canvas.width,height:canvas.height,damage:100-match.f[1].hp};
-    },stage);
+    },{stage,dwell});
     assert.deepEqual(errors,[]);
     assert.ok(sample.damage>0 && sample.spacing.length>2);
     return sample;
@@ -138,7 +143,7 @@ function summary(rows) {
   let browser;
   try {
     browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'});
-    const meta={baseline,head,compareHead,dirty:git('status','--porcelain').toString(),chromium:browser.version(),pairs,dpr:2};
+    const meta={baseline,head,compareHead,dirty:git('status','--porcelain').toString(),chromium:browser.version(),pairs,dwell,dpr:2};
     const rows={},stats={};
     for (const [width,height] of [[390,844],[844,390]]) {
       for (let i=0;i<pairs;i++) for (const key of (i%2?['after','before']:['before','after'])) {

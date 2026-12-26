@@ -78,9 +78,10 @@ function clearInput() {
   for (const p of match?.f||[]) p.buffer='';
   document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'));
 }
-let portraitTimer;
+let portraitTimer,fighterTimer;
 function change(next,html,bg='cover') {
   clearTimeout(portraitTimer);
+  if (next!=='stages') clearTimeout(fighterTimer);
   if (view==='scene' && next!=='scene') backdrop.getAnimations().forEach(animation=>animation.cancel());
   loadToken++;
   view=next;
@@ -338,7 +339,28 @@ function select() {
   const profile=$('.profile img');
   portraitTimer=setTimeout(()=>{profile.src='assets/'+hero.portrait+'.webp';},150);
 }
+function fighterArtKeys() {
+  return ids.flatMap(id=>[heroes[id].sheet,heroes[id].portrait]);
+}
+function keepArt(keys) {
+  for (const key in art) if (!keys.has(key)) delete art[key];
+}
 function stages() {
+  // The pair is already settled, even when the player is browsing arenas.
+  // Skip very short visits, metered data saving and slow cellular networks.
+  if (view!=='stages') fighterTimer=setTimeout(()=>{
+    const network=navigator.connection;
+    if (view!=='stages' || document.hidden || network?.saveData || /2g/.test(network?.effectiveType)) return;
+    const pair=new Set(fighterArtKeys());
+    keepArt(pair);
+    for(const key of pair) {
+      const image=loadArt(key);
+      image.decode().catch(()=>{
+        // Failed speculative loads should be retryable at fight start.
+        if (view==='stages' && art[key]===image && !ready(image)) delete art[key];
+      });
+    }
+  },200);
   change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${toolset()}</header>
     <div class="maps" style="${gridStyle(arenas)}">${arenas.map(({name,art,thumb=art},i)=>`<button class="${i===arena?'picked':''}" data-do="stage:${i}"><img src="assets/${thumb}.webp"><span>${name}</span></button>`).join('')}${shuffleSlot(arenas,'stage')}</div>
     <footer><h3>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</h3>${btn('battle','Начать бой',true,'duel')}</footer>`, arenaPreview(arenas[arena]));
@@ -456,10 +478,10 @@ function nextOpponent() {
 async function launch() {
   change('loading',`<div class="loadingText">${emblem}<h2>${arenas[arena].name}</h2><p>Подготовка арены…</p></div>`,arenas[arena].art);
   const token=loadToken;
-  const sprites=new Set([arenas[arena].art,...ids.map(id=>heroes[id].sheet),...ids.map(id=>heroes[id].portrait)]);
+  const sprites=new Set([arenas[arena].art,...fighterArtKeys()]);
   // Release old atlases before loading the next opponent in a long session.
   // A rematch reuses every image. The browser manages its own HTTP cache.
-  for (const key in art) if (!sprites.has(key)) delete art[key];
+  keepArt(sprites);
   try {
     await Promise.all(Array.from(sprites,key=>loadArt(key).decode()));
   } catch {
