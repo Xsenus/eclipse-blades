@@ -571,6 +571,44 @@ const sparModes={
   ai:['duel','Бой с ИИ']
 };
 const sparDistances={near:160,far:540};
+const trainingNames={lessons:'Уроки',parry:'Парирование',series:'Два быстрых удара',free:'Свободный бой',sparring:'Спарринг'};
+// Only a completed load or an applied exercise changes the shortcut. Do not
+// store HP, timers, unfinished attempts or indices into an evolving catalog.
+function rememberTraining() {
+  const [player,enemy]=match.f;
+  const drill=match.drill || (match.lesson<lessons.length?'lessons':'free');
+  const last={player:player.hero.id,enemy:enemy.hero.id,stage:arenas[match.arena].id,drill};
+  if (drill==='sparring') {
+    last.sparMode=match.sparMode;
+    last.sparRange=match.sparRange;
+    if (match.sparMode==='ai') last.level=match.level;
+  }
+  save.lastTraining=last;
+  persist();
+}
+function lastTraining() {
+  const last=save.lastTraining;
+  if (!last || !Object.keys(trainingNames).includes(last.drill)) return;
+  const player=heroIndex(last.player),enemy=heroIndex(last.enemy),stage=arenaIndex(last.stage);
+  if (player<0 || enemy<0 || stage<0) return;
+  const setup={player,enemy,stage,drill:last.drill};
+  if (last.drill==='sparring') {
+    if (!Object.keys(sparModes).includes(last.sparMode) || !Object.keys(sparDistances).includes(last.sparRange)) return;
+    setup.sparMode=last.sparMode;
+    setup.sparRange=last.sparRange;
+    if (last.sparMode==='ai' && Number.isInteger(last.level) && levels[last.level]) setup.level=last.level;
+  }
+  return setup;
+}
+function replayButton(last) {
+  const pair=heroes[last.player].name+' · '+heroes[last.enemy].name;
+  const stage=arenas[last.stage].name;
+  let activity=trainingNames[last.drill];
+  if (last.sparMode) activity+=' · '+sparModes[last.sparMode][1]+(last.sparRange==='far'?' издали':' вблизи');
+  const label='Повторить тренировку · '+pair+' · '+stage+' · '+activity;
+  return `<button class="trainingReplay" data-do="trainingReplay" aria-label="${label}" title="${label}">
+    <strong>${icon('reset')}Повторить</strong><span>${pair}</span><small>${stage}</small></button>`;
+}
 let sparDraft;
 function sparringMenu() {
   const {sparMode='idle',sparRange='near'}=match;
@@ -980,6 +1018,7 @@ function openCatalog() {
   update();
 }
 function select() {
+  const last=mode==='training' && lastTraining();
   const hero=heroes[ids[selecting]];
   const survival=mode==='survival';
   const player=mode==='versus'?'Игрок '+(selecting+1):selecting ? 'Соперник':'Ваш боец';
@@ -994,7 +1033,8 @@ function select() {
       <div><small>${player} · ${hero.title}</small><h2>${hero.name}</h2>
       <h3>${icon('special')}${hero.special}</h3><p>${hero.skill}</p></div>
     </div></div>
-    <footer>${mode==='duel'||survival?difficulty():helpBtn}${catalogNav()}${survival?btn('run','Начать серию',true):btn('arena','Выбор арены',true)}</footer>`, arenaPreview(arenas[arena]));
+    <footer class="${last?'trainingFooter':''}">${mode==='duel'||survival?difficulty():helpBtn}${catalogNav()}
+      ${last?replayButton(last):''}${survival?btn('run','Начать серию',true):btn('arena','Выбор арены',true)}</footer>`, arenaPreview(arenas[arena]));
   openCatalog();
   // Reuse the grid image immediately. A quick change of selection or screen
   // cancels the pending upgrade before a full portrait is requested.
@@ -1007,7 +1047,7 @@ function select() {
 const portraitSizes=new Map([
   ...['p0','p1','p2','p3','p4','p5','p6','p7','p8','p9','p10'].map(key=>[key,216]),
   ...['p11','p12','p13','p14','p15','p16'].map(key=>[key,184]),
-  ...Array.from({length:26},(_,i)=>['p'+(17+i),208]) // p17–p42
+  ...Array.from({length:28},(_,i)=>['p'+(17+i),208]) // p17–p44
 ]);
 function fighterArtKeys() {
   // Allow for a rotation, the 16px canvas grid and the 500/504 portrait crop.
@@ -1180,12 +1220,18 @@ function updatePadCues(pad,i) {
   }
   const ability=p.hero.ability;
   if (ability==='rail' || ability==='grapple' || ability==='wyrm' || ability==='roar' || ability==='ram' ||
-      ability==='javelin' || ability==='stomp') {
+      ability==='javelin' || ability==='stomp' || ability==='scarab' || ability==='jaws') {
     // These hints use the current positions. The enemy can still dodge or defend.
     const o=match.f[1-i],gap=Math.abs(o.x-p.x);
     let cue='';
     if (!match.outro && p.energy>=60 && !p.y && !p.stun &&
         (p.action==='idle' || p.action==='walk')) {
+      if (ability==='scarab' && !p.scarab && gap<=scarabSpec.reach+scarabSpec.radius) {
+        const impact=gap-scarabSpec.radius;
+        cue=impact>=scarabSpec.rise && impact<=scarabSpec.peak ? ' · на взлёте':' · в полёте';
+      }
+      if (ability==='jaws' && !p.rootTime && gap<=jawsSpec.advance+jawsSpec.range)
+        cue=' · в зоне укуса';
       if (ability==='javelin' && gap<=javelinSpec.reach+javelinSpec.radius)
         cue=gap<=javelinSpec.reach+javelinSpec.core ? ' · центр метки':' · край метки';
       if (ability==='stomp' && gap<=stompWave.range && o.y<=stompWave.height)
@@ -1211,6 +1257,7 @@ function updatePadCues(pad,i) {
       else if (p.tempoQueued && !p.struck) cue=' · волна готова';
     }
     if (pad.lock!==cue) {
+      if (ability==='scarab') pad.special.classList.toggle('sunrise',cue===' · на взлёте');
       pad.special.classList.toggle('inRange',!!cue && p.action!=='special');
       pad.special.setAttribute('aria-label',p.hero.special+cue);
       pad.lock=cue;
@@ -1286,7 +1333,7 @@ function nextOpponent() {
   arena=(arenaIndex('garden')+run.wins)%arenas.length;
   launch();
 }
-async function launch() {
+async function launch(replay=null) {
   const sprites=new Set([arenas[arena].art,...fighterArtKeys()]);
   change('loading',`<div class="loadingText">${emblem}<h2>${arenas[arena].name}</h2><p>Подготовка арены…</p></div>`);
   const token=loadToken;
@@ -1298,14 +1345,14 @@ async function launch() {
   } catch {
     if (token===loadToken) {
       keepArt(new Set(Object.keys(art).filter(key=>ready(art[key]))));
-      panel('error','Ошибка загрузки',btn('battle','Повторить',true)+btn('home','Главное меню'),false);
+      panel('error','Ошибка загрузки',btn(replay?'trainingReplay':'battle','Повторить',true)+btn('home','Главное меню'),false);
     }
     return;
   }
   if (loadToken!==token) return;
   saveChapter(true);
   const trial=mode==='storm'?route.stages[trialIndex]:null;
-  match=new Match(mode,ids,arena,save.level,sound,mode==='survival'?run:null,trial);
+  match=new Match(mode,ids,arena,replay?.level??save.level,sound,mode==='survival'?run:null,trial);
   change('fight',`<div class="battleTools">${roundBtn('pause','Пауза','pause')}</div>${duelBanner()}
     ${mode==='training'?'<div class="lesson"></div>':''}
     ${mode==='storm'?`<div class="trialGoal"><span>${icon('star')}${match.trial.goal}</span><p>${match.trial.hint}</p></div>`:''}
@@ -1314,7 +1361,20 @@ async function launch() {
     el,special:el.querySelector('.special'),charge:0,rooted:false,beat:0,queued:''
   }));
   adjustResolution(0);
-  drawFight();
+  if (replay?.drill==='sparring') {
+    match.sparMode=replay.sparMode;
+    match.sparRange=replay.sparRange;
+    startSparring(true);
+  } else {
+    if (replay && replay.drill!=='lessons') {
+      // The constructor already announced this round. Start the drill silently.
+      match.tries=match.successes=0;
+      match.startDrill(replay.drill==='free'?null:replay.drill,true);
+      showLesson();
+    }
+    drawFight();
+    if (match.practice && !replay) rememberTraining();
+  }
   if (document.hidden) pause();
 }
 function results() {
@@ -1469,7 +1529,7 @@ function activate(command) {
     case 'sparSettings': sparringMenu(); break;
     case 'sparMode':
     case 'sparRange': sparChoice(action,index); break;
-    case 'sparStart': startSparring(); break;
+    case 'sparStart': startSparring(); rememberTraining(); break;
     case 'sparReset': startSparring(true); break;
     case 'sparEnergy':
       match.f[0].energy=100;
@@ -1479,6 +1539,7 @@ function activate(command) {
       match.startDrill(null);
       match.lesson=match.resumeLesson;
       delete match.resumeLesson;
+      rememberTraining();
       closeDialog();
       break;
     case 'parry':
@@ -1488,6 +1549,7 @@ function activate(command) {
       else if (action!=='parry') delete match.resumeLesson;
       clearInput();
       match.startDrill(action==='free' ? null : action);
+      rememberTraining();
       closeDialog();
       break;
     case 'storm': stormMenu(); break;
@@ -1510,6 +1572,14 @@ function activate(command) {
       arena=0;
       select();
       break;
+    case 'trainingReplay': {
+      const last=mode==='training' && lastTraining();
+      if (!last) break;
+      ids=[last.player,last.enemy];
+      arena=last.stage;
+      launch(last);
+      break;
+    }
     case 'player': selecting=n; select(); break;
     case 'page': {
       const strip=$('#catalog');
@@ -2108,8 +2178,9 @@ window.addEventListener('resize',resize);
 function embers(t) {
   const w=effects.width,h=effects.height;
   fx.clearRect(0,0,w,h);
-  for (let i=0;i<65;i++) {
-    const x=(w*1.3+i*149.47-t*(10+i%7))%w;
+  for (let i=0;i<65;i+=sceneryStep(i)) {
+    // Keep particles inside the canvas even after a long play session.
+    const x=((w*1.3+i*149.47-t*(10+i%7))%w+w)%w;
     const y=h-((i*183.7+t*(12+i%23))%h);
     const size=(1+i%3)*h/1050;
     fx.fillStyle=i%5 ? '#ff9c43':'#9eefff';
@@ -2128,7 +2199,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    const powers={javelin:'Попади молнией по метке',stomp:'Нажми ещё раз на ×2',
+    const powers={scarab:'Брось скарабея издали',jaws:'Подойди на дистанцию наскока',
+      javelin:'Попади молнией по метке',stomp:'Нажми ещё раз на ×2',
       draw:'Отпусти молнию на золотой вспышке',ram:'Начни разбег издалека',
       wyrm:'Наведи одну из трёх печатей',roar:'Подойди ближе и прими удар',
       rail:'Поймай цель в прицел',grapple:'Схвати соперника вблизи',
@@ -2166,7 +2238,8 @@ let last=null,acc=0,pendingDraw=null,nextPaint=null;
 // Limit painting only. Keep input, simulation and sound on every animation
 // tick. Anchor to the previous deadline for 60/90/120 Hz and uneven frames.
 function paintDue(now,firstStep=false) {
-  if (save.eco!==true) return true;
+  const quietMenu=view!=='fight' && save.lightGraphics===true;
+  if (save.eco!==true && !quietMenu) return true;
   const interval=1000/30;
   // Let the first stride or dash use the next slot up to half a frame early. Keep
   // the regular deadline below, so repeated presses cannot add extra paints.
@@ -2175,9 +2248,21 @@ function paintDue(now,firstStep=false) {
   nextPaint+=interval;
   return true;
 }
+// The only continuously animated canvas outside a match is the ember layer.
+// If reduced motion changes live, clear the previous frame and let the loop
+// go idle. Combat input and rendering still need animation frames.
+function animateEmbers() {
+  return (view==='home' || view==='scene') && !reduceWharfMotion.matches;
+}
+function syncEmbers() {
+  if (reduceWharfMotion.matches) fx.clearRect(0,0,effects.width,effects.height);
+  else if (animateEmbers()) requestDraw();
+}
+if (reduceWharfMotion.addEventListener) reduceWharfMotion.addEventListener('change',syncEmbers);
+else reduceWharfMotion.addListener?.(syncEmbers);
 function requestDraw() {
   if (document.hidden || pendingDraw!==null) return;
-  if (!dialog && (view==='fight' || view==='home' || view==='scene')) {
+  if (!dialog && (view==='fight' || animateEmbers())) {
     pendingDraw=requestAnimationFrame(animate);
   }
 }
@@ -2380,7 +2465,7 @@ function animate(now) {
     }
     if (mode==='training') showLesson();
     if (match.done) results();
-  } else if (!dialog && (view==='home' || view==='scene') && paintDue(now)) embers(now/1000);
+  } else if (!dialog && animateEmbers() && paintDue(now)) embers(now/1000);
   requestDraw();
 }
 // A shared link opens the series, leaving the saved tab and all locks intact.

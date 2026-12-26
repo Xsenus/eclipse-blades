@@ -83,6 +83,10 @@ const javelinSpec={mark:.15, throw:.25, wind:.65, end:1.05, reach:760, radius:13
 const stompSpec={wind:.3, open:.35, close:.8, end:.9, range:260, height:84, damage:13, push:175, stun:.18};
 const stompWave={wind:.9, end:1.35, offset:60, radius:60, range:620, speed:1500, height:90,
   damage:17, push:410, launch:355};
+const scarabSpec={wind:.25, end:.7, offset:60, reach:780, speed:900, radius:48,
+  y:42, rise:300, peak:480, land:660, height:178, damage:16, boostDamage:26, push:220};
+const jawsSpec={start:.15, wind:.55, land:.65, end:1, advance:320, range:200,
+  peak:130, height:210, damage:20, boostDamage:29, push:435, launch:230};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -212,7 +216,13 @@ const heroes = [
     special:'Громовержец', skill:'Копьё зовёт молнию. В центре метки она наносит 25 урона, по краям 16. Уйди рывком или поставь блок.' },
   { id:'minos', portrait:'p42', sheet:'f42', ability:'stomp', aiRange:stompWave.range,
     name:'Минос', title:'Минотавр', color:'#ff8942', speed:325, power:1,
-    special:'Топот', skill:'Бьёт копытом вблизи. Нажми молнию ещё раз на ×2, чтобы пустить волну даже после промаха. Прыгни или поставь блок.' }
+    special:'Топот', skill:'Бьёт копытом вблизи. Нажми молнию ещё раз на ×2, чтобы пустить волну даже после промаха. Прыгни или поставь блок.' },
+  { id:'nefra', portrait:'p43', sheet:'f43', ability:'scarab', aiRange:scarabSpec.reach+scarabSpec.radius,
+    name:'Нефра', title:'Жрица солнца', color:'#50ffe3', speed:353, power:1,
+    special:'Скарабей', skill:'Жук летит низко и взмывает на средней дистанции. На взлёте он наносит 26 урона вместо 16. Поставь блок или уйди рывком.' },
+  { id:'sebek', portrait:'p44', sheet:'f44', ability:'jaws', aiRange:jawsSpec.advance+jawsSpec.range,
+    name:'Себек', title:'Страж Нила', color:'#55f59b', speed:322, power:1,
+    special:'Мёртвая хватка', skill:'Бросается вперёд и кусает. По падающей цели урон растёт с 20 до 29. Встреть наскок блоком или парируй укус.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -257,7 +267,9 @@ const arenas = [
   {id:'canyon', name:'Красный каньон', art:'a39', thumb:'thumbs/a39'},
   {id:'saloon', name:'Золотой салун', art:'a40', thumb:'thumbs/a40'},
   {id:'summit', name:'Вершина Олимпа', art:'a41', thumb:'thumbs/a41'},
-  {id:'maze', name:'Лабиринт Миноса', art:'a42', thumb:'thumbs/a42'}
+  {id:'maze', name:'Лабиринт Миноса', art:'a42', thumb:'thumbs/a42'},
+  {id:'delta', name:'Нил на закате', art:'a43', thumb:'thumbs/a43'},
+  {id:'crypt', name:'Храм затмения', art:'a44', thumb:'thumbs/a44'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
@@ -462,6 +474,17 @@ const olympusLevels=[
     hint:'Нажми молнию издали, отпусти и нажми ещё раз на ×2.',
     goal:'Попади второй волной',report:m=>'Попадания волной · '+m.stats[0].aftershocks,earned:m=>m.stats[0].aftershocks>0}
 ];
+const nileLevels=[
+  {id:'beetle',title:'Золотой жук',player:'nefra',enemy:'golem',stage:'delta',startGap:255,
+    hint:'Нажми молнию на сигнале «БОЙ!», чтобы выпустить жука.',
+    goal:'Попади скарабеем',report:m=>'Попадания жуком · '+m.stats[0].scarabs,earned:m=>m.stats[0].scarabs>0},
+  {id:'bite',title:'Страж храма',player:'sebek',enemy:'tar',stage:'crypt',startGap:350,
+    hint:'Нажми молнию, когда Тар в пределах наскока.',
+    goal:'Попади укусом',report:m=>'Укусы · '+m.stats[0].bites,earned:m=>m.stats[0].bites>0},
+  {id:'sunrise',title:'Крылья солнца',player:'nefra',enemy:'shen',stage:'delta',startGap:490,openingCast:true,
+    hint:'Выпусти жука с места, пока Шэнь готовит Рык.',
+    goal:'Попади на взлёте',report:m=>'Попадания на взлёте · '+m.stats[0].sunHits,earned:m=>m.stats[0].sunHits>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
@@ -480,7 +503,8 @@ const trialRoutes=[
   {id:'orbit',title:'Звёздный рубеж',short:'Орбита',stages:orbitLevels},
   {id:'dragon',title:'Сердце дракона',short:'Дракон',stages:dragonLevels},
   {id:'west',title:'Дикий Запад',short:'Запад',stages:westLevels},
-  {id:'olympus',title:'Гроза Олимпа',short:'Олимп',stages:olympusLevels}
+  {id:'olympus',title:'Гроза Олимпа',short:'Олимп',stages:olympusLevels},
+  {id:'nile',title:'Тайны Нила',short:'Нил',stages:nileLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},
