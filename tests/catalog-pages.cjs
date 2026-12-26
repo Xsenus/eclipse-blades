@@ -52,8 +52,8 @@ const assert=require('node:assert/strict');
     const portrait={top:44,bottom:34},wide={left:47,right:47,bottom:21};
     const [last,stageLast,laterHeroes,laterStages]=await p.evaluate(()=>[
       heroes.length-1,arenas.length-1,
-      heroes.slice(15).map(h=>'thumbs/'+h.portrait+'.webp'),
-      arenas.slice(15).map(a=>a.thumb+'.webp')
+      heroes.slice(12).map(h=>'thumbs/'+h.portrait+'.webp'),
+      arenas.slice(12).map(a=>a.thumb+'.webp')
     ]);
     await resize(320,568,portrait);
     await tap('training');await ready(0);await check(portrait);
@@ -73,7 +73,8 @@ const assert=require('node:assert/strict');
     await tap('page:-1');await ready(0);
     await p.locator('[data-do="hero:0"]').focus();
     await p.keyboard.press('PageDown');await ready(1);
-    assert.equal(await p.evaluate(()=>document.activeElement.dataset.do),'hero:15');
+    const secondPageStart=await p.locator('#catalog .catalogPage').first().locator('button').count();
+    assert.equal(await p.evaluate(()=>document.activeElement.dataset.do),'hero:'+secondPageStart);
     await p.keyboard.press('PageUp');await ready(0);
     // Existing scripts and assistive technologies can reach cards by stable ID.
     await tap('hero:'+last);

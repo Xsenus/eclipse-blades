@@ -99,6 +99,7 @@ function clearInput() {
     if (!p.side || match.mode==='versus') {
       p.tempoDown=false;
       p.pearlDown=false;
+      p.pepperDown=false;
     }
   }
   combatPads.forEach(pad=>queueCue(pad,''));
@@ -1087,10 +1088,13 @@ function randomOther(items,current) {
 function catalog(items,kind,selected) {
   const hero=kind==='hero';
   const pages=[];
+  // Balance whole pages once, before any previews are requested. A rotation
+  // then changes only the shape of the grid, never the cards in a page.
+  const limit=smallDisplay.matches || matchMedia('(any-pointer:coarse)').matches ? 12:15;
+  const total=Math.ceil(items.length/limit);
+  const base=Math.floor(items.length/total),extra=items.length%total;
   for (let start=0;start<items.length;) {
-    // Leave at least six cards for the last page instead of a single orphan.
-    const rest=items.length-start;
-    const count=rest>15 && rest<21 ? 10 : Math.min(rest,15);
+    const count=base+(pages.length<extra?1:0);
     const rows=count<=10 ? 2:3;
     const cols=Math.ceil(count/rows);
     const cards=items.slice(start,start+count).map((item,k)=>{
@@ -1112,13 +1116,29 @@ function catalog(items,kind,selected) {
 function catalogNav() {
   return `<nav class="catalogNav" aria-label="Страницы">
     ${roundBtn('page:-1','Предыдущая страница','back')}
-    <span role="status" aria-live="polite" aria-atomic="true"></span>
+    <button class="pageKey" data-do="openPages" aria-haspopup="dialog" title="Выбрать страницу">
+      <span role="status" aria-live="polite" aria-atomic="true"></span>
+    </button>
     ${roundBtn('page:1','Следующая страница','arrow')}
   </nav>`;
 }
+function openPages() {
+  const strip=$('#catalog'),current=Number(strip.dataset.page);
+  const items=view==='select'?heroes:arenas;
+  const links=[...strip.children].map((page,i)=>{
+    const first=Number(page.firstElementChild.dataset.do.split(':')[1]);
+    const last=first+page.childElementCount-1;
+    return `<button data-do="jumpPage:${i}" aria-current="${current===i?'page':'false'}">
+      <strong>${i+1}</strong><span><b>${first+1}–${last+1}</b>
+      <small>${items[first].name} … ${items[last].name}</small></span>
+    </button>`;
+  });
+  panel('pagePicker','Выбор страницы',`<div class="pageLinks">${links.join('')}</div>`);
+  $('.pageLinks [aria-current="page"]').focus();
+}
 function openCatalog() {
   const strip=$('#catalog'),pages=[...strip.children],nav=$('.catalogNav');
-  const [prev,next]=nav.querySelectorAll('button');
+  const [prev,next]=nav.querySelectorAll('.round');
   const counter=nav.querySelector('span');
   nav.hidden=pages.length<2;
   function load(page) {
@@ -1165,7 +1185,7 @@ function openCatalog() {
     prev.disabled=current===0;
     next.disabled=current===pages.length-1;
     counter.textContent=(current+1)+' / '+pages.length;
-    counter.setAttribute('aria-label','Страница '+(current+1)+' из '+pages.length);
+    counter.parentElement.setAttribute('aria-label','Выбрать страницу. Страница '+(current+1)+' из '+pages.length);
     for (const [i,page] of pages.entries()) {
       for (const button of page.children) button.tabIndex=i===current?0:-1;
     }
@@ -1180,7 +1200,13 @@ function openCatalog() {
     event.preventDefault();
     const delta=event.key==='PageDown'?1:-1;
     const page=pages[Number(strip.dataset.page)+delta];
-    if (page) page.firstElementChild.focus();
+    if (page) {
+      // WebKit can reveal only a single card when focus scrolls implicitly,
+      // causing scroll snap to return to the page the player just left.
+      strip.scrollLeft=page.offsetLeft;
+      update();
+      page.firstElementChild.focus({preventScroll:true});
+    }
   });
   strip.scrollLeft=strip.querySelector('.picked').parentElement.offsetLeft;
   update();
@@ -1215,7 +1241,7 @@ function select() {
 const portraitSizes=new Map([
   ...['p0','p1','p2','p3','p4','p5','p6','p7','p8','p9','p10'].map(key=>[key,216]),
   ...['p11','p12','p13','p14','p15','p16'].map(key=>[key,184]),
-  ...Array.from({length:34},(_,i)=>['p'+(17+i),208]) // p17–p50
+  ...Array.from({length:36},(_,i)=>['p'+(17+i),208]) // p17–p52
 ]);
 function fighterArtKeys() {
   // Allow for a rotation, the 16px canvas grid and the 500/504 portrait crop.
@@ -1400,12 +1426,17 @@ function updatePadCues(pad,i) {
   if (ability==='rail' || ability==='grapple' || ability==='wyrm' || ability==='roar' || ability==='ram' ||
       ability==='javelin' || ability==='stomp' || ability==='scarab' || ability==='jaws' ||
       ability==='graffiti' || ability==='uppercut' || ability==='flock' || ability==='vaultFall' ||
-      ability==='bunny' || ability==='spring') {
+      ability==='bunny' || ability==='spring' || ability==='pepper' || ability==='wok') {
     // These hints use the current positions. The enemy can still dodge or defend.
     const o=match.f[1-i],gap=Math.abs(o.x-p.x);
     let cue='';
     if (!match.outro && p.energy>=60 && !p.y && !p.stun &&
         (p.action==='idle' || p.action==='walk')) {
+      if (ability==='pepper' && !p.pepper &&
+          Math.abs(pepperX(p.x,Math.sign(o.x-p.x)||p.dir)-o.x)<=pepperSpec.radius)
+        cue=' · в зоне взрыва';
+      if (ability==='wok' && !p.rootTime && gap<=wokSpec.advance+wokSpec.range && o.y<=wokSpec.height)
+        cue=o.action==='block' ? ' · пробой блока':' · в зоне удара';
       if (ability==='bunny' && !p.bunny) {
         const first=bunnySpec.offset+bunnySpec.first+bunnySpec.radius;
         if (gap<=first+bunnySpec.second) cue=gap>first ? ' · второй прыжок':' · первый прыжок';
@@ -1448,6 +1479,10 @@ function updatePadCues(pad,i) {
         }
       }
     }
+    if (ability==='pepper') {
+      if (p.pepperReady) cue=' · нажми ещё раз';
+      else if (p.pepper?.boosted) cue=' · усилен';
+    }
     if (ability==='stomp') {
       if (p.tempoReady) cue=' · нажми ещё раз';
       else if (p.tempoQueued && !p.struck) cue=' · волна готова';
@@ -1455,6 +1490,7 @@ function updatePadCues(pad,i) {
     if (pad.lock!==cue) {
       if (ability==='bunny' || ability==='spring')
         pad.special.classList.toggle('direct',cue===' · второй прыжок' || cue===' · на кончике');
+      if (ability==='wok') pad.special.classList.toggle('direct',cue===' · пробой блока');
       if (ability==='flock') pad.special.classList.toggle('healing',cue===' · лечение');
       if (ability==='vaultFall') pad.special.classList.toggle('direct',cue===' · прямой удар');
       if (ability==='scarab') pad.special.classList.toggle('sunrise',cue===' · на взлёте');
@@ -1474,7 +1510,8 @@ function updatePadCues(pad,i) {
       pad.pearl=cue;
     }
   }
-  const beat=p.tempoReady?1:p.tempoQueued && !p.struck?2:0;
+  const confirmed=(p.tempoQueued && !p.struck) || p.pepper?.boosted;
+  const beat=p.tempoReady || p.pepperReady ? 1:confirmed ? 2:0;
   if (beat!==pad.beat) {
     pad.special.classList.toggle('repeat',beat===1);
     pad.special.classList.toggle('confirmed',beat===2);
@@ -1632,6 +1669,11 @@ function results() {
     ${story ? btn('campaign','К главам'):btn('select','Выбрать бойцов')}${btn('home','Главное меню')}`,false);
 }
 function dismiss() {
+  if (dialog==='pagePicker') {
+    closeDialog();
+    $('.pageKey')?.focus({preventScroll:true});
+    return;
+  }
   if (dialog==='finder') {
     closeDialog();
     $('header [data-do^="find:"]')?.focus({preventScroll:true});
@@ -1788,6 +1830,16 @@ function activate(command) {
       break;
     }
     case 'player': selecting=n; select(); break;
+    case 'openPages': openPages(); break;
+    case 'jumpPage': {
+      const strip=$('#catalog'),page=strip.children[n];
+      if (dialog==='pagePicker' && page) {
+        closeDialog();
+        strip.scrollLeft=page.offsetLeft;
+        (page.querySelector('.picked') || page.firstElementChild).focus({preventScroll:true});
+      }
+      break;
+    }
     case 'page': {
       const strip=$('#catalog');
       const page=strip.children[Number(strip.dataset.page)+n];
@@ -1886,6 +1938,7 @@ function keyState(side,action,down,pointerId) {
     match.f[side].drawLatched=false;
     match.f[side].tempoDown=false;
     match.f[side].pearlDown=false;
+    match.f[side].pepperDown=false;
     if (!side) cancelledOpening=false;
   }
   if (down && inputs[side][action] && (strikeKeys.includes(action) ||
@@ -2421,6 +2474,10 @@ function embers(t) {
     fx.fillRect(x,y,size*1.6,size);
   }
 }
+function lessonKey(action) {
+  const i=actions.indexOf(action);
+  return `<kbd aria-label="${controlNames[i]}">${icon(action)}<small>${labels[0][i]}</small></kbd>`;
+}
 function showLesson() {
   const lesson=$('.lesson');
   const index=match.lesson;
@@ -2431,8 +2488,9 @@ function showLesson() {
   lesson.classList.toggle('sparBar',match.drill==='sparring');
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
-    const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    const powers={bunny:'Запусти зайца издали',spring:'Достань цель перчаткой',
+    const keys=step.keys.map(lessonKey).join('');
+    const powers={pepper:'Усиль бросок на ×2',wok:'Подбрось соперника воком',
+      bunny:'Запусти зайца издали',spring:'Достань цель перчаткой',
       flock:'Попади роем летучих мышей',vaultFall:'Брось глыбу с расстояния',
       graffiti:'Накрой соперника краской',uppercut:'Подбрось соперника вблизи',
       scarab:'Брось скарабея издали',jaws:'Подойди на дистанцию наскока',
@@ -2443,7 +2501,9 @@ function showLesson() {
       pearl:'Вблизи нажми молнию дважды',surge:'Начни Прибой с близкой дистанции',
       tempo:'Нажми ещё раз на ×2',harpoon:'Подтяни соперника гарпуном',icebreaker:'Попади Ледоколом',
       slide:'Попади подкатом',mine:'Подорви мину под соперником'};
-    const text=step.goal==='power' ? powers[match.f[0].hero.ability]||step.text:step.text;
+    const text=step.goal==='walk' ?
+      `<em class="walkKeys">${step.text}</em><em class="walkTap">Зажми стрелку к сопернику</em><em class="walkStick">Веди джойстик к сопернику</em>` :
+      step.goal==='power' ? powers[match.f[0].hero.ability]||step.text:step.text;
     lesson.innerHTML=`<b>${index+1}/${lessons.length}</b>${keys}<span>${text}</span>`;
     if (lesson.dataset.goal==='parry' && step.goal==='power') {
       panel('challenge','Парирование',`<p>Точно в цель! Сможешь отразить три удара из пяти?</p>
@@ -2453,7 +2513,7 @@ function showLesson() {
     const cue=match.seriesStage==='stun' ? 'Оглушение · зажми блок' :
       match.seriesStage==='ready' ? 'Блок доступен!' : 'Пропусти первый, парируй второй';
     const score=match.tries ? `Успехи · ${match.successes}/${match.tries}` : 'Два быстрых удара';
-    lesson.innerHTML=`<b>${score}</b><kbd>${icon('block')}${labels[0][actions.indexOf('block')]}</kbd><span>${match.feedback || cue}</span>`;
+    lesson.innerHTML=`<b>${score}</b>${lessonKey('block')}<span>${match.feedback || cue}</span>`;
   } else if (match.drill==='parry') {
     lesson.innerHTML=`<b>${match.tries}/5 · Успехи ${match.successes}</b><span>${match.feedback || 'Блок на золотой вспышке'}</span>`;
     if (match.tries===5) {
@@ -2578,7 +2638,7 @@ function requestDash(heading,pointerId) {
 function movementInput(p,input,jump,dash,heading) {
   // Keep cast latches until the real release. A false release here can
   // detonate a pearl or trigger a second special after the queued move.
-  const special=input.special && (p.hammerLatched || p.drawLatched || p.tempoDown || p.pearlDown || !!p.pearl);
+  const special=input.special && (p.hammerLatched || p.drawLatched || p.tempoDown || p.pearlDown || p.pepperDown || !!p.pearl);
   return {...input,light:false,heavy:false,special,jump,dash,dashDirection:heading};
 }
 function playerControls(side,attack,withTaps) {
@@ -2623,13 +2683,13 @@ function playerControls(side,attack,withTaps) {
   const repeat=!defend && !p.buffer && elapsed+1/120>=attack.end;
   // Keep a held, buffered pearl latched until the physical release. A
   // filtered frame here would turn the hold into a second tap at launch.
-  const cast=p.drawLatched || p.tempoDown || p.pearlDown || !!p.pearl || (p.action==='special' &&
-    (doubleTap(p) || p.hero.ability==='pearl' || p.hammerLatched));
+  const cast=p.drawLatched || p.tempoDown || p.pearlDown || p.pepperDown || !!p.pearl || (p.action==='special' &&
+    (doubleTap(p) || p.hero.ability==='pearl' || p.hero.ability==='pepper' || p.hammerLatched));
   // On normal timing Siv can also call the quick cut during a successful reel.
   const reel=save.attackBuffer===190 && p.harpoon?.hooked && !defend && fresh.light;
   const out=fresh ? input:{...input};
   for (const key of strikeKeys) {
-    // Zar, Minos and Mari read the second edge. Jess and Magn need the entire hold.
+    // Zar, Minos, Mari and Rosa read the second edge. Jess and Magn need the entire hold.
     if ((key==='special' && cast) || (key==='light' && reel)) continue;
     if (input[key] && !(opening && fresh[key]) && !(repeat && held[key])) out[key]=false;
   }

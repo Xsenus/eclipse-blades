@@ -1,9 +1,9 @@
 'use strict';
 // node tests/phone-perf.cjs [pairs=3] [report.json]
-// PHONE_BASELINE=b9dea10 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
+// PHONE_BASELINE=7d12ff5 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
 // PHONE_CONTROL=844 or 390 repeats the paired arena at just that screen width.
 // Set PHONE_COMPARE=canopy to compare Yara's dive in two revisions with the Hunt release.
-// Add PHONE_STAGE=workshop,railway to include only those specials alongside the control pairs.
+// Add PHONE_STAGE=bistro,market to include only those specials alongside the control pairs.
 // PHONE_SLOW=1 limits the network for the fight launch only, after browsing the menus.
 // PHONE_LIGHT=1 compares automatic and light graphics on HEAD for the same arena.
 // Without PHONE_BASELINE, compare 98a8a4f to the working tree as before.
@@ -95,7 +95,9 @@ const scenes={
   castle:{pair:'eliza/golem',gap:500,damage:16},
   chapel:{pair:'grim/shen',gap:600,damage:14},
   workshop:{pair:'nina/atlas',gap:650,damage:26},
-  railway:{pair:'otto/shen',gap:600,damage:27}
+  railway:{pair:'otto/shen',gap:600,damage:27},
+  bistro:{pair:'rosa/atlas',gap:500,damage:27},
+  market:{pair:'bao/shen',gap:270,damage:20}
 };
 const comparison=process.env.PHONE_COMPARE||'roofs';
 assert.ok(Object.hasOwn(scenes,comparison),'Unknown comparison arena');
@@ -184,6 +186,7 @@ async function measure(browser,key,viewport,stage='roofs') {
       };
       const end=match.clock+2;
       while (match.clock+1e-6<end) {
+        if (stage==='bistro' && match.f[0].pepperReady) taps[0].special=true;
         if ((stage==='sungate' || stage==='maze') && match.f[0].tempoReady) taps[0].special=true;
         if (dialog || performance.now()-start>12000) throw Error('Match interrupted');
         await frame();
@@ -200,6 +203,8 @@ async function measure(browser,key,viewport,stage='roofs') {
       if (stage==='cenote' && (match.stats[0].pounces!==1 || match.stats[0].swats!==1 || match.f[0].hp!==100)) throw Error('Missed intercept');
       if (stage==='reef' && match.stats[0].autoPearls!==1) throw Error('Missed distant pearl');
       if (stage==='abyss' && match.stats[0].surges!==1) throw Error('Missed advancing thrust or wave');
+      if (stage==='bistro' && match.stats[0].hotPeppers!==1) throw Error('Missed boosted pepper');
+      if (stage==='market' && match.stats[0].woks!==1) throw Error('Missed wok strike');
       if (stage==='workshop' && match.stats[0].longHops!==1) throw Error('Missed second hop');
       if (stage==='railway' && match.stats[0].tips!==1) throw Error('Missed spring tip');
       if (stage==='castle' && match.stats[0].flocks!==1) throw Error('Missed bats');
