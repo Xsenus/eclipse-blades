@@ -5,6 +5,12 @@ const screenEl=$('#screen'), overlay=$('#overlay'), game=$('#game'), backdrop=$(
 const save={music:54,fx:75,muted:false,shake:true,chapter:0,started:false,finals:[],level:1,records:[0,0,0]};
 const slot='eclipse-v1';
 try { Object.assign(save,JSON.parse(localStorage.getItem(slot))); } catch {}
+// Persist catalog IDs. A missing or malformed list is harmless to the other one.
+function favoriteIds(kind,items) {
+  const saved=save.favorites?.[kind];
+  return Array.isArray(saved) ? items.filter(item=>saved.includes(item.id)).map(item=>item.id) : [];
+}
+save.favorites={hero:favoriteIds('hero',heroes),stage:favoriteIds('stage',arenas)};
 const bufferChoices=new Map([[0,'Выкл.'],[120,'Короткий'],[190,'Обычный']]);
 if (!bufferChoices.has(save.attackBuffer)) save.attackBuffer=190;
 // Older eclipse-v1 slots used only chapter numbers. Keep writing both forms.
@@ -903,8 +909,23 @@ function playTrial(i) {
 // Keep every button in order but fetch previews only when its page comes into view.
 function catalogTools(kind) {
   const hero=kind==='hero';
-  return roundBtn('find:'+kind,hero?'Найти бойца':'Найти арену','find')+
+  const item=hero?heroes[ids[selecting]]:arenas[arena];
+  const marked=save.favorites[kind].includes(item.id);
+  const label='Избранное · '+item.name;
+  return `<button class="round favoriteKey" data-do="favorite:${kind}" aria-label="${label}"
+    aria-pressed="${marked}" title="${label}. Список в поиске">${icon('star')}</button>`+
+    roundBtn('find:'+kind,hero?'Найти бойца':'Найти арену','find')+
     roundBtn('shuffle:'+kind,hero?'Случайный боец':'Случайная арена','shuffle');
+}
+function toggleFavorite(kind) {
+  const item=kind==='hero'?heroes[ids[selecting]]:arenas[arena];
+  const list=save.favorites[kind],active=!list.includes(item.id);
+  if (active) list.push(item.id);
+  else list.splice(list.indexOf(item.id),1);
+  // Do not rebuild the grid or disturb a swipe, keyboard focus or pending art loads.
+  $('.favoriteKey').setAttribute('aria-pressed',active);
+  $('#catalog .picked').classList.toggle('favorite',active);
+  persist();
 }
 // The on-screen keyboard can shrink and pan the visual viewport without
 // resizing the game. Keep the search field and the results in that viewport.
@@ -927,8 +948,9 @@ function openFinder(kind) {
   const hint=hero?'Имя, звание, приём или ID':'Название или ID арены';
   const selected=hero?ids[selecting]:arena;
   const normalize=text=>text.toLowerCase().replaceAll('ё','е');
+  const favorites=save.favorites[kind];
   const items=(hero?heroes:arenas).map((item,index)=>({
-    item,index,terms:normalize([item.name,item.id,item.title,item.special].join(' '))
+    item,index,marked:favorites.includes(item.id),terms:normalize([item.name,item.id,item.title,item.special].join(' '))
   })).sort((a,b)=>a.item.name.localeCompare(b.item.name,'ru'));
   panel('finder',title,`
     <span role="status" aria-live="polite"></span>
@@ -936,15 +958,24 @@ function openFinder(kind) {
       autocomplete="off" autocapitalize="off" spellcheck="false" aria-controls="matches">
     <div id="matches" class="finderResults" role="group" aria-label="Результаты поиска"></div>`);
   const input=$('.finder input'),status=$('.finder [role=status]'),list=$('.finderResults');
+  function result({item,index,marked}) {
+    return `<button data-do="pick:${index}" aria-pressed="${index===selected}" style="--tint:${item.color||'var(--blue)'}">
+      ${marked?icon('star'):''}
+      <span>${item.name}${hero?`<small>${item.title} · ${item.special}</small>`:''}</span>
+      ${index===selected?'<b aria-label="Выбрано">✓</b>':icon('arrow')}
+    </button>`;
+  }
   function filter() {
-    const terms=normalize(input.value.trim()).split(/\s+/);
+    const query=normalize(input.value.trim()),terms=query.split(/\s+/);
     const found=items.filter(entry=>terms.every(term=>entry.terms.includes(term)));
     status.textContent=found.length+' / '+items.length;
-    list.innerHTML=found.map(({item,index})=>`
-      <button data-do="pick:${index}" aria-pressed="${index===selected}" style="--tint:${item.color||'var(--blue)'}">
-        <span>${item.name}${hero?`<small>${item.title} · ${item.special}</small>`:''}</span>
-        ${index===selected?'<b aria-label="Выбрано">✓</b>':icon('arrow')}
-      </button>`).join('') || '<p>Ничего не найдено. Попробуй другой запрос.</p>';
+    if (!query && favorites.length) {
+      const rest=found.filter(entry=>!entry.marked);
+      list.innerHTML=`<h3>Избранное · ${favorites.length}</h3>`+found.filter(entry=>entry.marked).map(result).join('')+
+        (rest.length?`<h3>${hero?'Другие бойцы':'Другие арены'}</h3>`+rest.map(result).join(''):'');
+    } else {
+      list.innerHTML=found.map(result).join('') || '<p>Ничего не найдено. Попробуй другой запрос.</p>';
+    }
     list.scrollTop=0;
   }
   input.addEventListener('input',filter);
@@ -969,7 +1000,8 @@ function catalog(items,kind,selected) {
       const preview=hero?'thumbs/'+item.portrait:arenaPreview(item);
       const marks=hero?ids.map((id,j)=>id===i && (!j || mode!=='survival') ?
         `<b class="mark m${j}" aria-hidden="true">${j+1}</b>`:'').join(''):'';
-      return `<button class="${hero?'face':''} ${picked?'picked':''}" data-do="${kind}:${i}"
+      const favorite=save.favorites[kind].includes(item.id);
+      return `<button class="${hero?'face':''} ${picked?'picked':''} ${favorite?'favorite':''}" data-do="${kind}:${i}"
         aria-pressed="${picked}" data-preview="${preview}"><span>${item.name}</span>${marks}</button>`;
     }).join('');
     pages.push(`<div class="catalogPage" role="group" aria-label="${start+1}–${start+count} из ${items.length}"
@@ -1652,6 +1684,7 @@ function activate(command) {
       if (page) strip.scrollLeft=page.offsetLeft;
       break;
     }
+    case 'favorite': toggleFavorite(index); break;
     case 'find': openFinder(index); break;
     case 'pick':
       if (dialog==='finder' && (view==='select'?heroes:arenas)[n]) {
