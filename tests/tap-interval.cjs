@@ -65,10 +65,10 @@ const wk=process.env.WEBKIT==='1';
     // Simulate a 280 ms gap with fixed timestamps on both browser engines.
     // Verify it survives the timeout and the second tap starts a fresh pair.
     const probe=await p.evaluate(()=>{
-      const demo=$('.tapDemo'),t=performance.now()-400;
+      const demo=$('.tapDemo'),t=Math.floor(performance.now())-400;
       window.tryTap=offset=>{
         for (const [type,stamp] of [['keydown',offset],['keyup',offset+40]])
-          demo['on'+type]({key:'Enter',timeStamp:t+stamp,preventDefault(){}});
+          demo['on'+type]({type,key:'Enter',timeStamp:t+stamp,preventDefault(){}});
         return demo.querySelector('output').textContent;
       };
       tryTap(0);
