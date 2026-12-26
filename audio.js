@@ -120,6 +120,68 @@ function sound(name) {
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
       break;
+    case 'falconWind':
+      // A short falconer's whistle over the creak of the glove.
+      tone('noise',1930,410,.105,.229,0,-.13,.009);
+      tone('sine',1160,2760,.149,.155,.012,0,.053);
+      tone('sine',2340,5450,.121,.039,.015,0,.044);
+      tone('noise',1260,4200,.116,.129,.022,.25,.041);
+      break;
+    case 'falconLaunch':
+      // Two wingbeats with the feather noise trailing each downstroke.
+      for (const [t,pan] of [[0,-.36],[.11,.42]]) {
+        tone('noise',1430,155,.16,.374,t,pan,.014);
+        tone('triangle',236,57,.134,.169,t,0,.012);
+        tone('noise',4790,1410,.141,.196,t+.027,pan,.021);
+      }
+      break;
+    case 'falconDive':
+      // Breaking cry and air rushing past the folded wings.
+      tone('sine',3130,1270,.194,.139,0,.29,.018);
+      tone('triangle',2440,603,.133,.084,.048,-.2,.009);
+      tone('noise',660,5830,.184,.292,.003,-.22,.115);
+      tone('noise',3910,279,.112,.256,.099,.23,.016);
+      break;
+    case 'falconHit':
+      tone('noise',6540,832,.125,.31,0,.18,.003);
+      tone('triangle',1740,196,.149,.165,.004,0,.006);
+      tone('sine',482,91,.228,.153,.013,0,.005);
+      for (const [t,pan] of [[.045,-.39],[.102,.46]])
+        tone('noise',880,2620,.152,.202,t,pan,.033);
+      break;
+    case 'clawWind':
+      // A low growl beneath a dry scrape of the claws.
+      tone('triangle',172,96,.209,.169,0,0,.027);
+      tone('sine',202,117,.176,.169,0,0,.024);
+      tone('noise',1720,314,.134,.213,0,-.13,.015);
+      break;
+    case 'clawGuard':
+      for (const [t,pan] of [[0,-.32],[.032,0],[.06,.33]]) {
+        tone('noise',4010,981,.088,.193,t,pan,.003);
+        tone('sine',882,726,.13,.127,t,pan,.004);
+      }
+      tone('noise',350,1250,.277,.23,.026,0,.091);
+      break;
+    case 'clawCatch':
+      // A sudden closing snap, followed by a rough, rising snarl.
+      tone('noise',5130,570,.094,.304,0,0,.002);
+      tone('sine',254,58,.201,.272,0,0,.005);
+      tone('triangle',107,341,.221,.158,.036,0,.051);
+      tone('noise',539,3130,.182,.266,.029,-.21,.06);
+      break;
+    case 'clawStrike':
+      for (const [t,pan] of [[0,-.47],[.042,.41],[.071,-.19]]) {
+        tone('noise',4280,419,.15,.242,t,pan,.009);
+        tone('triangle',1130,119,.12,.108,t,pan,.01);
+      }
+      break;
+    case 'clawHit':
+      // Leave the first transient to the attack, then add weight and grit.
+      tone('sine',194,42,.317,.24,.02,0,.006);
+      tone('noise',1150,153,.238,.284,.024,0,.009);
+      tone('triangle',347,129,.202,.122,.037,0,.008);
+      tone('noise',3530,741,.175,.207,.092,.28,.013);
+      break;
     case 'cannonWind':
       // A lock snapping shut, then a short sputter from the fuse.
       tone('noise',4440,880,.088,.244,0,0,.003);
