@@ -51,8 +51,8 @@ function adjustResolution(elapsed) {
 const art={};
 const fightPortrait=hero=>art[hero.portrait] || art['thumbs/'+hero.portrait];
 // Image.decode() alone can leave a second, synchronous WebP decode for the
-// first drawImage(). Decode each sprite sheet once, off the canvas hot path.
-class BattleSheet {
+// first drawImage(). Prepare full-size character and arena pixels ahead of it.
+class BattleImage {
   constructor(url) {
     this.url=url;
     this.controller=new AbortController();
@@ -63,7 +63,7 @@ class BattleSheet {
   async prepare() {
     const {signal}=this.controller;
     const response=await fetch(this.url,{signal});
-    if (!response.ok) throw Error('Missing sheet '+this.url);
+    if (!response.ok) throw Error('Missing battle image '+this.url);
     const blob=await response.blob();
     if (signal.aborted) return;
     let image;
@@ -80,17 +80,36 @@ class BattleSheet {
     if (signal.aborted) image.close?.();
     else this.image=image;
   }
+  // Blurred letterbox margins use the same pixels as the live scene. A
+  // second CSS image would force a second WebP decode on some browsers.
+  margins() {
+    if (!this.layer) {
+      const layer=document.createElement('canvas');
+      // Only the dark, blurred perimeter is visible. Keep the full-size
+      // bitmap for the fighting area and a ninth of the pixels for this layer.
+      layer.width=Math.ceil(this.width/3);
+      layer.height=Math.ceil(this.height/3);
+      layer.style.cssText='width:100%;height:100%;object-fit:cover;display:block';
+      layer.getContext('2d')?.drawImage(this.image,0,0,layer.width,layer.height);
+      this.layer=layer;
+    }
+    return this.layer;
+  }
   close() {
     this.controller.abort();
     this.image?.close?.();
     this.image=null;
+    if (this.layer) this.layer.width=0;
+    this.layer=null;
   }
 }
 function loadArt(name) {
   if (!art[name]) {
     const url='assets/'+name+'.webp';
-    if (location.protocol!=='file:' && typeof createImageBitmap==='function' && heroes.some(h=>h.sheet===name)) {
-      art[name]=new BattleSheet(url);
+    const background=arenas.some(stage=>stage.art===name);
+    if (location.protocol!=='file:' && typeof createImageBitmap==='function' &&
+        (background || heroes.some(h=>h.sheet===name))) {
+      art[name]=new BattleImage(url);
     } else {
       const image=new Image();
       image.src=url;
@@ -99,11 +118,14 @@ function loadArt(name) {
   }
   return art[name];
 }
-const ready=image=>image instanceof BattleSheet ? image.width>0 : image.complete && image.naturalWidth>0;
-const sheetImage=hero=>art[hero.sheet].image || art[hero.sheet];
+const ready=image=>image instanceof BattleImage ? image.width>0 : image.complete && image.naturalWidth>0;
+const battleImage=name=>art[name].image || art[name];
+const sheetImage=hero=>battleImage(hero.sheet);
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  siv:[[109,79],[107,81],[122,79],[112,52],[82,50],[138,62],[136,123],[111,23],[80,21],[96,144],[132,85],[106,84],[119,69],[97,144],[49,103],[34,61]],
+  ulf:[[113,79],[111,79],[131,79],[109,49],[82,43],[134,61],[134,125],[109,16],[78,10],[102,141],[132,89],[104,82],[113,70],[112,141],[133,56],[133,61]],
   zar:[[114,78],[111,77],[129,78],[109,49],[79,47],[136,60],[135,124],[111,21],[80,15],[108,139],[133,83],[105,83],[116,68],[123,140],[133,53],[131,57]],
   veya:[[105,72],[109,76],[124,72],[112,49],[80,42],[132,57],[132,119],[107,23],[84,19],[96,143],[131,83],[105,80],[115,65],[95,140],[124,55],[126,57]],
   magn:[[105,78],[105,80],[126,72],[109,54],[64,47],[133,61],[131,138],[108,21],[74,18],[80,140],[132,87],[101,78],[105,71],[80,138],[125,55],[131,60]],
@@ -142,6 +164,21 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if (p.hero.ability==='harpoon') {
+        if (n<.16) return [4,-2.65];
+        if (n<harpoonSpec.wind) return [7,-1.2+8*(n-.16)];
+        if (p.harpoon?.hooked) return [p.harpoon.elapsed<.08?5:4,-.14];
+        if (p.harpoon || n<.57) return [5,-.14];
+        return [0,-.2-.5*(n-.57)/.28];
+      }
+      if (p.hero.ability==='icebreaker') {
+        const dt=n-icebreakerSpec.wind;
+        if (n<.17) return [4,-1.32-7*n];
+        if (dt<-.16) return [8,-2.85+.18*Math.cos(n*19)];
+        if (dt<0) return [7,-.1+dt*16];
+        if (dt<.21) return [6,.13];
+        return [5,.13-(dt-.21)*3.7];
+      }
       if (p.hero.ability==='tempo') {
         if (n<.12) return [4,-2.4];
         if (n<.22) return [8,-2.68];
@@ -1000,6 +1037,129 @@ function sandsEffect(effect,u,color) {
     if (burst) glow(0,0,r,'#ffdda882');
   }
 }
+// Harpoon and axe share the wrist anchor and use their actual combat timers.
+const hookHead=new Path2D('M-12 0 L-26 -12 L2 -9 L25 0 L2 9 L-26 12 Z');
+const axeEdge=new Path2D('M46 -11 L67 -17 Q92 4 87 35 Q58 44 28 24 Q49 21 46 -11');
+const axeGold=new Path2D('M46 -11 L67 -17 Q86 -3 83 28 Q58 37 35 24 Q57 20 46 -11');
+function hookTip(color) {
+  ctx.lineWidth=4;
+  ctx.strokeStyle='#072137';ctx.stroke(hookHead);
+  ctx.fillStyle=color;ctx.fill(hookHead);
+  line(-13,0,21,0,3,'#fff');
+  line(-15,0,-2,-7,2,'#fff');
+}
+function polarWeapon(p,color) {
+  const hook=p.hero.ability==='harpoon';
+  const casting=p.action==='special',ready=casting && !p.struck;
+  if (hook && p.harpoon) return;
+  if (ready) glow(59,0,50,color+'ad');
+  const end=hook?73:65;
+  line(-21,0,end,0,8,'#161223');
+  line(-21,0,end,0,5,hook?'#158794':'#91281b');
+  line(-17,-1,end,-1,1.4,'#ffd67d');
+  for (let k=-18;k<=42;k+=15) line(k,-3,k,3,3,'#ffbd5c');
+  if (hook) {
+    ctx.translate(75,0);
+    hookTip(color);
+  } else {
+    ctx.lineWidth=4;ctx.strokeStyle='#2b111d';ctx.stroke(axeEdge);
+    ctx.fillStyle='#fff4d1';ctx.fill(axeEdge);
+    ctx.fillStyle=ready?color:'#b56730';ctx.fill(axeGold);
+    ctx.fillStyle='#452531';
+    ctx.beginPath();ctx.moveTo(57,-9);ctx.lineTo(78,22);ctx.lineTo(61,26);ctx.closePath();ctx.fill();
+    line(62,4,72,18,2,'#ffcd62');
+    line(72,18,64,19,2,'#ffcd62');
+    line(45,-10,66,-17,5,'#f7c266');
+    line(58,-14,55,-26,5,'#fff1b2');
+  }
+}
+function harpoonLine(p,frame,color) {
+  const spear=p.harpoon;
+  const [hx,hy]=hands[p.hero.id][frame];
+  const y=floorY-p.y+1.56*(hy-148);
+  const skew=p.action==='special' ? .08*Math.cos(TAU*p.time/harpoonSpec.end):0;
+  const x=p.x+p.dir*1.56*(hx-75+skew*(hy-148));
+  const tipY=floorY-spear.y;
+  const bend=spear.hooked?2:Math.min(41,Math.abs(x-spear.x)*.1);
+  ctx.save();
+  ctx.beginPath();ctx.moveTo(x,y);
+  ctx.quadraticCurveTo((spear.x+x)/2,(y+tipY)/2+bend,spear.x,tipY);
+  ctx.lineWidth=7;ctx.strokeStyle='#061b33';ctx.stroke();
+  ctx.lineWidth=4;ctx.strokeStyle=color;ctx.stroke();
+  ctx.lineWidth=2;ctx.strokeStyle='#faffff';ctx.setLineDash([8,13]);
+  ctx.lineDashOffset=spear.elapsed*(spear.hooked?-370:370);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.translate(spear.x,tipY);
+  ctx.scale(spear.dir,1);
+  glow(0,0,57,color+'ad');
+  line(-66,0,-6,0,10,'#102846');line(-66,0,-6,0,5,'#ffdf99');
+  hookTip(color);
+  if (spear.hooked) {
+    ctx.lineWidth=4;ctx.strokeStyle='#dcfbff';
+    ctx.beginPath();ctx.ellipse(0,0,55,24,-.24,0,TAU);ctx.stroke();
+    ctx.beginPath();ctx.ellipse(0,0,55,24,.24,0,TAU);ctx.stroke();
+  }
+  ctx.restore();
+}
+function polarWindup(p,color) {
+  const axe=p.hero.ability==='icebreaker';
+  const reach=axe?icebreakerSpec.range:harpoonSpec.reach;
+  const u=p.time/(axe?icebreakerSpec.wind:harpoonSpec.wind);
+  ctx.save();ctx.translate(p.x,floorY);ctx.scale(p.dir,1);
+  const y=axe?0:-harpoonSpec.y;
+  line(0,y,reach,y,6,color+'62');
+  line(0,y,reach*u,y,3,'#fff4cc');
+  for (const sign of [-1,1]) line(reach-13,y+sign*12,reach,y,4,color);
+  if (axe) {
+    const h=icebreakerSpec.height;
+    ctx.fillStyle=color+'35';ctx.fillRect(0,-h,reach,h);
+    for (let k=1;k<=7;k++) {
+      const x=reach*k/7;
+      line(x,0,x-9,-(11+24*u),3,color);
+    }
+  }
+  ctx.restore();
+}
+function wolfArmor(p,color) {
+  ctx.save();
+  const u=(p.time-icebreakerSpec.armorStart)/(icebreakerSpec.armorEnd-icebreakerSpec.armorStart);
+  ctx.translate(5,-76);
+  for (let i=0;i<6;i++) {
+    const a=i*TAU/6+u;
+    ctx.save();ctx.rotate(a);
+    ctx.beginPath();ctx.moveTo(66,-31);ctx.lineTo(81,0);ctx.lineTo(66,31);ctx.lineTo(70,0);
+    ctx.closePath();ctx.fillStyle=color+'cc';ctx.fill();
+    ctx.lineWidth=1.5;ctx.strokeStyle='#ffe8a1';ctx.stroke();ctx.restore();
+  }
+  ctx.restore();
+}
+function polarImpact(effect,u,color) {
+  const {type,dir}=effect;
+  ctx.scale(dir,1);
+  if (type==='axeSlam') {
+    const reach=icebreakerSpec.range;
+    ctx.beginPath();ctx.arc(0,0,reach-16,-1.18+u*.96,0);
+    ctx.strokeStyle=color+'91';ctx.lineWidth=27*(1-u);ctx.stroke();
+    ctx.strokeStyle='#fff4ac';ctx.lineWidth=4;ctx.stroke();
+    for (let i=0;i<8;i++) {
+      const x=36+i*34, h=(52+38*(i%3))*Math.sin(Math.PI*(.15+.85*u));
+      ctx.beginPath();ctx.moveTo(x-21,0);ctx.lineTo(x+23,-h);
+      ctx.lineTo(x+14,0);ctx.closePath();ctx.fillStyle=color;ctx.fill();
+      line(x-21,0,x+23,-h,4,'#fff4cb');
+    }
+    line(0,-2,reach,0,8,'#fff9e8');
+  } else {
+    const armor=type==='axeArmor';
+    const wind=type.endsWith('Wind');
+    const dist=wind?145*(1-u):34+u*(armor?183:90);
+    for (let i=0;i<10;i++) {
+      const a=i*.628+u, x=Math.cos(a), y=Math.sin(a);
+      line(dist*x,dist*y,(dist+25)*x,(dist+25)*y,armor?9:4,i%2?color:'#fffbc7');
+    }
+    if (!wind) glow(0,0,86,color+'ba');
+  }
+}
 function blade(p,frame,angle,color) {
   const [x,y]=hands[p.hero.id][frame];
   ctx.save();
@@ -1017,6 +1177,11 @@ function blade(p,frame,angle,color) {
     ctx.restore();
   }
   ctx.lineCap='round';
+  if (p.hero.ability==='icebreaker' || p.hero.ability==='harpoon') {
+    polarWeapon(p,color);
+    ctx.restore();
+    return;
+  }
   if (p.hero.ability==='tempo' || p.hero.ability==='hourglass') {
     sandsWeapon(p,color);
     ctx.restore();
@@ -1145,6 +1310,7 @@ function fighterArt(p,t,mirror) {
     ctx.lineWidth=1.6;
     ctx.stroke();
   }
+  if (axeArmored(p)) wolfArmor(p,color);
   blade(p,frame,angle,color);
   if (attack?.breaker && p.time<attack.wind) {
     const flash=p.time>=attack.wind-warningTime;
@@ -1243,6 +1409,8 @@ function particles(effect) {
   ctx.globalAlpha=1-u;
   if (type.startsWith('tempo') || type.startsWith('sand')) {
     sandsEffect(effect,u,color);
+  } else if (type.startsWith('axe') || type.startsWith('harpoon')) {
+    polarImpact(effect,u,color);
   } else if (type.startsWith('hammer') || type.startsWith('thorn')) {
     emberBurst(type,u,color);
   } else if (type==='dodge') {
@@ -1392,6 +1560,7 @@ function skyLantern(x,y,scale,tilt,alpha) {
   ctx.restore();
 }
 function wharfBackdrop(bg,match,dx,portrait=false) {
+  bg=bg.image || bg;
   const still=reduceWharfMotion.matches;
   const t=still ? 0:match.clock;
   const age=wharfPhase(match);
@@ -1751,7 +1920,43 @@ function sandsWeather(stage,t,dx) {
   }
   ctx.restore();
 }
+// Stage coordinates track the background pan. The simulation clock also
+// freezes snow and sparks when the player pauses or enters hit stop.
+function northWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  ctx.save();
+  ctx.translate(-dx,0);
+  if (stage==='fjord') {
+    ctx.globalAlpha=.48+.14*Math.sin(t*1.55);
+    ctx.beginPath();
+    for (let i=0;i<62;i++) {
+      const x=(i*317+53*t)%1712-210;
+      const y=(i*193+t*(41+i%5*13))%600;
+      const r=i%3+1;
+      ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,TAU);
+    }
+    ctx.fillStyle='#e0ffff';ctx.fill();
+    for (let i=0;i<12;i++) {
+      const x=612+Math.sin(t*.36+i*43)*74;
+      line(x,527+i*4,x+38+Math.cos(t*3+i)*21,527+i*4,2,'#baf5ff');
+    }
+  } else {
+    for (const x of [204,1081]) {
+      ctx.globalAlpha=.86+.12*Math.cos(t*9+x);
+      glow(x,432,112,'#ff84049d');
+      glow(x,442,46,'#ffec79e3');
+      for (let i=0;i<21;i++) {
+        const a=(t*(.45+.05*(i%5))+i*.381)%1;
+        const pos=x+32*Math.cos(7*a+i*9);
+        ctx.globalAlpha=1-a;
+        line(pos,441-a*160,pos+2,436-a*160,2.5,i%2?'#ff9f19':'#fff2a6');
+      }
+    }
+  }
+  ctx.restore();
+}
 function weather(stage,t,dx) {
+  if (stage==='fjord' || stage==='wolfhall') return northWeather(stage,t,dx);
   if (stage==='sungate' || stage==='clocktower') return sandsWeather(stage,t,dx);
   if (stage==='caldera' || stage==='grove') return emberWeather(stage,t,dx);
   if (stage==='clouds' || stage==='prism') return skyWeather(stage,t,dx);
@@ -1959,6 +2164,7 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
     include(p.phantomX,121);
     include(p.phantom?.x,121);
     include(p.thorn?.x,105);
+    include(p.harpoon?.x,72);
   }
   for (const bolt of match.bolts||[]) {
     if (bolt.x>=0 && bolt.x<=1280) include(bolt.x,55);
@@ -2005,9 +2211,14 @@ function drawMatch(match,shake,portrait=false) {
     ctx.translate(-center,-floorY);
   }
   const stage=arenas[match.arena];
-  const bg=art[stage.art];
+  const bg=battleImage(stage.art);
   const dx=portrait && reduceWharfMotion.matches ? 0:(match.focus-640)*.21;
   if (stage.id==='wharf') wharfBackdrop(bg,match,dx,portrait);
+  else if (stage.id==='fjord' || stage.id==='wolfhall') {
+    const edge=stage.id==='fjord'?428:464;
+    ctx.drawImage(bg,0,0,bg.width,edge,-299-dx,-8,1878,584);
+    ctx.drawImage(bg,0,edge,bg.width,bg.height-edge,-299-dx,576,1878,152);
+  }
   else if (stage.id==='sungate' || stage.id==='clocktower') {
     const edge=stage.id==='sungate'?510:491;
     ctx.drawImage(bg,0,0,bg.width,edge,-299-dx,-8,1878,584);
@@ -2047,6 +2258,8 @@ function drawMatch(match,shake,portrait=false) {
     const tint=p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color;
     if (p.action==='special' && p.hero.ability==='forgeHammer' && !p.struck) hammerZone(p,tint);
     if (p.action==='special' && (p.hero.ability==='tempo' || p.hero.ability==='hourglass')) sandsTell(p,tint);
+    if (p.action==='special' && !p.struck && (p.hero.ability==='harpoon' || p.hero.ability==='icebreaker'))
+      polarWindup(p,tint);
     if (p.dive) diveMark(p,tint);
     if (p.phantom || p.phantomX!=null) ghostArt(p,tint);
     if (p.hero.ability==='ridge' && p.action==='special' && !p.struck) {
@@ -2074,6 +2287,7 @@ function drawMatch(match,shake,portrait=false) {
       sunShield(p,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
     if (p.sandTime>0) sandClock(p);
     if (p.rootTime>0) bindVines(p);
+    if (p.harpoon) harpoonLine(p,pose(p,match.clock)[0],p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
     if (p.thorn) thornFlight(p.thorn,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
     if (p.ridge) jadeRidge(p.ridge,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color,match.f[1-p.side]);
     if (p.crescent) flyingCrescent(p.crescent,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);

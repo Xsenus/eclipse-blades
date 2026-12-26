@@ -120,6 +120,55 @@ function sound(name) {
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
       break;
+    case 'harpoonWind':
+      // The catch clicks shut, then a short creak as the line tightens.
+      tone('noise',5600,920,.069,.28,0,0,.003);
+      tone('sine',1650,1370,.11,.108,0,0,.003);
+      tone('noise',370,2170,.235,.32,.027,-.13,.091);
+      tone('triangle',182,547,.224,.112,.041,0,.078);
+      break;
+    case 'harpoonThrow':
+      // Rope running out through the fairlead, slowing as it unspools.
+      tone('noise',6500,660,.265,.38,0,.19,.006);
+      tone('triangle',1040,198,.135,.166,0,0,.006);
+      for (const t of [.041,.08,.14]) tone('noise',2620,930,.05,.2,t,.2,.003);
+      break;
+    case 'harpoonHook':
+      // Let the normal impact speak first, then ring against the barb.
+      tone('noise',5490,1950,.112,.29,.024,0,.003);
+      tone('sine',2080,1960,.258,.139,.026,0,.004);
+      tone('sine',3360,3130,.146,.072,.028,0,.003);
+      tone('triangle',688,304,.16,.105,.04);
+      break;
+    case 'harpoonReel':
+      tone('noise',420,3250,.188,.3,0,-.23,.075);
+      for (const t of [0,.057,.095,.119]) tone('triangle',642,144,.065,.109,t,0,.003);
+      tone('noise',2960,280,.136,.292,.142,0,.004);
+      tone('sine',190,66,.157,.19,.143,0,.005);
+      break;
+    case 'axeWind':
+      // End the low sweep before the warning and parry cue.
+      tone('triangle',145,64,.294,.192,0,0,.044);
+      tone('noise',256,1680,.361,.343,0,-.15,.17);
+      tone('noise',2580,4170,.161,.16,.073,.17,.027);
+      break;
+    case 'axeArmor':
+      // An abrupt metallic knock and brittle fragments signal spent armour.
+      tone('triangle',427,205,.183,.147,.012,0,.003);
+      tone('sine',712,651,.221,.146,.018,0,.003);
+      tone('sine',1824,1687,.128,.106,.019,0,.003);
+      tone('noise',5900,2900,.119,.31,.042,.31,.004);
+      tone('noise',3660,1420,.118,.192,.081,-.28,.005);
+      break;
+    case 'axeSlam':
+      tone('triangle',141,36,.401,.231,0,0,.006);
+      tone('noise',2780,185,.378,.345,0,0,.006);
+      tone('sine',526,287,.22,.115,.023);
+      for (const [delay,pan] of [[.071,-.48],[.114,.52],[.187,-.28]]) {
+        tone('noise',5240,1120,.165,.239,delay,pan,.008);
+        tone('triangle',1430,411,.139,.076,delay,pan,.01);
+      }
+      break;
     case 'tempoWind':
       tone('noise',290,2900,.25,.33,0,-.2,.085);
       tone('triangle',159,543,.28,.115);
