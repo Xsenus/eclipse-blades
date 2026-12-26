@@ -31,7 +31,9 @@ const {chromium}=require('playwright');
       'wyrmWind','wyrmFirst','wyrmSecond','wyrmThird','wyrmHit',
       'roarWind','roarGuard','roarCatch','roarWave','roarBoost','roarHit',
       'drawWind','drawReady','drawShot','drawGold','drawHit',
-      'ramWind','ramRush','ramReady','ramHit','ramBreak'];
+      'ramWind','ramRush','ramReady','ramHit','ramBreak',
+      'javelinWind','javelinMark','javelinThrow','javelinBolt','javelinCenter','javelinEdge',
+      'stompWind','stompFirst','stompReady','stompSecond','stompHit'];
     const result=await page.evaluate(async names=>{
       const rate=48000;
       const bytes=await (await fetch('assets/battle.mp3')).arrayBuffer();
@@ -39,8 +41,8 @@ const {chromium}=require('playwright');
       unlocked=true;
       save.music=0; // Only the offline mix should play the battle track.
 
-      async function render(timeline,{fx=100,mute=false,cut=false,music=false,local=false}={}) {
-        const duration=music?3:.8;
+      async function render(timeline,{fx=100,mute=false,cut=false,music=false,local=false,stage}={}) {
+        const duration=music?3:stage?1.6:.8;
         audio=new OfflineAudioContext(2,Math.round(rate*duration),rate);
         mixer=createMixer(audio,local);
         // Reuse identical white noise for both volume settings.
@@ -59,6 +61,13 @@ const {chromium}=require('playwright');
           mixer.music.gain.value=.3;
           src.connect(mixer.music);
           src.start();
+        }
+        // Exercise the constructor's real round announcement, before app.js
+        // assigns the new global match. A previous arena must never bleed in.
+        if (stage) {
+          const index=arenaIndex(stage);
+          if (index<0) throw Error('Missing arena '+stage);
+          new Match('versus',[0,1],index,1,sound);
         }
         const pending=[];
         function at(time,play) {
@@ -93,7 +102,12 @@ const {chromium}=require('playwright');
         }
         // Native file playback bypasses the graph. Allow full-scale music at max volume.
         if (music && local) peak+=.3;
-        return {peak,tail,stopped};
+        let sidePeak=0;
+        if (stage) {
+          const l=rendered.getChannelData(0),r=rendered.getChannelData(1);
+          for (let i=0;i<l.length;i++) sidePeak=Math.max(sidePeak,Math.abs(l[i]-r[i])/2);
+        }
+        return {peak,tail,stopped,sidePeak};
       }
 
       const solo=[];
@@ -106,6 +120,13 @@ const {chromium}=require('playwright');
       }
       const muted=await render([[0,names]],{mute:true});
       const zero=await render([[0,names]],{fx:0});
+      const intros=[];
+      for (const stage of ['saloon','summit','maze']) {
+        const full=await render([],{stage});
+        const cut=await render([],{stage,cut:true});
+        const local=await render([],{stage,music:true,local:true});
+        intros.push({stage,full,cut,local});
+      }
       const fights=[];
       for (const [hero,reply,hold=0,variant] of [['neri',{}],['bast',{}],['bast',{heavy:true}],['rin',{}],['golem',{}],['astra',{}],['echo',{}],['magn',{}],['magn',{},36],['iva',{}],['zar',{}],['veya',{}],['veya',{light:true}],
         ['siv',{}],['ulf',{light:true}],['kira',{special:true}],['volt',{}],['lyra',{special:true}],['felix',{}],['ruta',{}],['bron',{}],['aya',{}],['goro',{special:true}],
@@ -114,8 +135,9 @@ const {chromium}=require('playwright');
         ['mari',{}],['mari',{},0,'manual'],['kai',{}],['kai',{},0,'far'],
         ['vega',{}],['vega',{},0,'far'],['atlas',{block:true}],
         ['lin',{},0,0],['lin',{},0,1],['lin',{},0,2],['shen',{}],['shen',{light:true}],
-        ['jess',{}],['jess',{},38,'edge'],['jess',{},47,'gold'],['jess',{},90],
-        ['hank',{}],['hank',{block:true},0,'edge'],['hank',{block:true}]]) {
+        ['jess',{}],['jess',{},38],['jess',{},39,'edge'],['jess',{},47,'gold'],['jess',{},90],
+        ['hank',{}],['hank',{block:true},0,'edge'],['hank',{block:true}],
+        ['rhea',{}],['rhea',{},0,'edge'],['minos',{}],['minos',{},0,'far'],['minos',{},0,'both']]) {
         const reflectionGap=hero==='brig' && variant;
         const manual=variant==='manual',far=variant==='far';
         const timeline=new Map();
@@ -125,7 +147,7 @@ const {chromium}=require('playwright');
         const rival={kira:'tai',lyra:'golem',ruta:'bron',bron:'lyra',goro:'ruta',kess:'aya',brig:reflectionGap?'kess':'goro',
           yara:'brig',tar:reply.special?'yara':'kess',mari:manual?'kai':'tar',kai:'yara',
           vega:far?'atlas':'golem',atlas:'mari',lin:variant===2?'atlas':'golem',shen:'tar',
-          jess:'golem',hank:reply.block?'atlas':'tar'}[hero];
+          jess:'golem',hank:reply.block?'atlas':'tar',rhea:'golem',minos:far?'atlas':'tar'}[hero];
         const opponent=rival?heroIndex(rival):0;
         const m=new Match('versus',[heroIndex(hero),opponent],0,1,name=>{
           if (!timeline.has(tick)) timeline.set(tick,[]);
@@ -141,17 +163,20 @@ const {chromium}=require('playwright');
         const gap={siv:600,kira:640,volt:240,lyra:620,felix:240,ruta:795,bron:200,
           aya:150,goro:560,kess:710,brig:reflectionGap||195,yara:320,tar:reply.special?525:220,mari:manual?235:620,kai:far?370:275,
           vega:far?940:610,atlas:210,lin:[350,505,870][variant],shen:reply.light?180:210,
-          jess:580,hank:variant==='edge'?480:reply.block?730:210};
+          jess:580,hank:variant==='edge'?480:reply.block?730:210,
+          rhea:variant==='edge'?850:580,minos:far?520:215};
         if (hero==='vega' || hero==='lin') m.f[0].x=640-gap[hero]/2;
         m.f[1].x=m.f[0].x+(gap[hero]||170);
         m.f[1].hp=({rin:25,zar:30,veya:28,siv:22,ulf:25,kira:23,volt:22,lyra:24,felix:23,ruta:25,bron:27,aya:30,goro:28,kess:25,brig:reflectionGap?28:24,
           yara:23,tar:reply.special?29:21,mari:manual?22:24,kai:far?12:27,vega:far?15:26,atlas:25,
           lin:[16,21,27][variant],shen:reply.light?29:21,
-          jess:variant?27:16,hank:reply.block?27:18})[hero]||10;
+          jess:variant?27:16,hank:reply.block?27:18,
+          rhea:variant==='edge'?16:25,minos:far?17:variant==='both'?30:13})[hero]||10;
         const cleanse=hero==='veya' && reply.light;
         if (cleanse) m.f[0].hp=6;
         for (;tick<240 && !m.outro;tick++) {
-          const press=tick<=hold || (hero==='zar' && tick===76) || (manual && tick===30);
+          const press=tick<=hold || (hero==='zar' && tick===76) || (manual && tick===30) ||
+            (hero==='minos' && variant && tick===60);
           // Aya's return only sounds if her first hit leaves a live opponent.
           const follow=(hero==='siv' && tick>=100) || (hero==='aya' && tick>=114);
           const input=press?{special:true}:follow?{light:true}:{};
@@ -208,15 +233,27 @@ const {chromium}=require('playwright');
         // and holding through the window must fire a single ordinary shot.
         if (hero==='jess' || hero==='hank') {
           const expected=hero==='jess'
-            ? ['drawWind',...(hold?['drawReady']:[]),variant?'drawGold':'drawShot','drawHit']
+            ? ['drawWind',...(hold>=39?['drawReady']:[]),variant?'drawGold':'drawShot','drawHit']
             : ['ramWind','ramRush',...(reply.block?['ramReady','ramBreak']:['ramHit'])];
           const played=[...timeline.values()].flat().filter(name=>/^(draw|ram)/.test(name));
           const last=timeline.get(tick-1);
-          // Include the worst overlap: charge cue, impact and KO on one tick.
+          // Jess releases on the visible cue, so the first gold shot lands
+          // one tick later. Hank can deal damage on the boost tick itself.
           const ready=hero==='jess'?'drawReady':'ramReady';
+          const closestCue=timeline.get(tick-(hero==='jess'?2:1))||[];
           if (played.join()!==expected.join() || !last?.includes(expected.at(-1)) ||
-              last.includes(ready)!==(variant==='edge') || !last.includes('finish') ||
+              closestCue.includes(ready)!==(variant==='edge') || !last.includes('finish') ||
               (hero==='jess' && !last.includes(expected.at(-2))))
+            throw Error('Unexpected '+hero+' finishing sounds: '+played.join());
+        }
+        if (hero==='rhea' || hero==='minos') {
+          const expected=hero==='rhea'
+            ? ['javelinWind','javelinMark','javelinThrow','javelinBolt',variant==='edge'?'javelinEdge':'javelinCenter']
+            : ['stompWind','stompFirst',...(far?[]:['stompHit']),...(variant?['stompReady','stompSecond','stompHit']:[])];
+          const played=[...timeline.values()].flat().filter(name=>/^(javelin|stomp)/.test(name));
+          const last=timeline.get(tick-1);
+          if (played.join()!==expected.join() || !last?.includes(expected.at(-1)) ||
+              (hero==='rhea' && !last.includes('javelinBolt')))
             throw Error('Unexpected '+hero+' finishing sounds: '+played.join());
         }
         const web=await render(timeline,{music:true});
@@ -224,7 +261,7 @@ const {chromium}=require('playwright');
         fights.push({events:Array.from(timeline.values()).flat(),web:web.peak,local:local.peak});
       }
       const dodge=await render([[0,['swing']],[9,['phantomStrike','dodge']]],{music:true});
-      return {solo,muted,zero,fights,dodge};
+      return {solo,muted,zero,intros,fights,dodge};
     },events);
     for (const {name,full,half,cut} of result.solo) {
       console.log(name,'peak',full.peak.toFixed(4),'tail',full.tail,'after mute',cut.tail);
@@ -233,6 +270,15 @@ const {chromium}=require('playwright');
       assert.equal(full.tail,0,name);
       assert.ok(cut.stopped && cut.peak>0,name);
       assert.equal(cut.tail,0,name);
+    }
+    for (const {stage,full,cut,local} of result.intros) {
+      console.log(stage,'intro peak',full.peak.toFixed(4),'side',full.sidePeak.toFixed(4),'local bound',local.peak.toFixed(4));
+      // The original round signal is mono. Only the two new rooms add reflections.
+      if (stage==='saloon') assert.equal(full.sidePeak,0);
+      else assert.ok(full.sidePeak>.001 && full.sidePeak<.1,stage);
+      assert.ok(full.peak>0 && full.peak<1 && local.peak<1,stage);
+      assert.equal(full.tail,0,stage);
+      assert.ok(cut.stopped && cut.peak>0 && !cut.tail,stage);
     }
     assert.equal(result.muted.peak,0);
     assert.equal(result.zero.peak,0);
