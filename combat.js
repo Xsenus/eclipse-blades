@@ -30,14 +30,30 @@ const specialTimings={thunder:thunderSpec,geyser:geyserSpec,aegis:aegisSpec,fans
   harpoon:harpoonSpec,icebreaker:icebreakerSpec,slide:slideSpec,mine:mineSpec,wheel:wheelSpec,trump:trumpSpec,
   gear:gearSpec,piston:pistonSpec,recall:recallSpec,chime:chimeSpec,cannon:cannonSpec,anchor:anchorSpec,
   falcon:falconSpec,claw:clawSpec,pearl:pearlSpec,surge:surgeSpec,rail:railSpec,grapple:grappleSpec,
-  wyrm:wyrmSpec,roar:roarSpec,draw:drawSpec,ram:ramSpec,javelin:javelinSpec,stomp:stompSpec};
+  wyrm:wyrmSpec,roar:roarSpec,draw:drawSpec,ram:ramSpec,javelin:javelinSpec,stomp:stompSpec,
+  scarab:scarabSpec,jaws:jawsSpec};
 const windSounds={quake:'iceWind',thunder:'thunderWind',crescent:'windCast',geyser:'geyserWind',aegis:'aegisWind',
   fans:'fanWind',ridge:'ridgeWind',dive:'diveLift',phantom:'phantomStep',forgeHammer:'hammerWind',thorn:'thornDraw',
   tempo:'tempoWind',hourglass:'sandWind',harpoon:'harpoonWind',icebreaker:'axeWind',slide:'slideWind',mine:'mineWind',
   wheel:'wheelWind',trump:'trumpWind',gear:'gearWind',piston:'pistonWind',recall:'recallWind',chime:'chimeWind',
   cannon:'cannonWind',anchor:'anchorWind',falcon:'falconWind',claw:'clawWind',pearl:'pearlWind',surge:'surgeWind',
   rail:'railWind',grapple:'grappleWind',wyrm:'wyrmWind',roar:'roarWind',draw:'drawWind',ram:'ramWind',
-  javelin:'javelinWind',stomp:'stompWind'};
+  javelin:'javelinWind',stomp:'stompWind',scarab:'scarabWind',jaws:'jawsWind'};
+const sunScarab={...scarabSpec,damage:scarabSpec.boostDamage,push:365,launch:420};
+const fallingBite={...jawsSpec,damage:jawsSpec.boostDamage,push:520,launch:100};
+function scarabHeight(travel) {
+  const s=scarabSpec;
+  if (travel<=s.rise || travel>=s.land) return s.y;
+  const u=(travel-s.peak)/(s.peak-s.rise);
+  return s.y+(s.height-s.y)*(1-u*u);
+}
+function inBiteReach(p,o) {
+  const s=jawsSpec,ahead=(o.x-p.x)*p.dir;
+  const left=s.advance*Math.max(0,s.wind-Math.max(s.start,p.time))/(s.wind-s.start);
+  return ahead>0 && ahead<=s.range+left+1e-9 && o.y<=s.height;
+}
+// Scripted dives and flips follow arcs rather than the ordinary jump velocity.
+const falling=p=>p.y>0 && (p.vy<0 || p.dive?.progress>.5 || p.wheel?.progress>.5 || p.jaws?.progress>.5);
 const javelinCore={...javelinSpec,damage:javelinSpec.coreDamage,push:405,launch:370};
 const doubleTap=p=>p.hero.ability==='tempo' || p.hero.ability==='stomp';
 function aftershockArrival(p,o) {
@@ -121,7 +137,7 @@ const attackTime=(p,attack)=>attack===tempoSpec || attack===tempoFinish || attac
   attack===falconSpec || attack===clawSpec || attack===boostedClaw || attack===pearlSpec ||
   attack===surgeSpec || attack===surgeWave || attack===surgeCrest ||
   attack===railSpec || attack===grappleSpec || attack===wyrmSpec || attack===roarSpec ||
-  attack===javelinSpec || attack===stompSpec || attack===stompWave ||
+  attack===javelinSpec || attack===stompSpec || attack===stompWave || attack===scarabSpec || attack===jawsSpec ||
   attack===p.draw || attack===p.ram ? p.time+1e-9:p.time;
 function attackFor(p) {
   if (p.action!=='special') return moves[p.action];
@@ -180,7 +196,7 @@ function harpoonArrival(p,o) {
   if (o.struck || ahead<0 || ahead>o.hero.aiRange) return Infinity;
   return harpoonSpec.wind-o.time+Math.max(0,ahead-harpoonSpec.offset-harpoonSpec.radius)/harpoonSpec.speed;
 }
-const rootedSpecial=p=>p.rootTime>0 && ['dive','warp','lunge','slide','wheel','recall','ram'].includes(p.hero.ability);
+const rootedSpecial=p=>p.rootTime>0 && ['dive','warp','lunge','slide','wheel','recall','ram','jaws'].includes(p.hero.ability);
 function inPhantomReach(p,ghost) {
   const ahead=(p.x-ghost.x)*ghost.dir;
   return ahead>=0 && ahead<=phantomSpec.range && p.y<=phantomSpec.height;
@@ -220,7 +236,7 @@ function fighter(id,side) {
     falcon:null, clawBoost:false, clawAt:0,
     pearl:null, pearlQueued:false, pearlDown:false, surgePhase:0, surgeBoost:false,
     grapple:null, grabbed:null, grappleLanded:false, wyrm:null, roarBoost:false,
-    draw:null, drawLatched:false, ram:null, javelinX:null, aftershock:null
+    draw:null, drawLatched:false, ram:null, javelinX:null, aftershock:null, scarab:null, jaws:null
   };
 }
 class Match {
@@ -261,7 +277,8 @@ class Match {
         recalls:0, chimes:0, absorbs:0, resonances:0, cannons:0, bounces:0, anchors:0, reflects:0, returns:0,
         falcons:0,claws:0,swats:0,pounces:0,pearls:0,autoPearls:0,manualPearls:0,thrusts:0,waves:0,surges:0,
         rails:0,bullseyes:0,longShots:0,grapples:0,wyrms:0,spires:0,roars:0,roarCatches:0,lionHits:0,
-        draws:0,perfectDraws:0,rams:0,bullRushes:0,javelins:0,centers:0,stomps:0,aftershocks:0}));
+        draws:0,perfectDraws:0,rams:0,bullRushes:0,javelins:0,centers:0,stomps:0,aftershocks:0,
+        scarabs:0,sunHits:0,bites:0,fangs:0}));
     }
     this.freeze=0;
     this.shake=0;
@@ -323,6 +340,7 @@ class Match {
       p.armorSpent=false;
       p.slideSlipped=false;
       p.wheel=null;
+      p.jaws=null;
       p.trumpX=null;
       p.javelinX=null;
       p.recall=null;
@@ -425,9 +443,9 @@ class Match {
       if (o.beacon || (o.action==='special' && !o.mine) || Math.abs(p.x-target)<4) return {};
       return p.x>target ? {left:true} : {right:true};
     }
-    if (this.goal==='power' && ['crescent','fans','ridge','dive','phantom','thorn','harpoon','slide','wheel','gear','recall','chime','cannon','falcon','pearl','rail','wyrm','draw','ram','javelin','stomp'].includes(o.hero.ability)) {
-      if (o.crescent || o.ridge || o.gear || o.chimes.length || o.ball || o.falcon || o.pearl || o.phantom || o.thorn || o.action==='special') return {};
-      const gap=['fans','phantom'].includes(o.hero.ability) ? 400:560;
+    if (this.goal==='power' && ['crescent','fans','ridge','dive','phantom','thorn','harpoon','slide','wheel','gear','recall','chime','cannon','falcon','pearl','rail','wyrm','draw','ram','javelin','stomp','scarab','jaws'].includes(o.hero.ability)) {
+      if (o.crescent || o.ridge || o.gear || o.chimes.length || o.ball || o.falcon || o.pearl || o.phantom || o.thorn || o.scarab || o.action==='special') return {};
+      const gap=['fans','phantom','scarab','jaws'].includes(o.hero.ability) ? 400:560;
       const target=clamp(o.x+Math.sign(p.x-o.x)*gap,70,1210);
       if (Math.abs(p.x-target)<4) return {};
       return p.x>target ? {left:true}:{right:true};
@@ -447,6 +465,7 @@ class Match {
     // A cast that places a marker or launches a projectile has no direct hit.
     // Use the actual hazard's clock and position once it exists.
     const guard=aegisSpec.guard;
+    if (!p.y && o.scarab && !o.scarab.slipped && projectileArrival(p,o.scarab,scarabSpec)<=guard) return true;
     if (p.y<=stompWave.height && aftershockArrival(p,o)<=guard) return true;
     if (ramArrival(p,o)<=guard) return true;
     if (wyrmArrival(p,o)<=guard) return true;
@@ -573,7 +592,10 @@ class Match {
     }
     const specialChance=p.hero.ability==='thunder' && o.action==='block' ? .85 :
       p.hero.ability==='aegis' ? (d<=aegisSpec.range && !attackFor(o) && !o.beacon &&
-        !o.crescent && !o.ridge && !o.aftershock && !o.gear && !o.ball && !o.falcon && !o.pearl && !o.wyrm && !o.chimes.length && !o.phantom && !o.thorn && !o.harpoon && !o.mine && !this.bolts.length ? .16:0) :
+        !o.crescent && !o.ridge && !o.aftershock && !o.gear && !o.ball && !o.falcon && !o.pearl && !o.wyrm && !o.scarab && !o.chimes.length && !o.phantom && !o.thorn && !o.harpoon && !o.mine && !this.bolts.length ? .16:0) :
+      p.hero.ability==='scarab' ? (d<=moves.light.range || o.action==='block' ? 0:
+        d>=scarabSpec.rise+scarabSpec.radius && d<=scarabSpec.peak+scarabSpec.radius ? .73:.37) :
+      p.hero.ability==='jaws' ? (o.action==='block' || o.retreating ? 0:o.vy>0 ? .84:d<=moves.light.range ? .13:.54) :
       p.hero.ability==='javelin' ? (d<=moves.light.range || o.action==='block' ? 0:
         o.action==='walk' || o.action==='dash' ? .18:.63) :
       p.hero.ability==='stomp' ? (o.action==='block' || o.y>stompSpec.height || d<=moves.light.range ? 0:
@@ -625,6 +647,7 @@ class Match {
     const chime=chimeArrival(p,o);
     const shock=aftershockArrival(p,o);
     const ball=projectileArrival(p,o.ball,cannonSpec);
+    const beetle=o.scarab?.slipped ? Infinity:projectileArrival(p,o.scarab,scarabSpec);
     const pearl=pearlArrival(p,o);
     const intercept=p.hero.ability==='anchor' && p.energy>=60 && !p.ball ? anchorArrival(p,o):Infinity;
     const absorb=p.hero.ability==='chime' && !p.chimes.length && p.energy>=60 && d<=chimeSpec.reach &&
@@ -648,7 +671,7 @@ class Match {
     const hammer=o.action==='special' && o.hero.ability==='forgeHammer' && !o.struck &&
       !o.hammerHold && d<=attackFor(o).radius;
     const fans=o.action==='special' && o.hero.ability==='fans' && !o.struck && inFanReach(o,p);
-    const timed=o.action==='special' && ['tempo','hourglass','piston','anchor','claw','surge','rail','grapple','roar','wyrm','draw','ram','stomp'].includes(o.hero.ability);
+    const timed=o.action==='special' && ['tempo','hourglass','piston','anchor','claw','surge','rail','grapple','roar','wyrm','draw','ram','stomp','jaws'].includes(o.hero.ability);
     const rush=o.action==='special' && (o.hero.ability==='slide' || o.hero.ability==='recall');
     const trap=o.mine;
     const mineGap=trap ? Math.abs(trap.x-p.x)-mineSpec.radius:Infinity;
@@ -673,6 +696,12 @@ class Match {
       intent.special=true;
     } else if (intercept>=anchorSpec.guard && intercept<anchorSpec.close && random()<[.41,.68,.9][level]) {
       intent.special=true;
+    } else if (beetle<=.42 && !p.y && random()<[.2,.49,.77][level]) {
+      // Only jump over the low part. The scarab may climb into a late jump.
+      const distance=(p.x-o.scarab.start)*o.scarab.dir;
+      if (!p.rootTime && beetle>.18 && (distance+scarabSpec.radius<scarabSpec.rise ||
+          distance-scarabSpec.radius>scarabSpec.land)) intent.jump=true;
+      else intent.block=true;
     } else if (ball<=.45 && !p.y && random()<[.22,.53,.81][level]) {
       if (ball>.25 && !p.rootTime) intent.jump=true;
       else intent.block=true;
@@ -769,7 +798,7 @@ class Match {
     } else if (p.hero.ability==='grapple' && d<=moves.light.range && !aegisOpen(o) &&
         o.action!=='block' && (o.stun || p.comboTime || attackFor(o)) && random()<[.4,.66,.87][level]) {
       intent.light=true;
-    } else if ((tempo || ulf || o.recall || ['slide','trump','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','wyrm','roar','ram','stomp','javelin'].includes(p.hero.ability)) &&
+    } else if ((tempo || ulf || o.recall || ['slide','trump','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','wyrm','roar','ram','stomp','javelin','jaws'].includes(p.hero.ability)) &&
         d<=moves.light.range && !aegisOpen(o) &&
         (o.stun || (o.struck && attackFor(o)) || p.comboTime || o.action==='block') &&
         random()<[.36,.57,.79][level]) {
@@ -777,7 +806,7 @@ class Match {
       if (o.action==='block') intent.heavy=true;
       else intent.light=true;
     } else if (!timed && !axe && !rush && !o.harpoon &&
-        !(o.action==='special' && ['mine','wheel','trump','gear','chime','cannon','falcon','pearl','javelin'].includes(o.hero.ability)) &&
+        !(o.action==='special' && ['mine','wheel','trump','gear','chime','cannon','falcon','pearl','javelin','scarab'].includes(o.hero.ability)) &&
         d<290 && moves[o.action] && !aegisOpen(o) && random()<[.15,.48,.78][level]) {
       if (o.action==='heavy' && level>0) intent.jump=true;
       else intent.block=true;
@@ -785,7 +814,7 @@ class Match {
       if (p.dir===1 ? p.x>115:p.x<1165) intent[move(-p.dir)]=true;
       else intent.block=true;
     } else if (p.energy>=60 && !p.mine && !o.sandTime && !p.crescent && !p.ridge && !p.gear && !p.ball && !p.falcon && !p.wyrm && !p.chimes.length &&
-        !p.phantom && !p.thorn && !rootedSpecial(p) && d<p.hero.aiRange &&
+        !p.phantom && !p.thorn && !p.scarab && !rootedSpecial(p) && d<p.hero.aiRange &&
         (!placing || d>=beaconSpec.reach-beaconSpec.radius) && random()<specialChance) {
       intent.special=true;
       if (p.hero.ability==='forgeHammer') p.chargePlan=o.action==='block' || d>hammerSpec.radius || random()<.35;
@@ -836,7 +865,8 @@ class Match {
     const pearl=attack===pearlSpec || attack===earlyPearl;
     const rail=attack===railSpec || attack===focusedRail || attack===distantRail;
     const javelin=attack===javelinSpec || attack===javelinCore;
-    const remote=javelin || attack===stompWave || attack===p.draw || attack.wyrm || rail || pearl || gear || attack.chime || attack.ball || attack===falconSpec || attack===trumpSpec || attack===mineSpec || attack===crescentSpec || attack===geyserSpec || attack===ridgeSpec ||
+    const scarab=attack===scarabSpec || attack===sunScarab;
+    const remote=scarab || javelin || attack===stompWave || attack===p.draw || attack.wyrm || rail || pearl || gear || attack.chime || attack.ball || attack===falconSpec || attack===trumpSpec || attack===mineSpec || attack===crescentSpec || attack===geyserSpec || attack===ridgeSpec ||
       attack===phantomSpec || attack===thornSpec || attack===sandBurst;
     const detached=attack===moves.bolt || attack===beaconSpec || remote;
     // A parry travels up the attached cable, unlike a free projectile.
@@ -886,7 +916,7 @@ class Match {
       o.energy=Math.min(100,o.energy+6);
       o.shield=.16;
       const incoming=attack.wyrm ? p.wyrm.dir:pearl ? p.pearl.dir:attack===falconSpec ? p.falcon.dir:attack.ball ? attack.ball.dir:attack.chime ? attack.chime.dir:gear ? p.gear.dir:attack===mineSpec ? Math.sign(o.x-p.mine.x)||p.mine.dir :
-        attack===stompWave ? p.aftershock.dir:attack===phantomSpec ? p.phantom.dir:attack===thornSpec ? p.thorn.dir:-o.dir;
+        scarab ? p.scarab.dir:attack===stompWave ? p.aftershock.dir:attack===phantomSpec ? p.phantom.dir:attack===thornSpec ? p.thorn.dir:-o.dir;
       o.vx=incoming*155;
       this.effect('sparks',o,'#88dbff',o.x-incoming*72);
       this.sound('block');
@@ -911,7 +941,7 @@ class Match {
     o.energy=Math.min(100,o.energy+damage*.9);
     if (p.action!=='special' && !detached) p.energy=Math.min(100,p.energy+14);
     const direction=attack.wyrm ? p.wyrm.dir:pearl ? p.pearl.dir:attack===falconSpec ? p.falcon.dir:attack.ball ? attack.ball.dir:attack.chime ? attack.chime.dir:gear ? p.gear.dir:attack===mineSpec ? Math.sign(o.x-p.mine.x)||p.mine.dir : attack===crescentSpec ? p.crescent.dir :
-      attack===stompWave ? p.aftershock.dir:attack===ridgeSpec ? p.ridge.dir : attack===phantomSpec ? p.phantom.dir : Math.sign(o.x-p.x)||p.dir;
+      scarab ? p.scarab.dir:attack===stompWave ? p.aftershock.dir:attack===ridgeSpec ? p.ridge.dir : attack===phantomSpec ? p.phantom.dir : Math.sign(o.x-p.x)||p.dir;
     if (o.hp && axeArmored(o) && p.action!=='special' && moves[p.action]===attack) {
       // The ordinary hit still damages, scores and charges both energy bars.
       o.armorSpent=true;
@@ -925,12 +955,26 @@ class Match {
     }
     o.flash=.14;
     // Simultaneous projectiles end both chains after both hits are scored.
-    if (attack!==stompWave && !attack.wyrm && !pearl && !gear && !attack.chime && !attack.ball && attack!==falconSpec && attack!==crescentSpec && attack!==ridgeSpec && attack!==phantomSpec && attack!==thornSpec && attack!==mineSpec) o.chain=0;
+    if (!scarab && attack!==stompWave && !attack.wyrm && !pearl && !gear && !attack.chime && !attack.ball && attack!==falconSpec && attack!==crescentSpec && attack!==ridgeSpec && attack!==phantomSpec && attack!==thornSpec && attack!==mineSpec) o.chain=0;
     o.comboTime=0;
     p.chain++;
     p.chainTime=.84;
     const stats=this.stats[p.side];
     stats.hits++;
+    if (scarab) {
+      stats.scarabs++;
+      if (attack===sunScarab) stats.sunHits++;
+      const name=attack===sunScarab?'scarabGold':'scarabHit';
+      this.effect(name,p,p.hero.color,p.scarab.x,p.scarab.y,direction);
+      this.sound(name);
+    }
+    if (attack===jawsSpec || attack===fallingBite) {
+      stats.bites++;
+      if (attack===fallingBite) stats.fangs++;
+      const name=attack===fallingBite?'jawsFang':'jawsHit';
+      this.effect(name,p,p.hero.color,o.x,o.y+90,direction);
+      this.sound(name);
+    }
     if (javelin) {
       stats.javelins++;
       if (attack===javelinCore) stats.centers++;
@@ -1103,6 +1147,12 @@ class Match {
     const strike={...moves.special};
     const plan={};
     switch (p.hero.ability) {
+      case 'scarab':
+        return {scarab:true};
+      case 'jaws':
+        plan.jaws=true;
+        if (inBiteReach(p,o)) plan.hit=falling(o) ? fallingBite:jawsSpec;
+        return plan;
       case 'javelin': {
         if (p.javelinX==null) return plan;
         plan.javelinX=p.javelinX;
@@ -1304,7 +1354,17 @@ class Match {
     return plan;
   }
   cast(p,plan) {
-    if (plan.javelinX!=null) {
+    if (plan.scarab) {
+      const s=scarabSpec,x=clamp(p.x+p.dir*s.offset,30,1250);
+      const end=clamp(p.x+p.dir*s.reach,30,1250);
+      p.scarab={x,y:s.y,start:p.x,end,dir:p.dir,elapsed:0,placed:this.clock,travel:Math.abs(x-p.x),rising:false};
+      this.effect('scarabLaunch',p,p.hero.color,x,s.y);
+      this.sound('scarabLaunch');
+    } else if (plan.jaws) {
+      p.jaws.boosted=plan.hit===fallingBite;
+      this.effect('jawsSnap',p,p.hero.color,p.x+95*p.dir,p.y+100);
+      this.sound('jawsSnap');
+    } else if (plan.javelinX!=null) {
       p.javelinX=null;
       this.effect('javelinBolt',p,p.hero.color,plan.javelinX,0);
       this.sound('javelinBolt');
@@ -1750,6 +1810,38 @@ class Match {
     }
     for (const victim of interrupted) victim.chain=0;
   }
+  advanceScarabs(dt) {
+    if (!this.f[0].scarab && !this.f[1].scarab) return;
+    const s=scarabSpec,interrupted=[];
+    for (const p of this.f) {
+      const r=p.scarab,o=this.f[1-p.side];
+      if (!r || r.placed===this.clock) continue;
+      r.elapsed+=dt;
+      const last=Math.abs(r.end-r.start);
+      let next=Math.min(last,r.travel+s.speed*dt);
+      // A tick may cross both the toe of the arc and a target's leading edge.
+      // Resolve at first contact, so even a fractional step can change damage.
+      const contact=(o.x-r.start)*r.dir-s.radius;
+      if (!r.slipped && contact>=r.travel && contact<=next && o.y<=scarabHeight(contact)+20)
+        next=contact;
+      r.x=r.start+r.dir*next;
+      r.y=scarabHeight(next);
+      r.rising=next+1e-9>=s.rise && next<=s.peak+1e-9;
+      if (r.rising && r.travel+1e-9<s.rise) {
+        this.effect('scarabRise',p,p.hero.color,r.x,r.y,r.dir);
+        this.sound('scarabRise');
+      }
+      r.travel=next;
+      if (!r.slipped && Math.abs(o.x-r.x)<=s.radius+1e-9 && o.y<=r.y+20 &&
+          !(r.y>=84 && this.slipUnder(o,r))) {
+        const hp=o.hp;
+        this.hit(p,o,r.rising ? sunScarab:s);
+        if (o.hp<hp) interrupted.push(o);
+        p.scarab=null;
+      } else if (next>=last) p.scarab=null;
+    }
+    for (const victim of interrupted) victim.chain=0;
+  }
   advanceBalls(dt) {
     if (!this.f[0].ball && !this.f[1].ball) return;
     const s=cannonSpec,interrupted=[];
@@ -1988,7 +2080,7 @@ class Match {
       else if (p.hero.ability==='phantom') this.effect('phantomStep',p,p.hero.color,p.x,100);
       else if (p.hero.ability==='forgeHammer') this.effect('hammerWind',p);
       else if (p.hero.ability==='thorn') this.effect('thornDraw',p);
-      else if (['tempo','hourglass','harpoon','icebreaker','slide','mine','wheel','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram','stomp','javelin'].includes(p.hero.ability)) this.effect(windSounds[p.hero.ability],p);
+      else if (['tempo','hourglass','harpoon','icebreaker','slide','mine','wheel','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram','stomp','javelin','scarab','jaws'].includes(p.hero.ability)) this.effect(windSounds[p.hero.ability],p);
       else this.effect('charge',p);
     } else {
       if (p.y>0) key='air';
@@ -2024,7 +2116,7 @@ class Match {
       p.wyrm={start:p.x,dir:p.dir,xs:wyrmCenters(p.x,p.dir),elapsed:0,next:0,placed:this.clock,
         released:false,spent:false};
     }
-    if (key==='special' && ['forgeHammer','thorn','harpoon','icebreaker','slide','mine','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','stomp','javelin'].includes(p.hero.ability)) {
+    if (key==='special' && ['forgeHammer','thorn','harpoon','icebreaker','slide','mine','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','stomp','javelin','scarab'].includes(p.hero.ability)) {
       const s=attackFor(p);
       p.vy=Math.min(p.vy,-p.y/(s.guard??s.start??s.throw??s.wind));
     }
@@ -2035,6 +2127,10 @@ class Match {
     if (key==='special' && p.hero.ability==='geyser') p.geyserX=targetX;
     if (key==='special' && p.hero.ability==='wheel') {
       p.wheel={progress:0,base:p.y,cleared:false};
+      p.vx=p.vy=0;
+    }
+    if (key==='special' && p.hero.ability==='jaws') {
+      p.jaws={progress:0,base:p.y,boosted:false};
       p.vx=p.vy=0;
     }
     if (key==='special' && p.hero.ability==='dive') {
@@ -2067,6 +2163,22 @@ class Match {
       this.effect('diveTurn',p);
       this.sound('diveTurn');
     }
+  }
+  leapBite(p,targetX,dt) {
+    const r=p.jaws,s=jawsSpec;
+    if (p.time+1e-9<s.start || r.progress===1) return;
+    if (p.time-dt+1e-9<s.start) {
+      this.effect('jawsLeap',p,p.hero.color,p.x,p.y);
+      this.sound('jawsLeap');
+    }
+    // The bite interrupts forward movement, but the landing still follows the arc.
+    const u=p.time+1e-9>=s.land ? 1:clamp((p.time-s.start)/(s.land-s.start),0,1);
+    const gap=(targetX-p.x)*p.dir;
+    const stop=(s.wind-s.start)/(s.land-s.start);
+    const distance=s.advance*(Math.min(stop,u)-Math.min(stop,r.progress))/stop;
+    p.x+=p.dir*clamp(gap-lungeGap,0,distance);
+    p.y=r.base*(1-u)+4*s.peak*u*(1-u);
+    r.progress=u;
   }
   turnWheel(p,targetX,dt) {
     const w=p.wheel,s=wheelSpec;
@@ -2138,6 +2250,7 @@ class Match {
     p.vx*=Math.exp(-6*dt);
     if (p.dive) this.fly(p);
     else if (p.wheel) this.turnWheel(p,targetX,dt);
+    else if (p.jaws) this.leapBite(p,targetX,dt);
     else {
       p.y=Math.max(0,p.y+p.vy*dt);
       p.vy=p.y>0 ? p.vy-fallGravity*dt:0;
@@ -2289,10 +2402,10 @@ class Match {
       this.set(p,'jump');
       this.sound('jump');
     } else if (['light','heavy','special'].includes(key)) {
-      if (key==='special' && (p.wyrm || p.mine || p.crescent || p.ridge || p.gear || p.ball || p.falcon || p.chimes.length || p.phantom || p.thorn || o.sandTime || p.energy<60)) {
+      if (key==='special' && (p.scarab || p.wyrm || p.mine || p.crescent || p.ridge || p.gear || p.ball || p.falcon || p.chimes.length || p.phantom || p.thorn || o.sandTime || p.energy<60)) {
         if (p.action!=='idle') this.set(p,'idle');
         this.say(p,p.wyrm ? 'ЗМЕЙ УЖЕ ВЫЗВАН':p.mine ? 'МИНА УСТАНОВЛЕНА':p.crescent ? 'СЕРП В ПОЛЁТЕ':p.ridge ? 'ВАЛ УЖЕ ИДЁТ':
-          p.gear ? 'МАХОВИК УЖЕ КАТИТСЯ':p.ball ? 'ЯДРО В ПОЛЁТЕ':p.chimes.length ? 'НАБАТ УЖЕ ЗВУЧИТ':
+          p.scarab ? 'СКАРАБЕЙ В ПОЛЁТЕ':p.gear ? 'МАХОВИК УЖЕ КАТИТСЯ':p.ball ? 'ЯДРО В ПОЛЁТЕ':p.chimes.length ? 'НАБАТ УЖЕ ЗВУЧИТ':
           p.falcon ? 'СОКОЛ В ПОЛЁТЕ':p.phantom ? 'ДВОЙНИК УЖЕ В БОЮ':p.thorn ? 'СТРЕЛА В ПОЛЁТЕ':
           o.sandTime ? 'МЕТКА АКТИВНА':'НУЖНО 60 ЭН.');
       } else this.startAttack(p,key,targetX);
@@ -2484,6 +2597,7 @@ class Match {
     this.advanceProjectiles(dt,'aftershock',stompWave);
     this.advanceChimes(dt);
     this.advanceBalls(dt);
+    this.advanceScarabs(dt);
     this.advanceFalcons(dt);
     this.advancePearls(dt);
     this.advanceWyrms(dt);
@@ -2518,6 +2632,7 @@ class Match {
         p.chimes=[];
         p.ball=null;
         p.falcon=null;
+        p.scarab=null;
         p.wyrm=null;
         p.pearl=null;
         p.pearlQueued=false;
