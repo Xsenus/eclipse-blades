@@ -15,6 +15,23 @@ const assert=require('node:assert/strict');
     };
     await p.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
     const [raik,lumi,forge,heights]=await p.evaluate(()=>[heroIndex('raik'),heroIndex('lumi'),arenaIndex('forge'),arenaIndex('heights')]);
+    await p.emulateMedia({reducedMotion:'no-preference'});
+    await p.evaluate(()=>{
+      for (const x of [70,180,630,1210]) for (const y of [70,320,950,1210]) {
+        for (const projectile of [30,640,1250]) for (const focus of [70,640,1210]) {
+          const f=[{x,crescent:{x:projectile}},{x:y}];
+          const {left,zoom}=fightLens({f,focus,zoom:1.18},true);
+          const right=left+1280/zoom;
+          if (left<-.01 || right>1280.01 || Math.min(x,y,projectile)<left || Math.max(x,y,projectile)>right)
+            throw Error('Camera lost a fighter or a returning attack');
+        }
+      }
+    });
+    await p.emulateMedia({reducedMotion:'reduce'});
+    await p.waitForFunction(()=>reduceWharfMotion.matches);
+    assert.deepEqual(await p.evaluate(()=>fightLens({focus:100,zoom:1.18},true)),{left:0,zoom:1});
+    await p.emulateMedia({reducedMotion:'no-preference'});
+    await p.waitForFunction(()=>!reduceWharfMotion.matches);
     for (const [width,height] of [[390,844],[1280,720],[320,568],[844,390]]) {
       await p.setViewportSize({width,height});
       await tap('versus');

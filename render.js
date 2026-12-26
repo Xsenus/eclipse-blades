@@ -662,12 +662,13 @@ function caption(text,x,y,size,color='#fff',align='center') {
   ctx.shadowBlur=0;
   ctx.shadowOffsetY=0;
 }
-function powerBanner(p) {
+function powerBanner(p,compact) {
   const color=p.hero.color;
   ctx.save();
   const progress=clamp(p.time/.61,0,1);
   const reveal=Math.min(progress*7,(1-progress)*4,1);
-  ctx.translate(p.side ? 1280:0,138);
+  ctx.translate(p.side ? 1280:0,compact?14:138);
+  if (compact) ctx.scale(1.25,1.25);
   if (p.side) ctx.scale(-1,1);
   ctx.translate((reveal-1)*502,0);
   ctx.beginPath();
@@ -750,7 +751,7 @@ function drawMeters(match,p,i,digits) {
   caption(p.hp,i ? 1148:132,78+Math.max(0,digits-18)*.35,Math.max(18,digits),'#fff',align);
   caption(Math.floor(p.energy),i ? 1153-length:127+length,102+(digits-16)*.65,digits,p.energy>=60 ? '#ffd478':'#e4eeff',align);
 }
-function hud(match,portrait) {
+function hud(match,portrait,lens) {
   // On phones in portrait, the DOM above the arena has room for full-size meters.
   if (!portrait) {
     const shade=ctx.createLinearGradient(0,0,0,160);
@@ -762,10 +763,12 @@ function hud(match,portrait) {
   const digits=portrait ? 0:clamp(Math.ceil(14/Math.min(innerWidth/1280,innerHeight/720)),16,32);
   match.f.forEach((p,i)=>{
     if (!portrait) drawMeters(match,p,i,digits);
-    if (p.action==='special' && p.time<.61) powerBanner(p);
+    if (p.action==='special' && p.time<.61) powerBanner(p,portrait);
     else if (p.labelTime>0 && !match.outro) {
-      const x=(p.x-match.focus)*match.zoom+match.focus;
-      caption(p.label,clamp(x,135,1145),Math.max(155,286-p.y-i*30),21,'#fff2c9');
+      const x=(p.x-lens.left)*lens.zoom;
+      const y=portrait ? 156-p.y-i*40 : 286-p.y-i*30;
+      const margin=portrait?205:135;
+      caption(p.label,clamp(x,margin,1280-margin),Math.max(portrait?75:155,y),portrait?32:21,'#fff2c9');
     }
   });
   if (!portrait) caption(match.practice ? '∞':Math.ceil(match.time),640,83,54,match.time<=10?'#ff8155':'#fff');
@@ -779,14 +782,35 @@ function hud(match,portrait) {
     caption(msg,640,317,56,'#fff1d7');
   }
 }
+// On narrow displays use the space around the fighters, keeping both bodies
+// and returning attacks in view even at opposite ends of the stage.
+function fightLens(match,portrait) {
+  if (!portrait) return {left:match.focus*(1-1/match.zoom),zoom:match.zoom};
+  if (reduceWharfMotion.matches) return {left:0,zoom:1};
+  const [a,b]=match.f;
+  let left=Math.min(a.x,b.x)-120,right=Math.max(a.x,b.x)+120;
+  for (const p of match.f) {
+    const object=p.crescent||p.beacon;
+    if (object) {
+      left=Math.min(left,object.x-74);
+      right=Math.max(right,object.x+74);
+    }
+  }
+  left=Math.max(0,left);
+  right=Math.min(1280,right);
+  const width=Math.max(right-left,1280/(match.zoom+.2));
+  const start=clamp(match.focus-width/2,Math.max(0,right-width),Math.min(1280-width,left));
+  return {left:start,zoom:1280/width};
+}
 function drawMatch(match,shake,portrait=false) {
   ctx.setTransform(canvas.width/1280,0,0,canvas.height/720,0,0);
   ctx.save();
   const j=shake ? match.shake:0;
   ctx.translate((Math.random()-.5)*j,(Math.random()-.5)*j);
-  ctx.translate(match.focus,floorY);
-  ctx.scale(match.zoom,match.zoom);
-  ctx.translate(-match.focus,-floorY);
+  const lens=fightLens(match,portrait);
+  ctx.translate(0,floorY);
+  ctx.scale(lens.zoom,lens.zoom);
+  ctx.translate(-lens.left,-floorY);
   const stage=arenas[match.arena];
   const bg=art[stage.art];
   const dx=(match.focus-640)*.21;
@@ -815,5 +839,5 @@ function drawMatch(match,shake,portrait=false) {
     line(b.x,floorY-b.y,b.x-b.dir*45,floorY-b.y,7,'#fff8c2');
   }
   ctx.restore();
-  hud(match,portrait);
+  hud(match,portrait,lens);
 }
