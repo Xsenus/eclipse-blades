@@ -61,7 +61,16 @@ async function measure(browser,key,viewport,stage='roofs') {
       const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
       const ready=async()=>{
         await document.fonts.ready;
-        await Promise.all([...document.images].map(image=>image.decode()));
+        await Promise.all([...document.images].map(async image=>{
+          // A selected portrait replaces its thumbnail after 150 ms. The
+          // browser rejects decode() on the superseded URL even on success.
+          const src=image.src;
+          try { await image.decode(); }
+          catch (err) {
+            if (image.src===src || !image.matches('.profile img')) throw err;
+            await image.decode();
+          }
+        }));
         await frame();
       };
       const imageAndFontBytes=()=>performance.getEntriesByType('resource')
