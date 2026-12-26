@@ -1,8 +1,8 @@
 'use strict';
 // node tests/phone-perf.cjs [pairs=3] [report.json]
-// PHONE_BASELINE=61f1ef2 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
+// PHONE_BASELINE=d4281f7 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
 // PHONE_CONTROL=844 or 390 repeats the paired arena at just that screen width.
-// Add PHONE_STAGE=flagship to include only that special alongside the control pairs.
+// Add PHONE_STAGE=canopy to include only that special alongside the control pairs.
 // PHONE_SLOW=1 limits the network for the fight launch only, after browsing the menus.
 // Without PHONE_BASELINE, compare 98a8a4f to the working tree as before.
 // Same-origin in-memory snapshots. No running game server or checkout switch required.
@@ -71,7 +71,9 @@ const scenes={
   shrine:{pair:'aya/ulf',gap:570,damage:22},
   falls:{pair:'goro/ruta',gap:560,damage:28},
   flagship:{pair:'kess/aya',gap:710,damage:25},
-  haven:{pair:'brig/kess',gap:500,damage:28}
+  haven:{pair:'brig/kess',gap:500,damage:28},
+  canopy:{pair:'yara/brig',gap:320,damage:23},
+  cenote:{pair:'tar/yara',gap:525,damage:29}
 };
 const focusStage=process.env.PHONE_STAGE||'';
 assert.ok(!focusStage || (focusStage!=='roofs' && Object.hasOwn(scenes,focusStage)),'Unknown special arena');
@@ -137,7 +139,7 @@ async function measure(browser,key,viewport,stage='roofs') {
       if (stage==='roofs') inputs[0].light=true;
       else {
         if (counter) taps[1].light=true;
-        if (volley || stage==='ring' || stage==='falls' || stage==='haven') {match.f[1].energy=60;taps[1].special=true;}
+        if (volley || stage==='ring' || stage==='falls' || stage==='haven' || stage==='cenote') {match.f[1].energy=60;taps[1].special=true;}
         match.f[0].energy=100;
         if (hold) inputs[0].special=true;
         else taps[0].special=true;
@@ -166,6 +168,8 @@ async function measure(browser,key,viewport,stage='roofs') {
       if (stage==='falls' && (match.stats[0].resonances!==1 || match.f[0].hp!==100)) throw Error('Missed capture');
       if (stage==='flagship' && match.stats[0].bounces!==1) throw Error('Missed bounce');
       if (stage==='haven' && (match.stats[0].returns!==1 || match.f[0].hp!==100)) throw Error('Missed reflected hit');
+      if (stage==='canopy' && match.stats[0].falcons!==1) throw Error('Missed dive');
+      if (stage==='cenote' && (match.stats[0].pounces!==1 || match.stats[0].swats!==1 || match.f[0].hp!==100)) throw Error('Missed intercept');
       drawFight=draw;
       writes+=observer.takeRecords().length;
       observer.disconnect();
