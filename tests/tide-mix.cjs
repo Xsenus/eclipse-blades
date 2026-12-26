@@ -17,7 +17,8 @@ const {chromium}=require('playwright');
       'tempoWind','tempoCut','tempoCue','tempoFinish','sandWind','sandCast','sandMark','sandBurst','sandCleanse',
       'harpoonWind','harpoonThrow','harpoonHook','harpoonReel','axeWind','axeArmor','axeSlam',
       'slideWind','slideRush','slideHit','slideSlip','mineWind','mineDrop','mineArmed','mineBurst',
-      'wheelWind','wheelLift','wheelClear','wheelLand','trumpWind','trumpMark','trumpDrop','trumpHit'];
+      'wheelWind','wheelLift','wheelClear','wheelLand','trumpWind','trumpMark','trumpDrop','trumpHit',
+      'gearWind','gearLaunch','gearBoost','gearBreak','pistonWind','pistonBlast','pistonHit','pistonWall'];
     const result=await page.evaluate(async names=>{
       const rate=48000;
       const bytes=await (await fetch('assets/battle.mp3')).arrayBuffer();
@@ -94,12 +95,13 @@ const {chromium}=require('playwright');
       const zero=await render([[0,names]],{fx:0});
       const fights=[];
       for (const [hero,reply,hold=0] of [['neri',{}],['bast',{}],['bast',{heavy:true}],['rin',{}],['golem',{}],['astra',{}],['echo',{}],['magn',{}],['magn',{},36],['iva',{}],['zar',{}],['veya',{}],['veya',{light:true}],
-        ['siv',{}],['ulf',{light:true}],['kira',{special:true}],['volt',{}],['lyra',{special:true}],['felix',{}]]) {
+        ['siv',{}],['ulf',{light:true}],['kira',{special:true}],['volt',{}],['lyra',{special:true}],['felix',{}],['ruta',{}],['bron',{}]]) {
         const timeline=new Map();
         let tick=0;
         // Kira slides under a volley, Lyra clears a ridge. Volt arms a
         // mine under a stationary opponent so the discharge and KO overlap.
-        const opponent=hero==='kira'?heroIndex('tai'):hero==='lyra'?heroIndex('golem'):0;
+        const rival={kira:'tai',lyra:'golem',ruta:'bron',bron:'lyra'}[hero];
+        const opponent=rival?heroIndex(rival):0;
         const m=new Match('versus',[heroIndex(hero),opponent],0,1,name=>{
           if (!timeline.has(tick)) timeline.set(tick,[]);
           timeline.get(tick).push(name);
@@ -108,8 +110,11 @@ const {chromium}=require('playwright');
         m.intro=0;
         m.f[0].energy=60;
         if (reply.special) m.f[1].energy=60;
-        m.f[1].x=m.f[0].x+(({siv:600,kira:640,volt:240,lyra:620,felix:240})[hero]||170);
-        m.f[1].hp=({rin:25,zar:30,veya:28,siv:22,ulf:25,kira:23,volt:22,lyra:24,felix:23})[hero]||10;
+        // Use enough runway for the gear to accelerate and aim the piston
+        // at a wall, so both follow-up cues can overlap a finishing blow.
+        if (hero==='bron') m.f[0].x=850;
+        m.f[1].x=m.f[0].x+(({siv:600,kira:640,volt:240,lyra:620,felix:240,ruta:795,bron:200})[hero]||170);
+        m.f[1].hp=({rin:25,zar:30,veya:28,siv:22,ulf:25,kira:23,volt:22,lyra:24,felix:23,ruta:25,bron:27})[hero]||10;
         const cleanse=hero==='veya' && reply.light;
         if (cleanse) m.f[0].hp=6;
         for (;tick<240 && !m.outro;tick++) {
