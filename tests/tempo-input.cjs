@@ -26,7 +26,7 @@ const assert=require('node:assert/strict');
     });
     assert.match(await p.locator('.lesson').innerText(),/×2/);
     await tap('pause');await tap('sparring');
-    if (process.env.SHOTS) await p.screenshot({path:process.env.SHOTS+'/sparring.jpg',quality:94});
+    if (process.env.SHOTS) await p.screenshot({path:process.env.SHOTS+'/sparring.jpg',quality:94,animations:'disabled'});
     await tap('sparStart');
     const button=p.locator('.solo .special');
     const r=await button.boundingBox();
