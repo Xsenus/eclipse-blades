@@ -20,6 +20,10 @@ const harpoonSpec={wind:.3, end:.85, offset:75, reach:700, speed:1800, radius:35
   gap:155, reel:.2, damage:14, stun:.7, push:0};
 const icebreakerSpec={wind:.675, end:1.15, armorStart:.075, armorEnd:.45, range:285, height:74,
   damage:25, push:550, launch:405, breaker:true};
+const slideSpec={start:.2, wind:.6, lowEnd:.7, end:1.05, advance:510, range:190, height:84,
+  damage:23, push:310, launch:540};
+const mineSpec={wind:.325, end:.75, reach:240, radius:108, height:58, delay:.5, life:3.5,
+  damage:22, push:220, launch:410};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -83,7 +87,13 @@ const heroes = [
     special:'Гарпун', skill:'Подтяни врага издали и сразу бей быстрым ударом. Трос можно перепрыгнуть, заблокировать или парировать.' },
   { id:'ulf', portrait:'p20', sheet:'f20', ability:'icebreaker', aiRange:icebreakerSpec.range,
     name:'Ульф', title:'Северный волк', color:'#ff994b', speed:295, power:1,
-    special:'Ледокол', skill:'Пока сияет броня, один обычный удар ранит Ульфа, но не собьёт замах. Ударь дважды или перепрыгни раскол.' }
+    special:'Ледокол', skill:'Пока сияет броня, один обычный удар ранит Ульфа, но не собьёт замах. Ударь дважды или перепрыгни раскол.' },
+  { id:'kira', portrait:'p21', sheet:'f21', ability:'slide', aiRange:slideSpec.advance+slideSpec.range,
+    name:'Кира', title:'Гонщица крыш', color:'#42fbd7', speed:375, power:1,
+    special:'Подкат', skill:'Проскользни под залпом, стрелой или гарпуном и подбрось врага клинком. Против подката помогут блок или прыжок.' },
+  { id:'volt', portrait:'p22', sheet:'f22', ability:'mine', aiRange:mineSpec.reach+mineSpec.radius,
+    name:'Вольт', title:'Ловчий сети', color:'#ff598a', speed:320, power:1,
+    special:'Мина', skill:'Оставь мину в двух шагах впереди. Через полсекунды она взведётся на 3,5 с. Перепрыгни её или поставь блок.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -106,7 +116,9 @@ const arenas = [
   {id:'sungate', name:'Врата солнца', art:'a17', thumb:'thumbs/a17'},
   {id:'clocktower', name:'Башня часов', art:'a18', thumb:'thumbs/a18'},
   {id:'fjord', name:'Ледяной фьорд', art:'a19', thumb:'thumbs/a19'},
-  {id:'wolfhall', name:'Зал волка', art:'a20', thumb:'thumbs/a20'}
+  {id:'wolfhall', name:'Зал волка', art:'a20', thumb:'thumbs/a20'},
+  {id:'neon', name:'Неоновый проспект', art:'a21', thumb:'thumbs/a21'},
+  {id:'reactor', name:'Узел сети', art:'a22', thumb:'thumbs/a22'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
@@ -190,6 +202,17 @@ const northLevels=[
     hint:'После броска удерживай быстрый удар.',
     goal:'Сразу продолжи ударом',report:m=>'Продолжения · '+m.stats[0].hookHits,earned:m=>m.stats[0].hookHits>0}
 ];
+const neonLevels=[
+  {id:'skid',title:'Срезать угол',player:'kira',enemy:'ulf',stage:'neon',startGap:545,
+    hint:'Нажми молнию, пока Ульф держится на земле.',
+    goal:'Попади подкатом',report:m=>'Подкаты · '+m.stats[0].slides,earned:m=>m.stats[0].slides>0},
+  {id:'circuit',title:'Под напряжением',player:'volt',enemy:'orren',stage:'reactor',startGap:250,
+    hint:'Сразу поставь мину под ноги Оррену.',
+    goal:'Подорви Оррена на мине',report:m=>'Взрывы с попаданием · '+m.stats[0].mines,earned:m=>m.stats[0].mines>0},
+  {id:'under',title:'Ниже искры',player:'kira',enemy:'tai',stage:'neon',startGap:640,openingCast:true,
+    hint:'Нажми молнию, как только Тай начнёт залп.',
+    goal:'Проскользни под залпом',report:m=>'Уходы под залпом · '+m.stats[0].slips,earned:m=>m.stats[0].slips>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
@@ -197,7 +220,8 @@ const trialRoutes=[
   {id:'sky',title:'Осколки неба',short:'Небо',stages:skyLevels},
   {id:'ember',title:'Пепел и цветы',short:'Пепел',stages:emberLevels},
   {id:'sands',title:'Пески времени',short:'Пески',stages:sandsLevels},
-  {id:'north',title:'Зов севера',short:'Север',stages:northLevels}
+  {id:'north',title:'Зов севера',short:'Север',stages:northLevels},
+  {id:'neon',title:'Неоновый ливень',short:'Неон',stages:neonLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},

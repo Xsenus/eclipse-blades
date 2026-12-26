@@ -30,7 +30,8 @@ const assert=require('node:assert/strict');
       await Promise.all(keys.map(k=>loadArt(k).decode()));
       for(const h of heroes) {
         const sheet=art[h.sheet];
-        if(sheet.width!==1536 || sheet.height!==1536 || hands[h.id]?.length!==16) throw Error(h.id);
+        const count=['slide','mine'].includes(h.ability)?20:16;
+        if(sheet.width!==1536 || sheet.height!==count/4*384 || hands[h.id]?.length!==count) throw Error(h.id);
       }
       for(const c of chapters) if(heroIndex(c.enemy)<0 || arenaIndex(c.stage)<0) throw Error(c.id);
       window.realHeroes=heroes.slice();
