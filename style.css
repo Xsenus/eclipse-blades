@@ -160,7 +160,7 @@ article aside{flex:none;width:16em;display:grid;gap:.6em}
 .score strong{font:2em Russo;color:var(--sun)}
 .fight{background:#02060e}
 .fight #backdrop:after{backdrop-filter:blur(20px);background:#020713a8}
-.duelBanner{display:none}
+.duelBanner{display:none;pointer-events:none}
 #battle{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .battleTools{position:absolute;top:16%;left:50%;transform:translateX(-50%);font-size:.81em}
 .lesson{position:absolute;top:23%;left:50%;transform:translateX(-50%);background:#061329e6;padding:.6em 1em;border-left:3px solid var(--sun);white-space:nowrap;display:flex;align-items:center;gap:.5em}
