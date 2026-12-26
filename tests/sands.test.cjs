@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {duel,step,heroes,lessons}=require('./sim.cjs');
+const {duel,step,heroes,lessons,Match}=require('./sim.cjs');
 const id=name=>heroes.findIndex(h=>h.id===name);
 const zar=id('zar'),veya=id('veya'),bast=id('bast');
 const special={special:true},light={light:true},guard={block:true},dash={dash:true},jump={jump:true};
@@ -365,4 +365,20 @@ test('Девятый урок требует второго взмаха Зар�
     for (const key of ['tempoFinish','marks','bursts','cleanses']) assert.equal(t.stats[0][key],0);
     assert.ok(t.f.every(p=>!p.tempoReady && !p.tempoQueued && !p.sandTime));
   }
+});
+
+test('Сбить отсчёт. После ничьей Вея повторяет начальный приём с той же дистанции',()=>{
+  const trial={startGap:175,openingCast:true};
+  const m=new Match('storm',[zar,veya],0,0,()=>{},null,trial);
+  assert.equal(m.f[1].x-m.f[0].x,175);
+  m.intro=0;
+  m.time=1/120;
+  step(m);
+  assert.equal(m.winner,-1);
+  m.outro=1/120;
+  step(m);
+  assert.equal(m.f[1].x-m.f[0].x,175);
+  m.intro=0;
+  step(m,49);
+  assert.equal(m.f[0].sandTime,1.35);
 });

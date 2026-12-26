@@ -70,7 +70,7 @@ function fighter(id,side) {
   };
 }
 class Match {
-  constructor(mode, ids, arena, level, sound, run=null) {
+  constructor(mode, ids, arena, level, sound, run=null, trial=null) {
     this.mode=mode;
     this.ids=ids;
     this.arena=arena;
@@ -80,6 +80,7 @@ class Match {
     this.wins=[0,0];
     this.round=run ? run.wins+1:1;
     this.checkpoint=run;
+    this.trial=trial;
     this.clock=0;
     this.lesson=0;
     this.targetWins=mode==='survival' || mode==='storm' ? 1:2;
@@ -90,6 +91,11 @@ class Match {
     this.time=this.mode==='storm' ? stormRules.time:75;
     if (this.mode==='storm') {
       for (const p of this.f) p.energy=stormRules.energy;
+      const gap=this.trial?.startGap;
+      if (gap) {
+        this.f[0].x=640-gap/2;
+        this.f[1].x=640+gap/2;
+      }
     }
     // A draw replays the trial. Only actions in the winning round count.
     if (!this.stats || this.mode==='storm') {

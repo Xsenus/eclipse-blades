@@ -77,7 +77,10 @@ function clearInput() {
   resetStick();
   fingers.clear();
   heldKeys.clear();
-  for (const p of match?.f||[]) p.buffer='';
+  for (const p of match?.f||[]) {
+    p.buffer='';
+    if (!p.side || match.mode==='versus') p.tempoDown=false;
+  }
   document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'));
 }
 let portraitTimer,fighterTimer;
@@ -201,6 +204,12 @@ function editLayout() {
 }
 // After captured drags Chromium may suppress the next synthetic click.
 game.addEventListener('touchend',event=>{
+  // Pad actions are already handled by pointer events. A synthetic click
+  // after a pause can otherwise land on the newly opened menu underneath.
+  if (event.target.closest('#pads')) {
+    event.preventDefault();
+    return;
+  }
   const button=event.target.closest('.layout [data-do],.battleTools [data-do=pause],.sparBar [data-do]');
   // Allow a second thumb to use the sparring controls during a held action.
   if (!button || (event.touches.length && !button.closest('.sparBar'))) return;
@@ -733,15 +742,8 @@ async function launch() {
   }
   if (loadToken!==token) return;
   saveChapter(true);
-  match=new Match(mode,ids,arena,save.level,sound,mode==='survival'?run:null);
-  if (mode==='storm') {
-    match.trial=route.stages[trialIndex];
-    const gap=match.trial.startGap;
-    if (gap) {
-      match.f[0].x=640-gap/2;
-      match.f[1].x=640+gap/2;
-    }
-  }
+  const trial=mode==='storm'?route.stages[trialIndex]:null;
+  match=new Match(mode,ids,arena,save.level,sound,mode==='survival'?run:null,trial);
   change('fight',`<div class="battleTools">${roundBtn('pause','Пауза','pause')}</div>${duelBanner()}
     ${mode==='training'?'<div class="lesson"></div>':''}
     ${mode==='storm'?`<div class="trialGoal"><span>${icon('star')}${match.trial.goal}</span><p>${match.trial.hint}</p></div>`:''}
@@ -975,6 +977,9 @@ game.addEventListener('input',event=>{
 function keyState(side,action,down) {
   if (!down && (heldKeys.has(mappings[side][actions.indexOf(action)]) ||
       Array.from(fingers.values()).some(pair=>pair[0]===side && pair.includes(action)))) return;
+  // A release and the next press can fall between two simulation ticks.
+  // Only release the latch after the last finger or key has let go.
+  if (!down && action==='special') match.f[side].tempoDown=false;
   inputs[side][action]=down;
   if (down && match.intro<=0 && match.outro<=0) taps[side][action]=true;
   const button=$('[data-side="'+side+'"][data-control="'+action+'"]');
@@ -1250,7 +1255,9 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    lesson.innerHTML=`<b>${index+1}/${lessons.length}</b>${keys}<span>${step.text}</span>`;
+    const repeat=step.goal==='power' && match.f[0].hero.ability==='tempo';
+    const text=repeat?'Нажми ещё раз на ×2':step.text;
+    lesson.innerHTML=`<b>${index+1}/${lessons.length}</b>${keys}<span>${text}</span>`;
     if (lesson.dataset.goal==='parry' && step.goal==='power') {
       panel('challenge','Парирование',`<p>Точно в цель! Сможешь отразить три удара из пяти?</p>
         ${btn('parry','Пройти испытание',true)}${btn('close','К следующему уроку')}`,false);

@@ -908,7 +908,9 @@ function sandClock(p) {
   const left=p.sandTime/hourglassSpec.delay;
   const color=p.sandTime<.35?'#ff885f':'#f6ceff';
   ctx.save();
-  ctx.translate(p.x,floorY-p.y-267);
+  // A marked Zar can start a second swing before the timer runs out.
+  const paired=p.tempoReady || (p.tempoQueued && !p.struck);
+  ctx.translate(p.x-(paired?38:0),floorY-p.y-267);
   ctx.beginPath();ctx.arc(0,0,32,0,TAU);
   ctx.fillStyle='#150e32ee';ctx.fill();
   ctx.lineWidth=2;ctx.strokeStyle='#a56ce0';ctx.stroke();
@@ -952,6 +954,7 @@ function sandsTell(p,color) {
   }
   if (p.tempoReady || second && !p.struck) {
     const left=second?1:(tempoSpec.close-p.time)/(tempoSpec.close-tempoSpec.open);
+    if (p.sandTime) ctx.translate(38*p.dir,0);
     ctx.beginPath();ctx.arc(0,-265,32,0,TAU);
     ctx.fillStyle='#301708eb';ctx.fill();
     ctx.beginPath();ctx.arc(0,-265,32,-Math.PI/2,TAU*left-Math.PI/2);

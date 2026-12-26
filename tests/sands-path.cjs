@@ -56,8 +56,14 @@ const assert=require('node:assert/strict');
         await p.waitForFunction(()=>match.f[0].sandTime>0 && !match.f[0].stun);
         await p.locator('.solo .light').tap();
       } else {
+        const box=await special.boundingBox();
         await special.tap();
-        if (i===0) await p.locator('.solo .special.repeat').tap();
+        if (i===0) {
+          // Send the second touch as soon as the ring lights up, without a
+          // second layout stability wait during the 450 ms timing window.
+          await p.waitForFunction(()=>!!document.querySelector('.solo .special.repeat'));
+          await p.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
+        }
       }
       await p.waitForFunction(()=>match.outro>0 && save.storm[match.trial.id]===2);
       assert.ok(await p.evaluate(()=>match.trial.earned(match) && match.winner===0));
