@@ -2,12 +2,15 @@ package ru.xsenplay.eclipse.qa;
 
 import android.app.Activity;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.WindowInsets;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Collections;
@@ -45,12 +48,22 @@ public final class GameActivity extends Activity {
                 }
             }
         });
-        game.setOnApplyWindowInsetsListener((view, insets) -> {
-            view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
-            return insets;
-        });
-        setContentView(game);
+        // WebView padding does not resize the CSS viewport. Resize the child
+        // through its parent so edge-to-edge system bars cannot cover controls.
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xff060c17);
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                android.graphics.Insets edges = insets.getInsets(WindowInsets.Type.systemBars()
+                    | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                view.setPadding(edges.left, edges.top, edges.right, edges.bottom);
+                return WindowInsets.CONSUMED;
+            });
+        }
+        root.addView(game);
+        setContentView(root);
+        root.requestApplyInsets();
         game.loadUrl("https://" + HOST + "/index.html");
     }
     private static boolean allowed(WebResourceRequest request) {
