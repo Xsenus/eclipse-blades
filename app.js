@@ -93,7 +93,10 @@ const smallDisplay=matchMedia('(max-width:950px)');
 function change(next,html,bg=smallDisplay.matches?'cover-phone':'cover') {
   clearTimeout(portraitTimer);
   if (next!=='stages') clearTimeout(fighterTimer);
-  if (view==='fight') combatPads=[];
+  if (view==='fight') {
+    releasePanorama();
+    combatPads=[];
+  }
   if (view==='loading' && next!=='loading' && next!=='fight') keepArt(new Set());
   if (view==='scene' && next!=='scene') backdrop.getAnimations().forEach(animation=>animation.cancel());
   loadToken++;

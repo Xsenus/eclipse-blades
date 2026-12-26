@@ -2842,6 +2842,87 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
 }
 // Source Y where the far edge of the playable floor begins in each panorama.
 const boardEdges={depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
+function paintPanorama(g,stage,bg,dx) {
+  if (boardEdges[stage.id]) {
+    const edge=boardEdges[stage.id];
+    g.drawImage(bg,0,0,bg.width,edge,-299-dx,-8,1878,584);
+    g.drawImage(bg,0,edge,bg.width,bg.height-edge,-299-dx,576,1878,152);
+  }
+  else if (stage.id==='caldera' || stage.id==='grove') {
+    const left=(stage.id==='caldera'?-260:-266)-dx;
+    const edge=stage.id==='caldera'?479:501;
+    g.drawImage(bg,0,0,bg.width,edge,left,-8,1878,584);
+    g.drawImage(bg,0,edge,bg.width,bg.height-edge,left,576,1878,152);
+  }
+  else if (stage.id==='clouds' || stage.id==='prism') {
+    const left=(stage.id==='clouds'?-238:-383)-dx;
+    const edge=stage.id==='clouds'?508:519;
+    g.drawImage(bg,0,0,bg.width,edge,left,-8,1878,584);
+    g.drawImage(bg,0,edge,bg.width,bg.height-edge,left,576,1878,152);
+  }
+  else if (stage.id==='festival' || stage.id==='jade') {
+    const left=(stage.id==='festival'?-156:-324)-dx;
+    g.drawImage(bg,0,0,bg.width,520,left,-8,1878,584);
+    g.drawImage(bg,0,520,bg.width,bg.height-520,left,576,1878,152);
+  }
+  else if (stage.id==='sun') {
+    // Keep both the observatory and the edge of the playable floor in frame.
+    const edge=Math.round(bg.height*.835);
+    g.drawImage(bg,0,0,bg.width,edge,-399-dx,-8,1878,589);
+    g.drawImage(bg,0,edge,bg.width,bg.height-edge,-399-dx,581,1878,147);
+  }
+  else if (stage.id==='lagoon' || stage.id==='forge' || stage.id==='heights') g.drawImage(bg,-299-dx,-8,1878,736);
+  else g.drawImage(bg,-457-dx,-8,2194,736);
+}
+// In portrait the opening camera often holds the same crop for the entire
+// countdown. Reuse only that exact projection, never a rounded camera pose.
+// The transparent layer preserves the original alpha on the first four maps.
+let stillView;
+function releasePanorama() {
+  if (stillView?.surface) stillView.surface.canvas.width=0;
+  stillView=null;
+}
+function drawPanorama(stage,bg,dx,portrait) {
+  const w=canvas.width,h=canvas.height;
+  if (stillView && (!portrait || stillView.bg!==bg || stillView.w!==w || stillView.h!==h))
+    releasePanorama();
+  if (!portrait) return paintPanorama(ctx,stage,bg,dx);
+  const view=stillView??={bg,w,h};
+  const m=ctx.getTransform(),p=view.matrix;
+  if (!p || view.dx!==dx || view.stage!==stage ||
+      m.a!==p.a || m.b!==p.b || m.c!==p.c || m.d!==p.d || m.e!==p.e || m.f!==p.f) {
+    view.matrix=m;
+    view.stage=stage;
+    view.dx=dx;
+    view.frames=0;
+    view.valid=false;
+  }
+  // Don't rebuild the layer on every step of a pan, jump or screen shake.
+  if (view.frames<3) {
+    view.frames++;
+    return paintPanorama(ctx,stage,bg,dx);
+  }
+  if (view.surface===undefined) {
+    const layer=document.createElement('canvas');
+    layer.width=w;
+    layer.height=h;
+    layer.addEventListener('contextlost',()=>{view.valid=false;});
+    view.surface=layer.getContext('2d');
+  }
+  const g=view.surface;
+  if (!g || g.isContextLost?.()) return paintPanorama(ctx,stage,bg,dx);
+  if (!view.valid) {
+    g.resetTransform();
+    g.clearRect(0,0,w,h);
+    g.setTransform(m);
+    paintPanorama(g,stage,bg,dx);
+    view.valid=true;
+  }
+  ctx.save();
+  ctx.resetTransform();
+  ctx.drawImage(g.canvas,0,0);
+  ctx.restore();
+}
 function drawMatch(match,shake,portrait=false) {
   const height=portrait ? 1280*canvas.height/canvas.width:720;
   ctx.setTransform(canvas.width/1280,0,0,canvas.height/height,0,0);
@@ -2865,36 +2946,7 @@ function drawMatch(match,shake,portrait=false) {
   const bg=battleImage(stage.art);
   const dx=portrait && reduceWharfMotion.matches ? 0:(match.focus-640)*.21;
   if (stage.id==='wharf') wharfBackdrop(bg,match,dx,portrait);
-  else if (boardEdges[stage.id]) {
-    const edge=boardEdges[stage.id];
-    ctx.drawImage(bg,0,0,bg.width,edge,-299-dx,-8,1878,584);
-    ctx.drawImage(bg,0,edge,bg.width,bg.height-edge,-299-dx,576,1878,152);
-  }
-  else if (stage.id==='caldera' || stage.id==='grove') {
-    const left=(stage.id==='caldera'?-260:-266)-dx;
-    const edge=stage.id==='caldera'?479:501;
-    ctx.drawImage(bg,0,0,bg.width,edge,left,-8,1878,584);
-    ctx.drawImage(bg,0,edge,bg.width,bg.height-edge,left,576,1878,152);
-  }
-  else if (stage.id==='clouds' || stage.id==='prism') {
-    const left=(stage.id==='clouds'?-238:-383)-dx;
-    const edge=stage.id==='clouds'?508:519;
-    ctx.drawImage(bg,0,0,bg.width,edge,left,-8,1878,584);
-    ctx.drawImage(bg,0,edge,bg.width,bg.height-edge,left,576,1878,152);
-  }
-  else if (stage.id==='festival' || stage.id==='jade') {
-    const left=(stage.id==='festival'?-156:-324)-dx;
-    ctx.drawImage(bg,0,0,bg.width,520,left,-8,1878,584);
-    ctx.drawImage(bg,0,520,bg.width,bg.height-520,left,576,1878,152);
-  }
-  else if (stage.id==='sun') {
-    // Keep both the observatory and the edge of the playable floor in frame.
-    const edge=Math.round(bg.height*.835);
-    ctx.drawImage(bg,0,0,bg.width,edge,-399-dx,-8,1878,589);
-    ctx.drawImage(bg,0,edge,bg.width,bg.height-edge,-399-dx,581,1878,147);
-  }
-  else if (stage.id==='lagoon' || stage.id==='forge' || stage.id==='heights') ctx.drawImage(bg,-299-dx,-8,1878,736);
-  else ctx.drawImage(bg,-457-dx,-8,2194,736);
+  else drawPanorama(stage,bg,dx,portrait);
   const charging=match.f.some(p=>p.action==='special' && p.time<attackFor(p).wind);
   ctx.fillStyle=charging?'#04071294':'#04071238';
   ctx.fillRect(-10,-10,1300,740);
