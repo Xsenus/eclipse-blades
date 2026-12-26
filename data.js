@@ -99,6 +99,10 @@ const bunnySpec={wind:.30, end:.8, offset:70, first:270, second:460, hop:.30, le
   low:85, high:155, radius:44, damage:16, boostDamage:29, push:225, launch:210};
 const springSpec={wind:.325, end:1, offset:85, reach:640, radius:45, speed:1800, back:2400,
   boostAt:520, y:110, height:125, damage:18, boostDamage:28, push:310, launch:145};
+const pepperSpec={wind:.30, end:1.10, offset:85, reach:490, duration:.60, open:.30, close:.80,
+  radius:145, height:120, damage:18, boostDamage:28, push:245, launch:215};
+const wokSpec={start:.125, wind:.375, end:.85, advance:140, range:200, height:170,
+  damage:20, guardDamage:28, breaker:true, push:365, launch:595};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -252,7 +256,13 @@ const heroes = [
     special:'Заводной заяц', skill:'Заяц прыгает дважды. На первом прыжке он наносит 15 урона, на втором 26. Заблокируй его или проскочи рывком.' },
   { id:'otto', portrait:'p50', sheet:'f50', ability:'spring', aiRange:springSpec.reach+springSpec.radius,
     name:'Отто', title:'Механический медведь', color:'#5befff', speed:330, power:.96,
-    special:'Пружинный кулак', skill:'Перчатка на пружине наносит 17 урона вблизи и 27 на пределе хода. Перепрыгни её или парируй, чтобы оглушить Отто.' }
+    special:'Пружинный кулак', skill:'Перчатка на пружине наносит 17 урона вблизи и 27 на пределе хода. Перепрыгни её или парируй, чтобы оглушить Отто.' },
+  { id:'rosa', portrait:'p51', sheet:'f51', ability:'pepper', aiRange:pepperSpec.reach+pepperSpec.radius,
+    name:'Роза', title:'Шеф-повар', color:'#ff6445', speed:355, power:.96,
+    special:'Огненный перец', skill:'Перец взрывается при падении. На ×2 нажми молнию ещё раз, чтобы усилить взрыв с 17 до 27 урона. Выйди из круга или блокируй.' },
+  { id:'bao', portrait:'p52', sheet:'f52', ability:'wok', aiRange:wokSpec.advance+wokSpec.range,
+    name:'Бао', title:'Панда-повар', color:'#6decc5', speed:332, power:1,
+    special:'Удар воком', skill:'Выпад с подбрасыванием наносит 20 урона. Против обычного блока урон растёт до 28. Парируй удар или отступи.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -305,7 +315,9 @@ const arenas = [
   {id:'castle', name:'Мост над бездной', art:'a47', thumb:'thumbs/a47'},
   {id:'chapel', name:'Зал витражей', art:'a48', thumb:'thumbs/a48'},
   {id:'workshop', name:'Часовая мастерская', art:'a49', thumb:'thumbs/a49'},
-  {id:'railway', name:'Игрушечный экспресс', art:'a50', thumb:'thumbs/a50'}
+  {id:'railway', name:'Игрушечный экспресс', art:'a50', thumb:'thumbs/a50'},
+  {id:'bistro', name:'Открытая кухня', art:'a51', thumb:'thumbs/a51'},
+  {id:'market', name:'Ночной рынок', art:'a52', thumb:'thumbs/a52'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
@@ -554,6 +566,17 @@ const toyboxLevels=[
     hint:'Запусти зайца издали на сигнале «БОЙ!».',
     goal:'Попади вторым прыжком',report:m=>'Второй прыжок · '+m.stats[0].longHops,earned:m=>m.stats[0].longHops>0}
 ];
+const kitchenLevels=[
+  {id:'spice',title:'Щепотка огня',player:'rosa',enemy:'golem',stage:'bistro',startGap:490,
+    hint:'Нажми молнию на сигнале «БОЙ!».',
+    goal:'Попади перцем',report:m=>'Попадания перцем · '+m.stats[0].peppers,earned:m=>m.stats[0].peppers>0},
+  {id:'stir',title:'На горячем',player:'bao',enemy:'shen',stage:'market',startGap:270,openingCast:true,
+    hint:'Жми молнию с места, пока Шэнь готовит Рык.',
+    goal:'Попади воком',report:m=>'Удары воком · '+m.stats[0].woks,earned:m=>m.stats[0].woks>0},
+  {id:'heat',title:'Двойная порция',player:'rosa',enemy:'atlas',stage:'bistro',startGap:500,openingCast:true,
+    hint:'Жми молнию, отпусти и нажми ещё раз на ×2.',
+    goal:'Попади усиленным перцем',report:m=>'Усиленные взрывы · '+m.stats[0].hotPeppers,earned:m=>m.stats[0].hotPeppers>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
@@ -576,7 +599,8 @@ const trialRoutes=[
   {id:'nile',title:'Тайны Нила',short:'Нил',stages:nileLevels},
   {id:'street',title:'Ритм улиц',short:'Улицы',stages:streetLevels},
   {id:'nocturne',title:'Полуночный замок',short:'Замок',stages:nocturneLevels},
-  {id:'toybox',title:'Мастерская чудес',short:'Цех',stages:toyboxLevels}
+  {id:'toybox',title:'Мастерская чудес',short:'Цех',stages:toyboxLevels},
+  {id:'kitchen',title:'Битва поваров',short:'Вок',stages:kitchenLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},

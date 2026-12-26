@@ -99,6 +99,7 @@ function clearInput() {
     if (!p.side || match.mode==='versus') {
       p.tempoDown=false;
       p.pearlDown=false;
+      p.pepperDown=false;
     }
   }
   combatPads.forEach(pad=>queueCue(pad,''));
@@ -1425,12 +1426,17 @@ function updatePadCues(pad,i) {
   if (ability==='rail' || ability==='grapple' || ability==='wyrm' || ability==='roar' || ability==='ram' ||
       ability==='javelin' || ability==='stomp' || ability==='scarab' || ability==='jaws' ||
       ability==='graffiti' || ability==='uppercut' || ability==='flock' || ability==='vaultFall' ||
-      ability==='bunny' || ability==='spring') {
+      ability==='bunny' || ability==='spring' || ability==='pepper' || ability==='wok') {
     // These hints use the current positions. The enemy can still dodge or defend.
     const o=match.f[1-i],gap=Math.abs(o.x-p.x);
     let cue='';
     if (!match.outro && p.energy>=60 && !p.y && !p.stun &&
         (p.action==='idle' || p.action==='walk')) {
+      if (ability==='pepper' && !p.pepper &&
+          Math.abs(pepperX(p.x,Math.sign(o.x-p.x)||p.dir)-o.x)<=pepperSpec.radius)
+        cue=' · в зоне взрыва';
+      if (ability==='wok' && !p.rootTime && gap<=wokSpec.advance+wokSpec.range && o.y<=wokSpec.height)
+        cue=o.action==='block' ? ' · пробой блока':' · в зоне удара';
       if (ability==='bunny' && !p.bunny) {
         const first=bunnySpec.offset+bunnySpec.first+bunnySpec.radius;
         if (gap<=first+bunnySpec.second) cue=gap>first ? ' · второй прыжок':' · первый прыжок';
@@ -1473,6 +1479,10 @@ function updatePadCues(pad,i) {
         }
       }
     }
+    if (ability==='pepper') {
+      if (p.pepperReady) cue=' · нажми ещё раз';
+      else if (p.pepper?.boosted) cue=' · усилен';
+    }
     if (ability==='stomp') {
       if (p.tempoReady) cue=' · нажми ещё раз';
       else if (p.tempoQueued && !p.struck) cue=' · волна готова';
@@ -1480,6 +1490,7 @@ function updatePadCues(pad,i) {
     if (pad.lock!==cue) {
       if (ability==='bunny' || ability==='spring')
         pad.special.classList.toggle('direct',cue===' · второй прыжок' || cue===' · на кончике');
+      if (ability==='wok') pad.special.classList.toggle('direct',cue===' · пробой блока');
       if (ability==='flock') pad.special.classList.toggle('healing',cue===' · лечение');
       if (ability==='vaultFall') pad.special.classList.toggle('direct',cue===' · прямой удар');
       if (ability==='scarab') pad.special.classList.toggle('sunrise',cue===' · на взлёте');
@@ -1499,7 +1510,8 @@ function updatePadCues(pad,i) {
       pad.pearl=cue;
     }
   }
-  const beat=p.tempoReady?1:p.tempoQueued && !p.struck?2:0;
+  const confirmed=(p.tempoQueued && !p.struck) || p.pepper?.boosted;
+  const beat=p.tempoReady || p.pepperReady ? 1:confirmed ? 2:0;
   if (beat!==pad.beat) {
     pad.special.classList.toggle('repeat',beat===1);
     pad.special.classList.toggle('confirmed',beat===2);
@@ -1926,6 +1938,7 @@ function keyState(side,action,down,pointerId) {
     match.f[side].drawLatched=false;
     match.f[side].tempoDown=false;
     match.f[side].pearlDown=false;
+    match.f[side].pepperDown=false;
     if (!side) cancelledOpening=false;
   }
   if (down && inputs[side][action] && (strikeKeys.includes(action) ||
@@ -2472,7 +2485,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    const powers={bunny:'Запусти зайца издали',spring:'Достань цель перчаткой',
+    const powers={pepper:'Усиль бросок на ×2',wok:'Подбрось соперника воком',
+      bunny:'Запусти зайца издали',spring:'Достань цель перчаткой',
       flock:'Попади роем летучих мышей',vaultFall:'Брось глыбу с расстояния',
       graffiti:'Накрой соперника краской',uppercut:'Подбрось соперника вблизи',
       scarab:'Брось скарабея издали',jaws:'Подойди на дистанцию наскока',
@@ -2618,7 +2632,7 @@ function requestDash(heading,pointerId) {
 function movementInput(p,input,jump,dash,heading) {
   // Keep cast latches until the real release. A false release here can
   // detonate a pearl or trigger a second special after the queued move.
-  const special=input.special && (p.hammerLatched || p.drawLatched || p.tempoDown || p.pearlDown || !!p.pearl);
+  const special=input.special && (p.hammerLatched || p.drawLatched || p.tempoDown || p.pearlDown || p.pepperDown || !!p.pearl);
   return {...input,light:false,heavy:false,special,jump,dash,dashDirection:heading};
 }
 function playerControls(side,attack,withTaps) {
@@ -2663,13 +2677,13 @@ function playerControls(side,attack,withTaps) {
   const repeat=!defend && !p.buffer && elapsed+1/120>=attack.end;
   // Keep a held, buffered pearl latched until the physical release. A
   // filtered frame here would turn the hold into a second tap at launch.
-  const cast=p.drawLatched || p.tempoDown || p.pearlDown || !!p.pearl || (p.action==='special' &&
-    (doubleTap(p) || p.hero.ability==='pearl' || p.hammerLatched));
+  const cast=p.drawLatched || p.tempoDown || p.pearlDown || p.pepperDown || !!p.pearl || (p.action==='special' &&
+    (doubleTap(p) || p.hero.ability==='pearl' || p.hero.ability==='pepper' || p.hammerLatched));
   // On normal timing Siv can also call the quick cut during a successful reel.
   const reel=save.attackBuffer===190 && p.harpoon?.hooked && !defend && fresh.light;
   const out=fresh ? input:{...input};
   for (const key of strikeKeys) {
-    // Zar, Minos and Mari read the second edge. Jess and Magn need the entire hold.
+    // Zar, Minos, Mari and Rosa read the second edge. Jess and Magn need the entire hold.
     if ((key==='special' && cast) || (key==='light' && reel)) continue;
     if (input[key] && !(opening && fresh[key]) && !(repeat && held[key])) out[key]=false;
   }
