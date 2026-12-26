@@ -3,6 +3,8 @@
 const beaconSpec={reach:260, radius:70, height:45, delay:.6, damage:18, push:290};
 const thunderSpec={wind:.5, end:.94, advance:96, range:225, height:55, damage:20, guardDamage:28, breaker:true, push:510};
 const crescentSpec={offset:72, reach:780, speed:900, radius:44, delay:.2, damage:13, push:75};
+const geyserSpec={wind:.6, end:.99, radius:94, height:250, damage:24, launch:640, push:165};
+const aegisSpec={wind:.5, end:.94, guard:.4, range:220, boostRange:290, height:152, damage:11, boostDamage:26, push:460};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -30,7 +32,13 @@ const heroes = [
     special:'Громовой раскол', skill:'Шагает вперёд и раскалывает землю тесаком. Пробивает блок с добавочным уроном. Прыгни или парируй на вспышке.' },
   { id:'lumi', portrait:'p8', sheet:'f8', ability:'crescent', aiRange:crescentSpec.reach+crescentSpec.radius,
     name:'Люми', title:'Танцовщица ветра', color:'#d495ff', speed:370, power:.94,
-    special:'Воздушный серп', skill:'Бросает серп, который возвращается низко над землёй. Держи блок до второго прохода или погаси серп парированием.' }
+    special:'Воздушный серп', skill:'Бросает серп, который возвращается низко над землёй. Держи блок до второго прохода или погаси серп парированием.' },
+  { id:'neri', portrait:'p9', sheet:'f9', ability:'geyser', aiRange:1280,
+    name:'Нэри', title:'Ловчая прилива', color:'#39ffe0', speed:348, power:.97,
+    special:'Гейзер', skill:'Струя подбрасывает врага над меткой. Выйди из круга, поставь блок или сбей замах Нэри.' },
+  { id:'bast', portrait:'p10', sheet:'f10', ability:'aegis', aiRange:aegisSpec.boostRange,
+    name:'Баст', title:'Солнечный страж', color:'#ff9947', speed:306, power:1.06,
+    special:'Ответ солнца', skill:'Щит ловит один удар и усиливает ответную волну. Отступи или подожди, пока щит погаснет.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0'},

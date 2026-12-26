@@ -1,0 +1,128 @@
+// Serve the game over HTTP, then run GAME_URL=http://127.0.0.1:4173/ node tests/tide-mix.cjs
+'use strict';
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'});
+  try {
+    const page=await browser.newPage();
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
+    const events=['geyserWind','geyserBurst','aegisWind','aegisCatch','aegisWave','sunburst'];
+    const result=await page.evaluate(async names=>{
+      const rate=48000;
+      const bytes=await (await fetch('assets/battle.mp3')).arrayBuffer();
+      const track=await new OfflineAudioContext(2,1,rate).decodeAudioData(bytes);
+      unlocked=true;
+      save.music=0; // Only the offline mix should play the battle track.
+
+      async function render(timeline,{fx=100,mute=false,cut=false,music=false,local=false}={}) {
+        const duration=music?2.4:.8;
+        audio=new OfflineAudioContext(2,Math.round(rate*duration),rate);
+        mixer=createMixer(audio,local);
+        // Reuse identical white noise for both volume settings.
+        let seed=31;
+        const noise=mixer.noise.getChannelData(0);
+        for (let i=0;i<noise.length;i++) {
+          seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+          noise[i]=seed/2147483648-1;
+        }
+        save.fx=fx;
+        save.muted=mute;
+        syncMusic();
+        if (music && !local) {
+          const src=audio.createBufferSource();
+          src.buffer=track;
+          mixer.music.gain.value=.3;
+          src.connect(mixer.music);
+          src.start();
+        }
+        const pending=[];
+        function at(time,play) {
+          if (!time) return play();
+          pending.push(audio.suspend(time).then(()=>{
+            play();
+            return audio.resume();
+          }));
+        }
+        for (const [tick,group] of timeline) at(tick/120,()=>group.forEach(sound));
+        let stopped;
+        if (cut) {
+          at(.025,()=>{
+            save.muted=true;
+            syncMusic();
+            stopped=mixer.voices.size===0;
+          });
+          // Scheduled droplets and echoes must not reappear after unmuting.
+          at(.06,()=>{save.muted=false;syncMusic();});
+        }
+        const rendered=await audio.startRendering();
+        await Promise.all(pending);
+        let peak=0,tail=0;
+        const tailStart=(cut ? .03:duration-.12)*rate;
+        for (let ch=0;ch<2;ch++) {
+          const samples=rendered.getChannelData(ch);
+          for (let i=0;i<samples.length;i++) {
+            const value=Math.abs(samples[i]);
+            peak=Math.max(peak,value);
+            if (i>=tailStart) tail=Math.max(tail,value);
+          }
+        }
+        // Native file playback bypasses the graph. Allow full-scale music at max volume.
+        if (music && local) peak+=.3;
+        return {peak,tail,stopped};
+      }
+
+      const solo=[];
+      for (const name of names) {
+        const single=[[0,[name]]];
+        const full=await render(single);
+        const half=await render(single,{fx:50});
+        const cut=await render(single,{cut:true});
+        solo.push({name,full,half,cut});
+      }
+      const muted=await render([[0,names]],{mute:true});
+      const zero=await render([[0,names]],{fx:0});
+      const fights=[];
+      for (const [hero,reply] of [['neri',{}],['bast',{}],['bast',{heavy:true}]]) {
+        const timeline=new Map();
+        let tick=0;
+        const m=new Match('versus',[heroIndex(hero),0],0,1,name=>{
+          if (!timeline.has(tick)) timeline.set(tick,[]);
+          timeline.get(tick).push(name);
+        });
+        timeline.clear();
+        m.intro=0;
+        m.f[0].energy=60;
+        m.f[1].x=m.f[0].x+170;
+        m.f[1].hp=10;
+        for (;tick<120 && !m.outro;tick++) m.step(1/120,tick?[{},{}]:[{special:true},reply]);
+        const web=await render(timeline,{music:true});
+        const local=await render(timeline,{music:true,local:true});
+        fights.push({events:Array.from(timeline.values()).flat(),web:web.peak,local:local.peak});
+      }
+      return {solo,muted,zero,fights};
+    },events);
+    for (const {name,full,half,cut} of result.solo) {
+      console.log(name,'peak',full.peak.toFixed(4),'tail',full.tail,'after mute',cut.tail);
+      assert.ok(full.peak>.02 && full.peak<.7,name);
+      assert.ok(Math.abs(half.peak/full.peak-.5)<.002,name);
+      assert.equal(full.tail,0,name);
+      assert.ok(cut.stopped && cut.peak>0,name);
+      assert.equal(cut.tail,0,name);
+    }
+    assert.equal(result.muted.peak,0);
+    assert.equal(result.zero.peak,0);
+    const played=result.fights.flatMap(f=>f.events);
+    for (const name of events) assert.ok(played.includes(name),name);
+    for (const {events,web,local} of result.fights) {
+      console.log(events.join(' + '),'web peak',web.toFixed(4),'local bound',local.toFixed(4));
+      assert.equal(events.at(-1),'finish');
+      assert.ok(web>0 && web<1);
+      assert.ok(local>.3 && local<1);
+    }
+    assert.deepEqual(errors,[]);
+  } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
