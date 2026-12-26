@@ -35,6 +35,17 @@ test('Луч фиксирует дистанцию при выстреле. Об
   assert.equal(m.stats[0].bullseyes,1);
 });
 
+test('Шаг Райка в момент выстрела не меняет зачёт дальнего попадания Веги',()=>{
+  for (const side of [0,1]) {
+    const m=start(vega,650,special,id('raik'),side);
+    step(m,60);
+    assert.ok(Math.abs(m.f[1].x-m.f[0].x)<620);
+    assert.equal(m.f[1-side].hp,85);
+    assert.equal(m.stats[side].bullseyes,0);
+    assert.equal(m.stats[side].longShots,1);
+  }
+});
+
 test('Лучи и захваты прерываются ударами, от обоих защищают парирование, рывок, щит и прыжок',()=>{
   for (const hero of [vega,atlas]) {
     const cancel=start(hero,185,light);

@@ -21,6 +21,9 @@ const windSounds={quake:'iceWind',thunder:'thunderWind',crescent:'windCast',geys
   wheel:'wheelWind',trump:'trumpWind',gear:'gearWind',piston:'pistonWind',recall:'recallWind',chime:'chimeWind',
   cannon:'cannonWind',anchor:'anchorWind',falcon:'falconWind',claw:'clawWind',pearl:'pearlWind',surge:'surgeWind',
   rail:'railWind',grapple:'grappleWind'};
+// A simultaneous cast can move the target between planning and impact.
+// Keep the distance category that determined the damage.
+const distantRail={...railSpec};
 const focusedRail={...railSpec,damage:railSpec.boostDamage,push:400};
 const grappleSlam={...grappleSpec};
 const earlyPearl={...pearlSpec,damage:pearlSpec.manualDamage};
@@ -717,7 +720,7 @@ class Match {
     const blocking=o.action==='block' && !unblockable;
     const gear=attack===gearSpec || attack===fastGear;
     const pearl=attack===pearlSpec || attack===earlyPearl;
-    const rail=attack===railSpec || attack===focusedRail;
+    const rail=attack===railSpec || attack===focusedRail || attack===distantRail;
     const remote=rail || pearl || gear || attack.chime || attack.ball || attack===falconSpec || attack===trumpSpec || attack===mineSpec || attack===crescentSpec || attack===geyserSpec || attack===ridgeSpec ||
       attack===phantomSpec || attack===thornSpec || attack===sandBurst;
     const detached=attack===moves.bolt || attack===beaconSpec || remote;
@@ -816,7 +819,7 @@ class Match {
     if (rail) {
       stats.rails++;
       if (attack===focusedRail) stats.bullseyes++;
-      else if (Math.abs(o.x-p.x)>railSpec.far) stats.longShots++;
+      else if (attack===distantRail) stats.longShots++;
       const name=attack===focusedRail ? 'railCrit':'railHit';
       this.effect(name,p,p.hero.color,o.x,railSpec.y);
       this.sound(name);
@@ -951,7 +954,8 @@ class Match {
         plan.rail=true;
         if ((o.x-p.x)*p.dir>0 && distance<=railSpec.range && o.y<=railSpec.height) {
           if (isSliding(o)) plan.slip=true;
-          else plan.hit=distance>=railSpec.near && distance<=railSpec.far ? focusedRail:railSpec;
+          else if (distance>railSpec.far) plan.hit=distantRail;
+          else plan.hit=distance>=railSpec.near ? focusedRail:railSpec;
         }
         return plan;
       case 'grapple':
