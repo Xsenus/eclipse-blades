@@ -11,6 +11,7 @@ const moves = {
   bolt:   { damage:8, push:70 }
 };
 const clamp = (n,lo,hi) => Math.min(hi, Math.max(lo,n));
+const quakeRange=485, quakeHeight=45;
 const parryWindow=.21;
 const warningTime=.27;
 function fighter(id,side) {
@@ -152,6 +153,10 @@ class Match {
       this.sound('block');
       return;
     }
+    if (attack.quake) {
+      this.effect('ice',o,p.hero.color,o.x,0);
+      this.sound('iceBreak');
+    }
     const damage=Math.round(attack.damage*p.hero.power);
     o.hp=Math.max(0,o.hp-damage);
     o.energy=Math.min(100,o.energy+damage*.9);
@@ -209,11 +214,12 @@ class Match {
         break;
       case 4:
         strike.damage=28;
-        strike.range=485;
+        strike.range=quakeRange;
+        strike.quake=true;
         strike.launch=450;
         strike.breaker=true;
         this.effect('quake',p,p.hero.color,p.x,0);
-        if (o.y>45) return;
+        if (o.y>quakeHeight) return;
         break;
       case 5:
         if (o.invincible>0) return;
@@ -230,7 +236,7 @@ class Match {
     if (key==='special') {
       p.energy-=60;
       this.say(p,p.hero.special.toUpperCase());
-      this.sound('charge');
+      this.sound(p.id===4 ? 'iceWind':'charge');
       this.effect('charge',p);
     } else {
       if (p.y>0) key='air';

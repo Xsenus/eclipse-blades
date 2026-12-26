@@ -149,6 +149,34 @@ function fighterArt(p,t,mirror) {
   }
   ctx.restore();
 }
+// The outer teeth mark the danger boundary. The fracture closes in on the blade.
+function frostLine(x,progress,y=floorY) {
+  ctx.save();
+  ctx.translate(x,y);
+  for (const direction of [-1,1]) {
+    ctx.scale(direction,1);
+    const edge=quakeRange;
+    const end=edge*(1-progress);
+    const fill=ctx.createLinearGradient(0,-quakeHeight,0,5);
+    fill.addColorStop(0,'#68dbff00');
+    fill.addColorStop(1,'#2a90ff70');
+    ctx.fillStyle=fill;
+    ctx.fillRect(0,-quakeHeight,edge,quakeHeight+5);
+    line(edge,0,edge,-quakeHeight,4,'#dcfaff');
+    line(edge,-quakeHeight,edge-12,-quakeHeight+13,4,'#dcfaff');
+    line(0,2,edge,2,2,'#66ccff');
+    ctx.beginPath();
+    ctx.moveTo(edge,0);
+    for (let d=edge-16;d>end;d-=16) ctx.lineTo(d,Math.sin(d*9)*7);
+    ctx.lineTo(end,0);
+    ctx.strokeStyle='#ddfaff';
+    ctx.lineWidth=3;
+    ctx.stroke();
+    glow(end,0,32,'#97f2ffee');
+    ctx.scale(direction,1);
+  }
+  ctx.restore();
+}
 function particles(effect) {
   const {x,y,age,color,seed,type}=effect;
   const u=age/.52;
@@ -172,10 +200,18 @@ function particles(effect) {
       line(0,h,(i*12+65)*effect.dir,h,2,color+'94');
     }
   } else if (type==='quake') {
-    for (let i=-10;i<=10;i++) {
-      const h=Math.max(0,1-Math.abs(u-Math.abs(i)/14)*3);
-      line(i*47,0,i*47+i*6,-160*h,12,color);
-      line(i*47,0,i*47+i*6,-160*h,4,'#fff');
+    frostLine(0,1,0);
+  } else if (type==='ice') {
+    for (let i=-4;i<=4;i++) {
+      const x=i*(15+20*u);
+      const h=(1-u)*(54+53*Math.abs(Math.cos(i*4)));
+      ctx.beginPath();
+      ctx.moveTo(x-10,0);
+      ctx.lineTo(x*1.55,-h);
+      ctx.lineTo(x+10,0);
+      ctx.fillStyle='#63c9ffbc';
+      ctx.fill();
+      line(x-10,0,x*1.55,-h,3,'#e7ffff');
     }
   } else {
     const r=type==='ring' ? 350*u:140*Math.abs(1-u*1.5);
@@ -342,6 +378,10 @@ function drawMatch(match,shake) {
   ctx.fillStyle=charging?'#04071294':'#04071238';
   ctx.fillRect(-10,-10,1300,740);
   weather(match.arena,match.clock);
+  for (const p of match.f) {
+    if (p.id===4 && p.action==='special' && !p.struck)
+      frostLine(p.x,clamp(p.time/moves.special.wind,0,1));
+  }
   for (const p of match.f) fighterArt(p,match.clock,p.side && match.ids[0]===match.ids[1]);
   for (const effect of match.effects) particles(effect);
   for (const b of match.bolts) {

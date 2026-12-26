@@ -96,6 +96,14 @@ function sound(name) {
       tone('noise',5900,1100,.3,.34);
       for (const f of [1120,1732,2110]) tone('sine',f,f*.99,name==='parry' ? .87:.39,.12);
       break;
+    case 'iceWind':
+      tone('noise',470,5600,.35,.27);
+      tone('sine',280,970,.35,.10);
+      break;
+    case 'iceBreak':
+      tone('noise',8200,1400,.18,.31);
+      tone('triangle',3900,1780,.13,.10);
+      break;
     case 'charge': tone('sawtooth',98,540,.71,.17); break;
     case 'power':
       tone('noise',3100,100,.92,.91);
