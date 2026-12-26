@@ -575,7 +575,14 @@ function select() {
   const profile=$('.profile img');
   portraitTimer=setTimeout(()=>{profile.src='assets/'+hero.portrait+'.webp';},150);
 }
-const portraitSizes=new Map();
+// Direct starts (campaign, trials, survival) may never open the roster.
+// Widths of the shipped previews are checked against the files by direct-fight.
+// An unknown portrait uses its full image until the roster supplies its size.
+const portraitSizes=new Map([
+  ...['p0','p1','p2','p3','p4','p5','p6','p7','p8','p9','p10'].map(key=>[key,216]),
+  ...['p11','p12','p13','p14','p15','p16'].map(key=>[key,184]),
+  ...['p17','p18','p19','p20','p21','p22'].map(key=>[key,208])
+]);
 function fighterArtKeys() {
   // Allow for a rotation, the 16px canvas grid and the 500/504 portrait crop.
   // The 189-unit special banner needs more detail than either player's HUD.
@@ -584,7 +591,10 @@ function fighterArtKeys() {
   const required=Math.max(landscape,720*1.25)*189/1280*504/500;
   return ids.flatMap(id=>{
     const {sheet,portrait}=heroes[id];
-    const small=smallDisplay.matches && portraitSizes.get(portrait)>=required;
+    // Reuse an existing full portrait, e.g. a rival on a trial card, instead
+    // of downloading its thumbnail as well. Rematches keep the same choice.
+    const full=art[portrait] || document.querySelector('img[src="assets/'+portrait+'.webp"]');
+    const small=!full && smallDisplay.matches && portraitSizes.get(portrait)>=required;
     return [sheet,small?'thumbs/'+portrait:portrait];
   });
 }
@@ -780,9 +790,9 @@ function nextOpponent() {
   launch();
 }
 async function launch() {
+  const sprites=new Set([arenas[arena].art,...fighterArtKeys()]);
   change('loading',`<div class="loadingText">${emblem}<h2>${arenas[arena].name}</h2><p>Подготовка арены…</p></div>`);
   const token=loadToken;
-  const sprites=new Set([arenas[arena].art,...fighterArtKeys()]);
   // Release old atlases before loading the next opponent in a long session.
   // A rematch reuses every image. The browser manages its own HTTP cache.
   keepArt(sprites);
