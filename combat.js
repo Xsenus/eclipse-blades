@@ -168,7 +168,7 @@ class Match {
     if (d<290 && moves[o.action] && random()<[.15,.48,.78][level]) {
       if (o.action==='heavy' && level>0) intent.jump=true;
       else intent.block=true;
-    } else if (p.energy>=60 && random()<.48 && (d<280 || [0,1,2,5].includes(p.id))) {
+    } else if (p.energy>=60 && random()<.48 && d<p.hero.aiRange) {
       intent.special=true;
     } else if (d>204) {
       intent[move(p.dir)]=true;
@@ -255,28 +255,28 @@ class Match {
     const distance=Math.abs(o.x-p.x);
     const strike={...moves.special};
     const plan={};
-    switch (p.id) {
-      case 0:
+    switch (p.hero.ability) {
+      case 'lunge':
         plan.lunge=Math.min(490,Math.max(0,distance-lungeGap));
         plan.x=p.x+p.dir*plan.lunge;
         plan.effect='dash';
         strike.launch=540;
         break;
-      case 1:
+      case 'volley':
         return {volley:true};
-      case 2:
+      case 'warp':
         plan.effect='ring';
         plan.x=clamp(o.x+p.dir*122,70,1210);
         if (Math.abs(o.x-plan.x)<85) plan.x=o.x-p.dir*110;
         plan.dir=Math.sign(o.x-plan.x);
         plan.unblockable=true;
         break;
-      case 3:
+      case 'heal':
         plan.heal=16;
         strike.damage=11;
         strike.range=370;
         break;
-      case 4:
+      case 'quake':
         strike.damage=28;
         strike.range=quakeRange;
         strike.quake=true;
@@ -285,7 +285,7 @@ class Match {
         plan.effect='quake';
         if (o.y>quakeHeight) return plan;
         break;
-      case 5:
+      case 'pull':
         if (o.invincible>0) return plan;
         plan.pull=p.x+p.dir*132;
         strike.push=0;
@@ -313,7 +313,7 @@ class Match {
     if (key==='special') {
       p.energy-=60;
       this.say(p,p.hero.special.toUpperCase());
-      this.sound(p.id===4 ? 'iceWind':'charge');
+      this.sound(p.hero.ability==='quake' ? 'iceWind':'charge');
       this.effect('charge',p);
     } else {
       if (p.y>0) key='air';

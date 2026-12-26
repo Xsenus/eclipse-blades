@@ -1,0 +1,73 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+  const b=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'});
+  try {
+    const p=await b.newPage({hasTouch:true});
+    const errors=[];
+    p.on('pageerror',err=>errors.push(err.message));
+    p.setDefaultTimeout(6000);
+    const tap=id=>p.locator('[data-do="'+id+'"]').first().tap();
+    await p.goto(process.env.GAME_URL || 'http://127.0.0.1:4173/');
+    await p.evaluate(async()=>{
+      for(const list of [heroes,arenas,chapters]) {
+        if (new Set(list.map(o=>o.id)).size!==list.length) throw Error('Duplicate id');
+      }
+      const keys=[...arenas.map(a=>a.art),...heroes.flatMap(h=>[h.portrait,h.sheet]),...chapters.map(c=>c.cover)];
+      await Promise.all(keys.map(k=>loadArt(k).decode()));
+      for(const h of heroes) {
+        const sheet=art[h.sheet];
+        if(sheet.width!==1536 || sheet.height!==1536 || hands[h.id]?.length!==16) throw Error(h.id);
+      }
+      for(const c of chapters) if(heroIndex(c.enemy)<0 || arenaIndex(c.stage)<0) throw Error(c.id);
+      window.realHeroes=heroes.slice();
+      window.realArenas=arenas.slice();
+    });
+    for(const [width,height] of [[1280,720],[320,568],[390,844],[844,390]]) {
+      await p.setViewportSize({width,height});
+      for(const n of [6,7,8]) {
+        await p.evaluate(n=>{
+          for(const [list,source] of [[heroes,realHeroes],[arenas,realArenas]]) {
+            list.splice(0,list.length,...source.slice(0,n));
+            while(list.length<n) list.push({...source[0],id:'fixture'+list.length});
+          }
+          activate('duel');
+        },n);
+        for(const type of ['hero','stage']) {
+          const get=i=>p.locator('[data-do="'+type+':'+i+'"]');
+          const last=get(n-1);
+          const box=await last.boundingBox();
+          assert(box.width>32 && box.height>32 && box.y+box.height<=height && box.x+box.width<=width);
+          const vertical=type==='stage' && width<height;
+          await get(n-1-(vertical?2:Math.ceil(n/2))).focus();
+          await p.keyboard.press('ArrowDown');
+          assert(await last.evaluate(el=>el===document.activeElement));
+          await last.tap();
+          assert(await last.evaluate(el=>el.classList.contains('picked')));
+          if(type==='hero') await tap('arena');
+        }
+      }
+      console.log('6/7/8',width,'OK');
+    }
+    for(const finals of [[],[0],[0,1]]) {
+      const old={chapter:finals.length?4:3,started:true,records:[1,4,8],finals,choiceReady:!!finals.length};
+      if (!finals.length) old.resume={chapter:3,line:2,battle:false};
+      await p.evaluate(v=>localStorage.setItem('eclipse-v1',JSON.stringify(v)),old);
+      await p.reload();
+      await tap('story'); await tap('chapter:0'); await tap('campaign'); await tap('continue');
+      assert.equal(await p.evaluate('save.chapter'),old.chapter);
+      assert.deepEqual(await p.evaluate('save.records'),old.records);
+      assert.deepEqual(await p.evaluate('save.finals'),finals);
+      if(finals.length) await p.waitForSelector('[data-do="final:0"]');
+      else {
+        assert.equal(await p.evaluate('sceneLine'),2);
+        assert.equal(await p.evaluate('heroes[ids[1]].id'),'orren');
+        await tap('battle');await p.waitForSelector('.battleTools');
+        assert.equal(await p.evaluate('save.resume.chapterId'),'orders');
+        await p.reload();await tap('story');await tap('continue');await p.waitForSelector('.battleTools');
+      }
+    }
+    assert.deepEqual(errors,[]);
+    console.log('Old saves and checkpoints OK');
+  } finally {await b.close()}
+})().catch(err=>{console.error(err);process.exitCode=1});

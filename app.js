@@ -5,7 +5,19 @@ const screenEl=$('#screen'), overlay=$('#overlay'), game=$('#game'), backdrop=$(
 const save={music:54,fx:75,muted:false,shake:true,chapter:0,started:false,finals:[],level:1,records:[0,0,0]};
 const slot='eclipse-v1';
 try { Object.assign(save,JSON.parse(localStorage.getItem(slot))); } catch {}
+// Older eclipse-v1 slots used only chapter numbers. Keep writing both forms.
+function chapterNumber(id,legacy) {
+  const index=chapters.findIndex(chapter=>chapter.id===id);
+  return index>=0 ? index : clamp(Number.isInteger(legacy) ? legacy : 0,0,chapters.length-1);
+}
+save.chapter=chapterNumber(save.chapterId,save.chapter);
+if (save.resume) {
+  save.resume.chapter=chapterNumber(save.resume.chapterId,save.resume.chapter);
+  const lines=chapters[save.resume.chapter].lines;
+  if (!lines[save.resume.line]) save.resume.line=0;
+}
 function persist() {
+  save.chapterId=chapters[save.chapter].id;
   try { localStorage.setItem(slot,JSON.stringify(save)); } catch {}
 }
 const icons={
@@ -43,7 +55,7 @@ const emblem=`<svg viewBox="0 0 300 64" class="emblem" fill="currentColor" aria-
   <path d="M144 11a21 21 0 0 0-8 37l2-4a18 18 0 0 1 6-33M156 11a21 21 0 0 1 8 37l-2-4a18 18 0 0 0-6-33"/>
   <path d="M150 0l4 31 11 24-15-11-15 11 11-24zm-3 50 3 14 3-14-3-2z"/>
   </svg>`;
-let view='',dialog='',mode='duel',ids=[0,5],arena=0,selecting=0,match=null;
+let view='',dialog='',mode='duel',ids=[heroIndex('reina'),heroIndex('nox')],arena=0,selecting=0,match=null;
 let sceneLine=0,ending=-1,previousDialog='',loadToken=0;
 let run=null;
 const inputs=[{},{}], fingers=new Map();
@@ -128,11 +140,11 @@ function exercises() {
 function campaign() {
   mode='story';
   change('campaign',`<header>${roundBtn('home','Главное меню','back')}<h2>Кампания</h2>${toolset()}</header>
-    <div class="chapters">
+    <div class="chapters" style="--count:${chapters.length}">
     ${chapters.map((chapter,i)=>`<button class="chapter ${i===save.chapter?'current':''}" data-do="chapter:${i}" ${i>save.chapter?'disabled':''}>
-      <img src="assets/s${i+1}.webp" style="object-position:${[26,32,32,24,27][i]}% center"><span>Глава ${i+1}</span><strong>${chapter.title}</strong>
+      <img src="assets/${chapter.cover}.webp" style="object-position:${chapter.focus}% center"><span>Глава ${i+1}</span><strong>${chapter.title}</strong>
       <small>${i>save.chapter?'Закрыто':i<save.chapter || save.choiceReady?'Пройдено':save.started?'Продолжить':'Начать'}</small></button>`).join('')}</div>
-    <footer>${difficulty()}<div class="endings">Открыто финалов <b>${save.finals.length} / 2</b></div>${btn('continue','К финалу',true)}</footer>`, 's0');
+    <footer>${difficulty()}<div class="endings">Открыто финалов <b>${save.finals.length} / ${endings.length}</b></div>${btn('continue','К финалу',true)}</footer>`, 's0');
   const next=$('[data-do="continue"]');
   if (!save.finals.length && !save.choiceReady) {
     next.querySelector('span').textContent=save.started?'Продолжить':'Начать';
@@ -145,14 +157,14 @@ function startChapter(i,resume=false) {
   const checkpoint=resume && save.resume?.chapter===i ? save.resume:null;
   sceneLine=checkpoint?.line??0;
   ending=-1;
-  ids=[0,chapters[i].enemy];
-  arena=chapters[i].stage;
+  ids=[heroIndex('reina'),heroIndex(chapters[i].enemy)];
+  arena=arenaIndex(chapters[i].stage);
   if (checkpoint?.battle) launch();
   else scene();
 }
 function saveChapter(battle) {
   if (mode!=='story' || chapterIndex!==save.chapter || save.choiceReady) return;
-  save.resume={chapter:chapterIndex,line:sceneLine,battle};
+  save.resume={chapter:chapterIndex,chapterId:chapters[chapterIndex].id,line:sceneLine,battle};
   persist();
 }
 function scene() {
@@ -162,7 +174,7 @@ function scene() {
   const current=choice ? endingIntro:ending>=0 ? endings[ending][sceneLine]:chapter.lines[sceneLine];
   const [pic,speaker,text]=current;
   const title=choice ? 'Последний выбор':ending>=0 ? 'Эпилог':`Глава ${chapterIndex+1} · ${chapter.title}`;
-  const last=ending>=0 && sceneLine===1;
+  const last=ending>=0 && sceneLine===endings[ending].length-1;
   const count=choice?0:ending>=0?endings[ending].length:chapter.lines.length;
   const previous=sceneLine>0 && !choice ? roundBtn('previous','Предыдущая реплика','left'):'';
   const progress=count ? `<div class="sceneProgress">${Array.from({length:count},(_,i)=>`<i class="${i<=sceneLine?'lit':''}"></i>`).join('')}</div>`:'';
@@ -187,7 +199,7 @@ function scene() {
 function nextScene() {
   if (ending===-2) return;
   sceneLine++;
-  if (ending>=0 && sceneLine>=2) campaign();
+  if (ending>=0 && sceneLine>=endings[ending].length) campaign();
   else if (ending===-1 && sceneLine>=chapters[chapterIndex].lines.length) launch();
   else scene();
 }
@@ -202,20 +214,20 @@ function select() {
     <div class="choices"><div class="roster">
       ${survival ? `<div class="rules">Один раунд на соперника. После победы +18 здоровья. <strong>Рекорд · ${save.records[save.level]}</strong></div>`:
       `<div class="tabs">${ids.map((id,i)=>`<button class="${i===selecting?'active':''}" data-do="player:${i}">${mode==='versus'?'Игрок '+(i+1):i?'Соперник':'Ваш боец'} <b>${heroes[id].name}</b></button>`).join('')}</div>`}
-      <div class="faces">${heroes.map((h,i)=>`<button class="face ${ids[selecting]===i?'picked':''}" data-do="hero:${i}">
-        <img src="assets/p${i}.webp"><span>${h.name}</span>${ids.map((id,j)=>id===i && (!survival || !j)?'<b class="mark m'+j+'">'+(j+1)+'</b>':'').join('')}</button>`).join('')}</div>
+      <div class="faces" style="--cols:${Math.ceil(heroes.length/2)}">${heroes.map((h,i)=>`<button class="face ${ids[selecting]===i?'picked':''}" data-do="hero:${i}">
+        <img src="assets/${h.portrait}.webp"><span>${h.name}</span>${ids.map((id,j)=>id===i && (!survival || !j)?'<b class="mark m'+j+'">'+(j+1)+'</b>':'').join('')}</button>`).join('')}</div>
     </div>
     <div class="profile" style="--hero:${hero.color}">
-      <img src="assets/p${ids[selecting]}.webp">
+      <img src="assets/${hero.portrait}.webp">
       <div><small>${player} · ${hero.title}</small><h2>${hero.name}</h2>
       <h3>${icon('special')}${hero.special}</h3><p>${hero.skill}</p></div>
     </div></div>
-    <footer>${mode==='duel'||survival?difficulty():helpBtn}${survival?btn('run','Начать серию',true):btn('arena','Выбор арены',true)}</footer>`, 'a'+arena);
+    <footer>${mode==='duel'||survival?difficulty():helpBtn}${survival?btn('run','Начать серию',true):btn('arena','Выбор арены',true)}</footer>`, arenas[arena].art);
 }
 function stages() {
   change('stages',`<header>${roundBtn('select','К бойцам','back')}<h2>Выбор арены</h2>${toolset()}</header>
-    <div class="maps">${arenas.map((name,i)=>`<button class="${i===arena?'picked':''}" data-do="stage:${i}"><img src="assets/a${i}.webp"><span>${name}</span></button>`).join('')}</div>
-    <footer><h3>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</h3>${btn('battle','Начать бой',true,'duel')}</footer>`, 'a'+arena);
+    <div class="maps" style="--cols:${Math.ceil(arenas.length/2)}">${arenas.map(({name,art},i)=>`<button class="${i===arena?'picked':''}" data-do="stage:${i}"><img src="assets/${art}.webp"><span>${name}</span></button>`).join('')}</div>
+    <footer><h3>${heroes[ids[0]].name} <em>VS</em> ${heroes[ids[1]].name}</h3>${btn('battle','Начать бой',true,'duel')}</footer>`, arenas[arena].art);
 }
 function pad(i) {
   return `<div class="pad pad${i}">${actions.map((action,k)=>`<button data-control="${action}" data-side="${i}" class="padkey ${action}" aria-label="${action}">${icon(action)}<small>${labels[i][k]}</small></button>`).join('')}</div>`;
@@ -223,7 +235,7 @@ function pad(i) {
 const portraitFight=matchMedia('(max-aspect-ratio: 9/10)');
 function duelBanner() {
   const sides=ids.map(id=>`<div class="vitals">
-    <div class="identity"><img alt="" src="assets/p${id}.webp">
+    <div class="identity"><img alt="" src="assets/${heroes[id].portrait}.webp">
       <div><b>${heroes[id].name}</b><small>${heroes[id].special}</small></div>
     </div>
     <div class="meters">
@@ -289,13 +301,13 @@ function nextOpponent() {
     if (run.wins>0 && run.order.at(-1)===ids[1]) run.order.reverse();
   }
   ids=[ids[0],run.order.pop()];
-  arena=(5+run.wins)%arenas.length;
+  arena=(arenaIndex('garden')+run.wins)%arenas.length;
   launch();
 }
 async function launch() {
-  change('loading',`<div class="loadingText">${emblem}<h2>${arenas[arena]}</h2><p>Подготовка арены…</p></div>`,'a'+arena);
+  change('loading',`<div class="loadingText">${emblem}<h2>${arenas[arena].name}</h2><p>Подготовка арены…</p></div>`,arenas[arena].art);
   const token=loadToken;
-  const sprites=['a'+arena,...ids.map(id=>'f'+id),...ids.map(id=>'p'+id)].map(loadArt);
+  const sprites=[arenas[arena].art,...ids.map(id=>heroes[id].sheet),...ids.map(id=>heroes[id].portrait)].map(loadArt);
   try {
     await Promise.all(sprites.map(img=>img.decode()));
   } catch {
@@ -310,7 +322,7 @@ async function launch() {
   match=new Match(mode,ids,arena,save.level,sound,mode==='survival'?run:null);
   change('fight',`<div class="battleTools">${roundBtn('pause','Пауза','pause')}</div>${duelBanner()}
     ${mode==='training'?'<div class="lesson"></div>':''}
-    <div id="pads" class="${mode==='versus'?'double':''}">${pad(0)}${mode==='versus'?pad(1):''}</div>`,'a'+arena);
+    <div id="pads" class="${mode==='versus'?'double':''}">${pad(0)}${mode==='versus'?pad(1):''}</div>`,arenas[arena].art);
   drawFight();
   if (document.hidden) pause();
 }
@@ -320,8 +332,8 @@ function results() {
   const title=mode==='versus'?'Победа игрока '+(match.winner+1):win?'Победа':'Поражение';
   if (story && win) {
     if (chapterIndex===save.chapter) delete save.resume;
-    save.chapter=Math.max(save.chapter,Math.min(chapterIndex+1,4));
-    if (chapterIndex===4) save.choiceReady=true;
+    save.chapter=Math.max(save.chapter,Math.min(chapterIndex+1,chapters.length-1));
+    if (chapterIndex===chapters.length-1) save.choiceReady=true;
     persist();
   }
   const rows=[['hits','Попадания'],['best','Лучшая серия'],['parries','Парирования'],['specials','Спецприёмы']];
@@ -343,7 +355,7 @@ function results() {
     return;
   }
   panel('result',title,`${summary}
-    ${story && win?btn('after',chapterIndex===4?'Финал':'Следующая глава',true):btn('retry','Реванш',true)}
+    ${story && win?btn('after',chapterIndex===chapters.length-1?'Финал':'Следующая глава',true):btn('retry','Реванш',true)}
     ${story ? btn('campaign','К главам'):btn('select','Выбрать бойцов')}${btn('home','Главное меню')}`,false);
 }
 function dismiss() {
@@ -392,7 +404,7 @@ function activate(command) {
     case 'next': nextScene(); break;
     case 'previous': if (sceneLine>0 && ending!==-2) {sceneLine--;scene();} break;
     case 'after':
-      if (chapterIndex===4) finalChoice();
+      if (chapterIndex===chapters.length-1) finalChoice();
       else startChapter(chapterIndex+1);
       break;
     case 'final':
@@ -423,7 +435,7 @@ function activate(command) {
     case 'survival':
     case 'training':
       mode=action;
-      ids=[0,mode==='training' ? 3:5];
+      ids=[heroIndex('reina'),heroIndex(mode==='training' ? 'ion':'nox')];
       selecting=0;
       arena=0;
       select();

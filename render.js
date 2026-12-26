@@ -14,14 +14,14 @@ function loadArt(name) {
 const ready=image=>image.complete && image.naturalWidth>0;
 const TAU=2*Math.PI;
 const floorY=617;
-const hands=[
-  [[104,70],[108,75],[112,75],[108,48],[55,45],[132,59],[135,119],[108,20],[86,32],[89,133],[127,90],[100,80],[48,104],[83,140],[44,84],[35,58]],
-  [[102,68],[106,74],[111,77],[110,49],[54,39],[134,57],[137,119],[115,23],[86,33],[87,135],[130,91],[96,78],[38,92],[84,138],[40,86],[34,58]],
-  [[103,67],[108,72],[112,70],[110,45],[55,36],[133,52],[136,114],[113,22],[88,25],[87,134],[128,82],[100,80],[53,93],[83,136],[46,80],[33,46]],
-  [[108,65],[110,70],[122,71],[118,45],[59,40],[137,54],[134,116],[119,20],[91,28],[93,136],[131,87],[106,80],[52,90],[86,136],[49,86],[37,58]],
-  [[106,65],[113,68],[119,68],[117,47],[54,40],[133,52],[140,115],[117,19],[88,23],[94,136],[134,83],[101,78],[50,94],[85,136],[48,86],[37,57]],
-  [[107,65],[108,71],[116,72],[114,44],[55,40],[136,56],[137,116],[115,20],[88,22],[92,135],[131,84],[97,78],[53,91],[88,136],[48,86],[36,50]]
-];
+const hands={
+  reina:[[104,70],[108,75],[112,75],[108,48],[55,45],[132,59],[135,119],[108,20],[86,32],[89,133],[127,90],[100,80],[48,104],[83,140],[44,84],[35,58]],
+  tai:[[102,68],[106,74],[111,77],[110,49],[54,39],[134,57],[137,119],[115,23],[86,33],[87,135],[130,91],[96,78],[38,92],[84,138],[40,86],[34,58]],
+  vespa:[[103,67],[108,72],[112,70],[110,45],[55,36],[133,52],[136,114],[113,22],[88,25],[87,134],[128,82],[100,80],[53,93],[83,136],[46,80],[33,46]],
+  ion:[[108,65],[110,70],[122,71],[118,45],[59,40],[137,54],[134,116],[119,20],[91,28],[93,136],[131,87],[106,80],[52,90],[86,136],[49,86],[37,58]],
+  orren:[[106,65],[113,68],[119,68],[117,47],[54,40],[133,52],[140,115],[117,19],[88,23],[94,136],[134,83],[101,78],[50,94],[85,136],[48,86],[37,57]],
+  nox:[[107,65],[108,71],[116,72],[114,44],[55,40],[136,56],[137,116],[115,20],[88,22],[92,135],[131,84],[97,78],[53,91],[88,136],[48,86],[36,50]]
+};
 function pose(p,t) {
   const n=p.time;
   switch (p.action) {
@@ -40,8 +40,8 @@ function pose(p,t) {
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
       if (n<.31) return [15,-2.3];
-      if (p.id===4) return [9,0];
-      if ([0,2].includes(p.id)) return [10,-.2];
+      if (p.hero.ability==='quake') return [9,0];
+      if (['lunge','warp'].includes(p.hero.ability)) return [10,-.2];
       return [14,-2.3];
     default: return [0,-.79+.055*Math.sin(t*3+p.side)];
   }
@@ -62,7 +62,7 @@ function glow(x,y,r,color) {
   ctx.fillRect(x-r,y-r,2*r,2*r);
 }
 function blade(p,frame,angle,color) {
-  const [x,y]=hands[p.id][frame];
+  const [x,y]=hands[p.hero.id][frame];
   ctx.save();
   ctx.translate(x-75,y-148);
   ctx.rotate(angle);
@@ -91,7 +91,7 @@ function blade(p,frame,angle,color) {
 }
 function fighterArt(p,t,mirror) {
   const color=mirror ? '#ff6845':p.hero.color;
-  const sheet=art['f'+p.id];
+  const sheet=art[p.hero.sheet];
   const [frame,angle]=pose(p,t);
   ctx.save();
   ctx.translate(p.x,floorY);
@@ -139,7 +139,7 @@ function fighterArt(p,t,mirror) {
   blade(p,frame,angle,color);
   if (attack?.breaker && p.time<attack.wind) {
     const flash=p.time>=attack.wind-warningTime;
-    const [x,y]=hands[p.id][frame];
+    const [x,y]=hands[p.hero.id][frame];
     ctx.translate(x-75,y-148);
     const precise=p.time>=attack.wind-parryWindow;
     glow(0,0,precise?42:flash?66:27,precise?'#fff397':'#ff772d');
@@ -231,8 +231,8 @@ function particles(effect) {
   ctx.restore();
 }
 function weather(stage,t) {
-  const rain=stage===0;
-  if (stage===4) {
+  const rain=stage==='roofs';
+  if (stage==='dock') {
     const beacon=.45+.3*Math.sin(t*3);
     ctx.globalAlpha=beacon;
     for (let i=0;i<6;i++) glow(40+240*i,586,32,'#87ecff');
@@ -240,16 +240,16 @@ function weather(stage,t) {
     return;
   }
   for (let i=0;i<95;i++) {
-    const x=(i*1973+(stage===2 ? 33:77)*t)%1280;
-    const y=((i*337+(rain ? 860:stage===2 ? 42:-68)*t)%720+720)%720;
+    const x=(i*1973+(stage==='archive' ? 33:77)*t)%1280;
+    const y=((i*337+(rain ? 860:stage==='archive' ? 42:-68)*t)%720+720)%720;
     if (rain) line(x,y,x-3,y+18,1,'#c4e6ff59');
-    else if (stage===5) {
+    else if (stage==='garden') {
       ctx.fillStyle=i%2 ? '#ff94cec2':'#ffd1e5ba';
       ctx.beginPath();
       ctx.ellipse(x+30*Math.sin(i+t),720-y,2,5,i+t*1.5,0,TAU);
       ctx.fill();
     } else {
-      ctx.fillStyle=stage===2 ? '#dffaff99':'#ffad54cb';
+      ctx.fillStyle=stage==='archive' ? '#dffaff99':'#ffad54cb';
       ctx.fillRect(x,y,1+i%3,1+i%3);
     }
   }
@@ -280,7 +280,7 @@ function powerBanner(p) {
   ctx.clip();
   ctx.fillStyle='#07101ef2';
   ctx.fillRect(0,0,500,84);
-  const portrait=art['p'+p.id];
+  const portrait=art[p.hero.portrait];
   ctx.drawImage(portrait,0,104,500,250,0,0,189,91);
   const fade=ctx.createLinearGradient(100,0,204,0);
   fade.addColorStop(0,'#07101e00');
@@ -300,7 +300,7 @@ function dashSegments(p) {
 function drawMeters(match,p,i,digits) {
   const color=i ? '#ff754c':'#40eaff';
   const align=i ? 'right':'left';
-  const portrait=art['p'+p.id];
+  const portrait=art[p.hero.portrait];
   ctx.save();
   if (i) {
     ctx.translate(1280,0);
@@ -387,15 +387,15 @@ function drawMatch(match,shake,portrait=false) {
   ctx.translate(match.focus,floorY);
   ctx.scale(match.zoom,match.zoom);
   ctx.translate(-match.focus,-floorY);
-  const bg=art['a'+match.arena];
+  const bg=art[arenas[match.arena].art];
   const dx=(match.focus-640)*.21;
   ctx.drawImage(bg,-457-dx,-8,2194,736);
   const charging=match.f.some(p=>p.action==='special' && p.time<moves.special.wind);
   ctx.fillStyle=charging?'#04071294':'#04071238';
   ctx.fillRect(-10,-10,1300,740);
-  weather(match.arena,match.clock);
+  weather(arenas[match.arena].id,match.clock);
   for (const p of match.f) {
-    if (p.id===4 && p.action==='special' && !p.struck)
+    if (p.hero.ability==='quake' && p.action==='special' && !p.struck)
       frostLine(p.x,clamp(p.time/moves.special.wind,0,1));
   }
   for (const p of match.f) fighterArt(p,match.clock,p.side && match.ids[0]===match.ids[1]);
