@@ -10,9 +10,10 @@ const moves = {
   special:{ wind:.35, end:.81, range:300, damage:24, push:410 },
   bolt:   { damage:8, push:70, speed:830, radius:54 }
 };
-const specialTimings={thunder:thunderSpec,geyser:geyserSpec,aegis:aegisSpec,fans:fansSpec,ridge:ridgeSpec};
+const specialTimings={thunder:thunderSpec,geyser:geyserSpec,aegis:aegisSpec,fans:fansSpec,ridge:ridgeSpec,
+  dive:diveSpec,phantom:phantomSpec};
 const windSounds={quake:'iceWind',thunder:'thunderWind',crescent:'windCast',geyser:'geyserWind',aegis:'aegisWind',
-  fans:'fanWind',ridge:'ridgeWind'};
+  fans:'fanWind',ridge:'ridgeWind',dive:'diveLift',phantom:'phantomStep'};
 const fanFinish={...fansSpec,wind:fansSpec.second,range:fansSpec.finishRange,damage:fansSpec.finishDamage,
   push:490,launch:240,stun:.24};
 const fanStart=.1,fanSpeed=fansSpec.advance/(fansSpec.wind-fanStart);
@@ -25,6 +26,10 @@ function ridgeArrival(p,r) {
   const gap=(p.x-r.x)*r.dir;
   if (gap < -ridgeSpec.radius || gap>Math.abs(r.end-r.x)+ridgeSpec.radius) return Infinity;
   return Math.max(0,gap-ridgeSpec.radius)/ridgeSpec.speed;
+}
+function inPhantomReach(p,ghost) {
+  const ahead=(p.x-ghost.x)*ghost.dir;
+  return ahead>=0 && ahead<=phantomSpec.range && p.y<=phantomSpec.height;
 }
 // A gold cue invites a new block now. The player must be free to act and
 // past the repeated-block penalty, even if the wave is already in reach.
@@ -50,7 +55,8 @@ function fighter(id,side) {
     id, side, hero:heroes[id], x:side ? 940:340, y:0, dir:side ? -1:1, vx:0, vy:0,
     hp:100, trailHp:100, energy:40, action:'idle', time:0, cooldown:0, combo:0, comboTime:0,
     stun:0, buffer:'', bufferTime:0, chain:0, chainTime:0, flash:0, shield:0, geyserX:null, caught:false,
-    think:0, intent:{}, invincible:0, heading:0, label:'', labelTime:0, lastBlock:0, fanPhase:0, ridge:null
+    think:0, intent:{}, invincible:0, heading:0, label:'', labelTime:0, lastBlock:0, fanPhase:0, ridge:null,
+    dive:null, phantomX:null, phantom:null
   };
 }
 class Match {
@@ -77,7 +83,8 @@ class Match {
     }
     // A draw replays the trial. Only actions in the winning round count.
     if (!this.stats || this.mode==='storm') {
-      this.stats=this.ids.map(()=>({hits:0, best:0, parries:0, specials:0, catches:0, geysers:0, fans:0, ridges:0}));
+      this.stats=this.ids.map(()=>({hits:0, best:0, parries:0, specials:0, catches:0, geysers:0,
+        fans:0, ridges:0, dives:0, phantoms:0}));
     }
     this.freeze=0;
     this.shake=0;
@@ -112,6 +119,8 @@ class Match {
       p.geyserX=null;
       p.caught=false;
       p.fanPhase=0;
+      p.dive=null;
+      p.phantomX=null;
     }
     p.action=action;
     p.time=0;
@@ -195,9 +204,9 @@ class Match {
       if (o.beacon || o.action==='special' || Math.abs(p.x-target)<4) return {};
       return p.x>target ? {left:true} : {right:true};
     }
-    if (this.goal==='power' && ['crescent','fans','ridge'].includes(o.hero.ability)) {
-      if (o.crescent || o.ridge || o.action==='special') return {};
-      const gap=o.hero.ability==='fans' ? 400:560;
+    if (this.goal==='power' && ['crescent','fans','ridge','dive','phantom'].includes(o.hero.ability)) {
+      if (o.crescent || o.ridge || o.phantom || o.action==='special') return {};
+      const gap=['fans','phantom'].includes(o.hero.ability) ? 400:560;
       const target=clamp(o.x+Math.sign(p.x-o.x)*gap,70,1210);
       if (Math.abs(p.x-target)<4) return {};
       return p.x>target ? {left:true}:{right:true};
@@ -215,6 +224,7 @@ class Match {
     // A cast that places a marker or launches a projectile has no direct hit.
     // Use the actual hazard's clock and position once it exists.
     const guard=aegisSpec.guard;
+    if (o.phantom && phantomSpec.delay-o.phantom.elapsed<=guard && inPhantomReach(p,o.phantom)) return true;
     if (ridgeArrival(p,o.ridge)<=guard && p.y<=ridgeSpec.height) return true;
     if (o.beacon && Math.abs(p.x-o.beacon.x)<=beaconSpec.radius && p.y<=beaconSpec.height &&
         beaconSpec.delay-o.beacon.elapsed<=guard) return true;
@@ -249,16 +259,26 @@ class Match {
     const move=dir=>dir===1 ? 'right':'left';
     const intent={};
     const placing=p.hero.ability==='beacon';
-    const geyser=o.geyserX!=null && !o.struck;
-    if (geyser && Math.abs(p.x-o.geyserX)>geyserSpec.radius) {
+    const mark=o.dive?.x??o.geyserX;
+    const zone=o.dive ? diveSpec:geyserSpec;
+    const marked=mark!=null && !o.struck;
+    if (marked && Math.abs(p.x-mark)>zone.radius) {
       // Keep the safe position until the mark bursts or the cast is interrupted.
-      p.think=Math.min(p.think,geyserSpec.wind-o.time);
+      p.think=Math.min(p.think,zone.wind-o.time);
+      p.intent=intent;
+      return intent;
+    }
+    if (o.phantom && (p.x-o.phantom.x)*o.phantom.dir>phantomSpec.range) {
+      // Don't chase the retreating swordsman into the visible clone's reach.
+      p.think=Math.min(p.think,phantomSpec.delay-o.phantom.elapsed);
       p.intent=intent;
       return intent;
     }
     const specialChance=p.hero.ability==='thunder' && o.action==='block' ? .85 :
       p.hero.ability==='aegis' ? (d<=aegisSpec.range && !attackFor(o) && !o.beacon &&
-        !o.crescent && !o.ridge && !this.bolts.length ? .16:0) :
+        !o.crescent && !o.ridge && !o.phantom && !this.bolts.length ? .16:0) :
+      p.hero.ability==='dive' ? (d>250 && d<=diveSpec.reach ? .7:.19) :
+      p.hero.ability==='phantom' ? (d<=420 ? .67:.32) :
       p.hero.ability==='fans' ? (d>220 && o.action!=='block' ? .72:.2) :
       p.hero.ability==='ridge' ? (d>300 ? .68:.17) :
       p.hero.ability==='geyser' ? (d>300 ? .68:.14) :
@@ -282,11 +302,15 @@ class Match {
       if (level===2 && o.fanPhase && d<=moves.light.range && fanFinish.wind-o.time>moves.light.wind+p.stun)
         intent.light=true;
       else intent.block=true;
-    } else if (geyser && random()<[.2,.5,.8][level]) {
+    } else if (o.phantom && inPhantomReach(p,o.phantom) && random()<[.19,.51,.79][level]) {
+      const time=phantomSpec.delay-o.phantom.elapsed;
+      if (time>.19 && level>0) intent.jump=true;
+      else intent.block=true;
+    } else if (marked && random()<[.2,.5,.8][level]) {
       // Head for the nearest open edge, or guard if there is no time to run.
-      const x=o.geyserX,r=geyserSpec.radius;
+      const x=mark,r=zone.radius;
       const dir=x-r<=70 ? 1:x+r>=1210 ? -1:Math.sign(p.x-x)||-p.dir;
-      if ((x+dir*r-p.x)*dir<p.hero.speed*(geyserSpec.wind-o.time)) intent[move(dir)]=true;
+      if ((x+dir*r-p.x)*dir<p.hero.speed*(zone.wind-o.time)) intent[move(dir)]=true;
       else intent.block=true;
     } else if (aegisOpen(o) && d<=aegisSpec.boostRange && random()<[.15,.48,.8][level]) {
       intent.block=true;
@@ -301,7 +325,7 @@ class Match {
     } else if (d<290 && moves[o.action] && !aegisOpen(o) && random()<[.15,.48,.78][level]) {
       if (o.action==='heavy' && level>0) intent.jump=true;
       else intent.block=true;
-    } else if (p.energy>=60 && !p.crescent && !p.ridge && d<p.hero.aiRange &&
+    } else if (p.energy>=60 && !p.crescent && !p.ridge && !p.phantom && d<p.hero.aiRange &&
         (!placing || d>=beaconSpec.reach-beaconSpec.radius) && random()<specialChance) {
       intent.special=true;
     } else if (d>204) {
@@ -327,9 +351,9 @@ class Match {
       return;
     }
     const blocking=o.action==='block' && !unblockable;
-    const detached=attack===moves.bolt || attack===beaconSpec || attack===crescentSpec ||
-      attack===geyserSpec || attack===ridgeSpec;
-    const contact=attack===crescentSpec || attack===geyserSpec || attack===ridgeSpec ? o.x : (p.x+o.x)/2;
+    const remote=attack===crescentSpec || attack===geyserSpec || attack===ridgeSpec || attack===phantomSpec;
+    const detached=attack===moves.bolt || attack===beaconSpec || remote;
+    const contact=remote ? o.x : (p.x+o.x)/2;
     if (blocking && o.time<parryWindow) {
       this.say(o,'ПАРИРОВАНИЕ');
       this.stats[o.side].parries++;
@@ -359,8 +383,9 @@ class Match {
       this.say(o,'БЛОК');
       o.energy=Math.min(100,o.energy+6);
       o.shield=.16;
-      o.vx=-o.dir*155;
-      this.effect('sparks',o,'#88dbff',o.x+o.dir*72);
+      const incoming=attack===phantomSpec ? p.phantom.dir:-o.dir;
+      o.vx=incoming*155;
+      this.effect('sparks',o,'#88dbff',o.x-incoming*72);
       this.sound('block');
       return;
     }
@@ -383,14 +408,14 @@ class Match {
     o.energy=Math.min(100,o.energy+damage*.9);
     if (p.action!=='special' && !detached) p.energy=Math.min(100,p.energy+14);
     const direction=attack===crescentSpec ? p.crescent.dir :
-      attack===ridgeSpec ? p.ridge.dir : Math.sign(o.x-p.x)||p.dir;
+      attack===ridgeSpec ? p.ridge.dir : attack===phantomSpec ? p.phantom.dir : Math.sign(o.x-p.x)||p.dir;
     o.vx=direction*attack.push;
     o.vy=attack.launch||0;
     o.stun=blocking ? .63:attack.stun||.24;
     o.flash=.14;
     this.set(o,'hurt');
     // Simultaneous projectiles end both chains after both hits are scored.
-    if (attack!==crescentSpec && attack!==ridgeSpec) o.chain=0;
+    if (attack!==crescentSpec && attack!==ridgeSpec && attack!==phantomSpec) o.chain=0;
     o.comboTime=0;
     p.chain++;
     p.chainTime=.84;
@@ -399,6 +424,8 @@ class Match {
     if (attack===geyserSpec) stats.geysers++;
     if (attack===fansSpec || attack===fanFinish) stats.fans++;
     if (attack===ridgeSpec) stats.ridges++;
+    if (attack===diveSpec) stats.dives++;
+    if (attack===phantomSpec) stats.phantoms++;
     stats.best=Math.max(stats.best,p.chain);
     if (p.side===0) {
       if (detached || p.action==='special') this.complete('power');
@@ -420,6 +447,12 @@ class Match {
     const strike={...moves.special};
     const plan={};
     switch (p.hero.ability) {
+      case 'dive':
+        plan.diveX=p.dive.x;
+        if (Math.abs(o.x-p.dive.x)<=diveSpec.radius && o.y<=diveSpec.height) plan.hit=diveSpec;
+        return plan;
+      case 'phantom':
+        return {phantomX:p.phantomX};
       case 'fans':
         plan.fanPhase=p.fanPhase+1;
         if (inFanReach(p,o)) plan.hit=attackFor(p);
@@ -491,7 +524,17 @@ class Match {
     return plan;
   }
   cast(p,plan) {
-    if (plan.fanPhase) {
+    if (plan.diveX!=null) {
+      p.dive=null;
+      p.y=p.vy=0;
+      this.effect('diveLand',p,p.hero.color,plan.diveX,0);
+      this.sound('diveLand');
+    } else if (plan.phantomX!=null) {
+      p.phantom={x:plan.phantomX,dir:p.dir,elapsed:0,placed:this.clock};
+      p.phantomX=null;
+      this.effect('phantomSplit',p,p.hero.color,plan.phantomX,100);
+      this.sound('phantomSplit');
+    } else if (plan.fanPhase) {
       p.fanPhase=plan.fanPhase;
       const name=p.fanPhase===1 ? 'fanOpen':'fanFinish';
       this.effect(name,p);
@@ -533,6 +576,26 @@ class Match {
     p.x=plan.x??p.x;
     p.dir=plan.dir??p.dir;
     if (plan.ring) this.effect('ring',p);
+  }
+  advancePhantoms(dt) {
+    if (!this.f[0].phantom && !this.f[1].phantom) return;
+    const interrupted=[];
+    for (const owner of this.f) {
+      const ghost=owner.phantom;
+      if (!ghost || ghost.placed===this.clock) continue;
+      ghost.elapsed+=dt;
+      if (ghost.elapsed+1e-9<phantomSpec.delay) continue;
+      const target=this.f[1-owner.side];
+      this.effect('phantomStrike',owner,owner.hero.color,ghost.x,100,ghost.dir);
+      this.sound('phantomStrike');
+      if (inPhantomReach(target,ghost)) {
+        const hp=target.hp;
+        this.hit(owner,target,phantomSpec);
+        if (target.hp<hp) interrupted.push(target);
+      }
+      owner.phantom=null;
+    }
+    for (const victim of interrupted) victim.chain=0;
   }
   advanceRidges(dt) {
     if (!this.f[0].ridge && !this.f[1].ridge) return;
@@ -618,7 +681,9 @@ class Match {
       p.energy-=60;
       this.say(p,p.hero.special.toUpperCase());
       this.sound(windSounds[p.hero.ability] || 'charge');
-      this.effect('charge',p);
+      if (p.hero.ability==='dive') this.effect('diveLift',p,p.hero.color,p.x,p.y);
+      else if (p.hero.ability==='phantom') this.effect('phantomStep',p,p.hero.color,p.x,100);
+      else this.effect('charge',p);
     } else {
       if (p.y>0) key='air';
       else if (key==='heavy' && p.comboTime>0 && p.combo===1) {
@@ -636,8 +701,35 @@ class Match {
     if (p.side && key==='heavy' && this.goal==='parry') p.parryAttempt={timedBlock:false};
     this.set(p,key);
     if (key==='special' && p.hero.ability==='geyser') p.geyserX=targetX;
+    if (key==='special' && p.hero.ability==='dive') {
+      const reach=clamp(targetX-p.x,-diveSpec.reach,diveSpec.reach);
+      p.dive={start:p.x,x:p.x+reach,base:p.y,travel:Math.max(0,Math.abs(reach)-lungeGap),
+        progress:0,turned:false};
+      p.vx=p.vy=0;
+    }
+    if (key==='special' && p.hero.ability==='phantom') {
+      p.phantomX=p.x;
+      p.vx=0;
+    }
     // A midair cast begins the descent during windup, before the fist hits the floor.
     if (key==='special' && p.hero.ability==='ridge') p.vy=Math.min(0,p.vy);
+  }
+  fly(p) {
+    const d=p.dive;
+    const {apex,peak,wind}=diveSpec;
+    const rise=Math.min(1,p.time/apex);
+    const fall=clamp((p.time-apex)/(wind-apex),0,1);
+    // Commit to the point at takeoff. Move by the change in progress so
+    // two divers meeting in the air cannot teleport through each other.
+    const progress=.22*rise+.78*fall*fall;
+    p.x+=p.dir*d.travel*(progress-d.progress);
+    d.progress=progress;
+    p.y=peak-(peak-d.base)*(1-rise)**2-peak*fall*fall;
+    if (!d.turned && p.time>=apex) {
+      d.turned=true;
+      this.effect('diveTurn',p);
+      this.sound('diveTurn');
+    }
   }
   control(p,o,input,dt,targetX=o.x) {
     for (const field of ['cooldown','stun','flash','shield','comboTime','chainTime','invincible','labelTime','bufferTime','lastBlock']) {
@@ -649,8 +741,11 @@ class Match {
     p.time+=dt;
     p.x+=p.vx*dt;
     p.vx*=Math.exp(-6*dt);
-    p.y=Math.max(0,p.y+p.vy*dt);
-    p.vy=p.y>0 ? p.vy-2090*dt:0;
+    if (p.dive) this.fly(p);
+    else {
+      p.y=Math.max(0,p.y+p.vy*dt);
+      p.vy=p.y>0 ? p.vy-2090*dt:0;
+    }
     const direction=Number(!!input.right)-Number(!!input.left);
     p.retreating=direction*p.dir<0;
     const pressed=['special','heavy','light','dash','jump'].find(key=>input[key]);
@@ -665,6 +760,10 @@ class Match {
     }
     const attack=attackFor(p);
     if (attack) {
+      if (p.phantomX!=null) {
+        const u=Math.min(1,p.time/phantomSpec.wind);
+        p.x=clamp(p.phantomX-p.dir*phantomSpec.retreat*u*u*(3-2*u),70,1210);
+      }
       if (attack===fansSpec && p.time>fanStart && p.time<=fansSpec.wind+1e-9) {
         const gap=(targetX-p.x)*p.dir;
         p.x+=p.dir*clamp(gap-lungeGap,0,dt*fanSpeed);
@@ -693,9 +792,10 @@ class Match {
       this.set(p,'jump');
       this.sound('jump');
     } else if (['light','heavy','special'].includes(key)) {
-      if (key==='special' && (p.crescent || p.ridge || p.energy<60)) {
+      if (key==='special' && (p.crescent || p.ridge || p.phantom || p.energy<60)) {
         if (p.action!=='idle') this.set(p,'idle');
-        this.say(p,p.crescent ? 'СЕРП В ПОЛЁТЕ':p.ridge ? 'ВАЛ УЖЕ ИДЁТ':'НУЖНО 60 ЭН.');
+        this.say(p,p.crescent ? 'СЕРП В ПОЛЁТЕ':p.ridge ? 'ВАЛ УЖЕ ИДЁТ':
+          p.phantom ? 'ДВОЙНИК УЖЕ В БОЮ':'НУЖНО 60 ЭН.');
       } else this.startAttack(p,key,targetX);
     } else if (input.block && !p.y) {
       if (p.action!=='block') {
@@ -779,6 +879,15 @@ class Match {
     left.x=clamp(left.x,70,1210);
     right.x=clamp(right.x,70,1210);
     if (right.x-left.x<100 && Math.abs(left.y-right.y)<155) {
+      // The landing must not shove a retreating opponent back into the mark.
+      if (left.dive && !right.dive && right.x>=170) {
+        left.x=right.x-100;
+        return;
+      }
+      if (right.dive && !left.dive && left.x<=1110) {
+        right.x=left.x+100;
+        return;
+      }
       const mid=clamp((right.x+left.x)/2,120,1160);
       left.x=mid-50;
       right.x=mid+50;
@@ -838,6 +947,7 @@ class Match {
     });
     this.advanceCrescents(dt);
     this.advanceRidges(dt);
+    this.advancePhantoms(dt);
     this.advanceBeacons(dt);
     if (this.practice) {
       // A hit or parry already settled the attempt. Count a whiff or interruption once.
@@ -857,6 +967,7 @@ class Match {
       this.f.forEach(p=>{
         p.crescent=null;
         p.ridge=null;
+        p.phantom=null;
         p.beacon=null;
         p.y=0;
         this.set(p,this.winner===p.side ? 'win':'down');

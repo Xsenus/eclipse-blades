@@ -120,6 +120,35 @@ function sound(name) {
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
       break;
+    case 'diveLift':
+      tone('noise',340,3410,.37,.38,0,0,.075);
+      tone('triangle',104,652,.295,.18);
+      break;
+    case 'diveTurn':
+      tone('sine',1460,812,.22,.14,0,0,.009);
+      tone('noise',7300,690,.29,.39,.01,0,.095);
+      break;
+    case 'diveLand':
+      tone('triangle',196,46,.37,.27);
+      tone('noise',2030,190,.36,.35);
+      tone('sine',848,390,.12,.12,.028);
+      break;
+    case 'phantomStep':
+      tone('noise',1800,552,.21,.32,0,-.38);
+      tone('sine',426,268,.24,.135);
+      break;
+    case 'phantomSplit':
+      for(const sign of [-1,1]) {
+        tone('sine',660+sign*10,1150+sign*91,.36,.118,0,sign*.58,.053);
+        tone('triangle',1170,1280,.16,.09,.085,sign*.35);
+      }
+      break;
+    case 'phantomStrike':
+      tone('noise',6270,430,.27,.38,0,0,.016);
+      tone('triangle',860,87,.19,.19);
+      tone('sine',1770,880,.27,.09,.05,-.43);
+      tone('sine',1770,730,.22,.06,.13,.47);
+      break;
     case 'fanWind':
       // The latch clicks twice before the paper ribs unfold.
       tone('noise',820,4500,.27,.28,0,0,.105);

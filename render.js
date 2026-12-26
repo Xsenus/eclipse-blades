@@ -40,6 +40,9 @@ const ready=image=>image.complete && image.naturalWidth>0;
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  astra:[[100,76],[105,79],[121,77],[109,52],[74,49],[129,61],[133,120],[104,26],[79,23],[90,141],[130,86],[96,82],[64,98],[91,140],[121,55],[28,59]],
+  echo:[[109,77],[109,78],[124,78],[112,52],[73,51],[131,63],[131,122],[105,27],[82,24],[94,142],[131,82],[102,84],[59,99],[99,139],[123,54],[29,62]],
+
   rin:[[108,78],[109,82],[125,80],[112,59],[75,53],[125,66],[130,125],[111,30],[81,28],[96,142],[130,90],[103,86],[66,101],[92,141],[120,59],[44,66]],
   golem:[[104,74],[107,74],[130,70],[114,47],[65,42],[134,59],[134,137],[112,18],[70,14],[82,140],[137,81],[102,78],[54,93],[85,139],[121,51],[23,63]],
   neri:[[106,75],[112,76],[128,73],[114,52],[76,44],[130,59],[132,118],[109,24],[83,23],[96,141],[133,83],[104,81],[62,97],[94,141],[130,52],[36,56]],
@@ -71,6 +74,18 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if(p.hero.ability==='dive'){
+        if(n<.10) return [9,-.25];
+        if(n<diveSpec.apex) return [2,-1.18];
+        if(n<.45) return [8,-.93+(n-diveSpec.apex)*10];
+        if(n<diveSpec.wind) return [10,.45];
+        return n<.87?[6,.16]:[1,-.53];
+      }
+      if(p.hero.ability==='phantom'){
+        if(n<.13) return [3,-1.25];
+        if(n<phantomSpec.wind) return [14,-.25];
+        return n<.44?[4,-2.18]:[1,-.54];
+      }
       if (p.hero.ability==='fans') {
         if(n<.10) return [4,-2.08];
         if(n<.235) return [10,-1.2];
@@ -353,7 +368,134 @@ function sunWave(u,color,type) {
     ctx.lineWidth=f===1?5:2;ctx.strokeStyle=f===1?color:'#fffadb';ctx.stroke();
   }
 }
-// Angle is relative to the grip stored with each of Rin's poses.
+function skyBlade(ability,color) {
+  const lance=ability==='dive';
+  if (lance) {
+    line(-37,0,78,0,6,'#1d2435');
+    line(-37,0,78,0,2.5,'#ffd685');
+    line(-40,0,-30,0,5,color);
+  }
+  const foot=lance?55:12,tip=lance?114:98;
+  ctx.save();
+  ctx.translate(foot,0);
+  ctx.lineJoin='round';
+  const length=tip-foot;
+  ctx.beginPath();
+  ctx.moveTo(-5,0);ctx.lineTo(13,-8);ctx.lineTo(6,-17);ctx.lineTo(29,-7);
+  ctx.lineTo(length,0);ctx.lineTo(29,7);ctx.lineTo(6,17);ctx.lineTo(13,8);ctx.closePath();
+  ctx.fillStyle=lance?'#8e591f':'#411565';ctx.fill();
+  ctx.strokeStyle='#110e1e';ctx.lineWidth=5;ctx.stroke();
+  ctx.strokeStyle=color;ctx.lineWidth=2.1;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(6,0);ctx.lineTo(27,-5);ctx.lineTo(length,0);ctx.closePath();
+  ctx.fillStyle='#fff8e9';ctx.fill();
+  line(7,0,length-3,0,2,color);
+  glow(17,0,22,color+'ab');
+  ctx.restore();
+}
+// The three fins pivot from the harness instead of scaling the character.
+function wingFins(p,color) {
+  const lift=Math.min(1,p.time/.22);
+  const dive=clamp((p.time-diveSpec.apex)/(diveSpec.wind-diveSpec.apex),0,1);
+  ctx.save();
+  ctx.translate(-18,-87);
+  for(let i=0;i<3;i++) {
+    const size=(89-i*11)*(1-.38*dive);
+    ctx.save();
+    ctx.rotate(Math.PI+(.98-i*.54)*lift-.43+dive*.62);
+    ctx.beginPath();
+    ctx.moveTo(0,0);ctx.lineTo(27,-8);ctx.lineTo(size,-10);ctx.lineTo(39,5);
+    ctx.lineTo(12,6);ctx.closePath();
+    ctx.fillStyle=i%2?'#31425c':'#845026';ctx.fill();
+    ctx.lineWidth=2;ctx.strokeStyle='#ffe6a0';ctx.stroke();
+    line(17,0,size-6,-8,3,color);
+    line(34,-4,size,-10,1.6,'#fff');
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function diveMark(p,color) {
+  const {radius,wind,apex}=diveSpec;
+  const progress=clamp(p.time/wind,0,1),r=radius*(1-progress);
+  const turn=p.time>=apex;
+  ctx.save();
+  ctx.translate(p.dive.x,floorY);
+  ctx.fillStyle=color+'47';
+  ctx.strokeStyle=turn?'#fff6b9':color;
+  ctx.lineWidth=4;
+  ctx.beginPath();ctx.ellipse(0,0,radius,19,0,0,TAU);ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.ellipse(0,0,r,r*.22,0,0,TAU);ctx.stroke();
+  for (const sign of [-1,1]) {
+    const x=sign*radius;
+    line(x,4,x,-34,3,color);line(x,-34,x-sign*9,-24,3,'#fff8c9');
+    line(0,-44-r*1.6,sign*16,-60-r*1.6,5,'#fff6bb');
+  }
+  if (turn) {
+    const g=ctx.createLinearGradient(0,0,0,-260);
+    g.addColorStop(0,color+'80');g.addColorStop(1,color+'00');
+    ctx.fillStyle=g;ctx.fillRect(-radius,-260,radius*2,260);
+  }
+  ctx.restore();
+}
+function ghostArt(p,color) {
+  const c=p.phantom;
+  const u=c?clamp(c.elapsed/phantomSpec.delay,0,1):0;
+  const x=c?c.x:p.phantomX,dir=c?c.dir:p.dir;
+  ctx.save();ctx.translate(x,floorY);ctx.scale(dir,1);
+  const reach=phantomSpec.range;
+  line(0,0,reach,0,3,color);
+  line(reach,0,reach,-phantomSpec.height,3,color);
+  for(let i=0;i<4;i++){
+    const v=reach*((u+i)/4);
+    line(v-14,-17,v,-10,3,color);line(v-14,-3,v,-10,3,color);
+  }
+  const frame=c?(u<.72?4:10):1;
+  glow(0,-93,148,color+'83');
+  ctx.globalAlpha=c ? .48+u*.39:.32;
+  ctx.globalCompositeOperation='lighter';
+  ctx.drawImage(art[p.hero.sheet],frame%4*384,Math.floor(frame/4)*384,384,384,-117,-230,234,234);
+  ctx.globalCompositeOperation='source-over';
+  ctx.globalAlpha=1;
+  const ring=37*(1-u)+9;
+  ctx.beginPath();ctx.arc(49,-106,ring,0,TAU);
+  ctx.strokeStyle=u>.62?'#fff5a4':color;ctx.lineWidth=3;ctx.stroke();
+  line(49,-106,80+135*u,-106,5,color);
+  line(49,-106,80+135*u,-106,2,'#fff');
+  ctx.restore();
+}
+function skyBurst(type,u,dir,color) {
+  ctx.scale(dir,1);
+  if (type==='phantomStrike') {
+    const r=phantomSpec.range,h=7+60*(1-u);
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(190,-h*.6);
+    ctx.lineTo(r,0);ctx.lineTo(190,h*.6);ctx.closePath();
+    ctx.fillStyle=color+'9d';ctx.fill();
+    ctx.lineWidth=3;ctx.strokeStyle='#efdfff';ctx.stroke();
+    line(0,0,r,0,8,color);
+    line(30,0,r,0,3,'#fff');
+    glow(167,0,93,color+'be');
+  } else if (type==='diveLand' || type==='diveLift') {
+    const hit=type==='diveLand';
+    ctx.beginPath();
+    ctx.ellipse(0,0,diveSpec.radius*(.4+1.3*u),19+12*u,0,0,TAU);
+    ctx.lineWidth=6*(1-u);ctx.strokeStyle=color;ctx.stroke();
+    for(let i=-8;i<=8;i++) {
+      const end=i*(6+u*14);
+      const y=-(hit?224:115)*(1-.09*Math.abs(i))*Math.sin(Math.PI*(.2+.79*u));
+      line(i*4,0,end,y,i%2?2:4,i%3?color:'#fff4db');
+    }
+    glow(0,-50,145,color+'d3');
+  } else {
+    const turn=type==='diveTurn';
+    const size=turn?90:117;
+    for(let i=0;i<10;i++) {
+      const a=TAU*i/10+u;
+      const x=size*Math.cos(a)*(.55+u),y=size*Math.sin(a)*(.55+u);
+      ctx.beginPath();ctx.moveTo(x,y-16);ctx.lineTo(x+5,y);ctx.lineTo(x,y+15);
+      ctx.lineTo(x-5,y);ctx.closePath();ctx.fillStyle=i%2?color:'#fff9eb';ctx.fill();
+    }
+    if(turn) glow(0,0,97,'#fffbd683');
+  }
+}
 function paperFan(p,color) {
   const attacking=p.action==='special';
   const open=attacking ? .2+.8*clamp(p.time/.22,0,1) :
@@ -483,6 +625,11 @@ function blade(p,frame,angle,color) {
   line(-13,0,14,0,3,'#9ba2ae');
   line(-8,0,5,0,5,'#20252e');
   line(11,-6,11,6,3,'#e9e5d9');
+  if (p.hero.ability==='dive' || p.hero.ability==='phantom') {
+    skyBlade(p.hero.ability,color);
+    ctx.restore();
+    return;
+  }
   if (p.hero.ability==='geyser' || p.hero.ability==='aegis') {
     tideWeapon(p,color);
     ctx.restore();
@@ -559,6 +706,7 @@ function fighterArt(p,t,mirror) {
     ctx.fill();
     ctx.stroke();
   }
+  if (p.dive) wingFins(p,color);
   const flashing=p.flash>0 && p.action==='hurt';
   if (flashing) ctx.filter='brightness(2.8)';
   ctx.drawImage(sheet,frame%4*384,Math.floor(frame/4)*384,384,384,-75,-148,150,150);
@@ -668,7 +816,9 @@ function particles(effect) {
   ctx.save();
   ctx.translate(x,floorY-y);
   ctx.globalAlpha=1-u;
-  if (type==='fanOpen' || type==='fanFinish') {
+  if (type.startsWith('dive') || type.startsWith('phantom')) {
+    skyBurst(type,u,effect.dir,color);
+  } else if (type==='fanOpen' || type==='fanFinish') {
     fanSweep(u,effect.dir,color,type==='fanFinish');
   } else if (type==='ridgeBreak' || type==='ridgeLaunch') {
     rockSpray(u,color,type==='ridgeBreak');
@@ -1281,6 +1431,9 @@ function drawMatch(match,shake,portrait=false) {
   ctx.fillRect(-10,-10,1300,740);
   if (stage.id!=='wharf') weather(stage.id,match.clock,dx);
   for (const p of match.f) {
+    const tint=p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color;
+    if (p.dive) diveMark(p,tint);
+    if (p.phantom || p.phantomX!=null) ghostArt(p,tint);
     if (p.hero.ability==='ridge' && p.action==='special' && !p.struck) {
       const u=clamp(p.time/ridgeSpec.wind,0,1);
       const color=p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color;

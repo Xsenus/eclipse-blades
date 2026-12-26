@@ -11,7 +11,8 @@ const {chromium}=require('playwright');
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
     const events=['geyserWind','geyserBurst','aegisWind','aegisCatch','aegisWave','sunburst',
-      'fanWind','fanOpen','fanFinish','ridgeWind','ridgeLaunch','ridgeBreak'];
+      'fanWind','fanOpen','fanFinish','ridgeWind','ridgeLaunch','ridgeBreak',
+      'diveLift','diveTurn','diveLand','phantomStep','phantomSplit','phantomStrike'];
     const result=await page.evaluate(async names=>{
       const rate=48000;
       const bytes=await (await fetch('assets/battle.mp3')).arrayBuffer();
@@ -87,7 +88,7 @@ const {chromium}=require('playwright');
       const muted=await render([[0,names]],{mute:true});
       const zero=await render([[0,names]],{fx:0});
       const fights=[];
-      for (const [hero,reply] of [['neri',{}],['bast',{}],['bast',{heavy:true}],['rin',{}],['golem',{}]]) {
+      for (const [hero,reply] of [['neri',{}],['bast',{}],['bast',{heavy:true}],['rin',{}],['golem',{}],['astra',{}],['echo',{}]]) {
         const timeline=new Map();
         let tick=0;
         const m=new Match('versus',[heroIndex(hero),0],0,1,name=>{
