@@ -5,6 +5,8 @@ const screenEl=$('#screen'), overlay=$('#overlay'), game=$('#game'), backdrop=$(
 const save={music:54,fx:75,muted:false,shake:true,chapter:0,started:false,finals:[],level:1,records:[0,0,0]};
 const slot='eclipse-v1';
 try { Object.assign(save,JSON.parse(localStorage.getItem(slot))); } catch {}
+const bufferChoices=new Map([[0,'Выкл.'],[120,'Короткий'],[190,'Обычный']]);
+if (!bufferChoices.has(save.attackBuffer)) save.attackBuffer=190;
 // Older eclipse-v1 slots used only chapter numbers. Keep writing both forms.
 function chapterNumber(id,legacy) {
   const index=chapters.findIndex(chapter=>chapter.id===id);
@@ -81,6 +83,7 @@ function clearInput() {
     p.buffer='';
     if (!p.side || match.mode==='versus') p.tempoDown=false;
   }
+  combatPads.forEach(pad=>queueCue(pad,''));
   document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'));
 }
 let portraitTimer,fighterTimer;
@@ -247,7 +250,7 @@ function endDrag(event) {
   padDrag=null;
 }
 tallScreen.addEventListener('change',()=>{
-  if (stick) clearInput();
+  if (view==='fight') clearInput();
   endDrag();
   displayLayout();
 });
@@ -276,7 +279,7 @@ for (const type of ['pointerup','pointercancel','lostpointercapture']) game.addE
 window.addEventListener('blur',()=>endDrag());
 displayLayout();
 function settings() {
-  if (dialog!=='layout') previousDialog=dialog;
+  if (dialog!=='layout' && dialog!=='attackBuffer') previousDialog=dialog;
   panel('settings','Настройки',`<div class="settingsGrid"><div class="preferences">
     ${[['music','Музыка'],['fx','Эффекты']].map(([key,text])=>`<label>${text}<input type="range" data-option="${key}" value="${save[key]}" min="0" max="100"><output>${save[key]}</output></label>`).join('')}
     <label>Звук<input type="checkbox" data-option="muted" ${!save.muted?'checked':''}></label>
@@ -291,7 +294,26 @@ function settings() {
     <label class="gestureOption"><span>Жесты джойстика<small>Вверх — прыжок, резко за край — рывок</small></span>
       <input type="checkbox" data-option="padGestures" ${save.padGestures===true?'checked':''}></label>
     ${btn('layout','Раскладка',false,'controls')}
-    </div></div>${btn('close','Готово',true)}`);
+    </div></div><div class="settingsFooter">
+      <button class="bufferSetting" data-do="attackBuffer">
+        <span>Буфер удара<small>${bufferLabel(save.attackBuffer)}</small></span>${icon('arrow')}
+      </button>
+      ${btn('close','Готово',true)}
+    </div>`);
+}
+function bufferLabel(ms) {
+  return bufferChoices.get(ms)+(ms?' · '+ms+' мс':'');
+}
+function bufferSettings() {
+  panel('attackBuffer','Буфер удара',`
+    <p>Выбери, насколько заранее можно нажать кнопку следующего удара или спецприёма.</p>
+    <div class="bufferChoices" role="group" aria-label="Насколько рано можно нажать">
+      ${[...bufferChoices].map(([ms,label])=>
+        `<button data-do="buffer:${ms}" aria-pressed="${ms===save.attackBuffer}">
+          ${label}<small>${ms?ms+' мс':'Без очереди'}</small>
+        </button>`).join('')}
+    </div>
+    <p class="bufferHint">${icon('light')}<span>Бирюзовое кольцо показывает удар в очереди. Нажми блок, чтобы отменить его.</span></p>`);
 }
 function pause() {
   if (view!=='fight' || match.done) return;
@@ -680,8 +702,15 @@ function updateBanner() {
 }
 // Use simulation time for the ring and restrictions, even in 30 FPS mode.
 let combatPads=[];
+function queueCue(pad,queued) {
+  if (pad.queued===queued) return;
+  if (pad.queued) pad.el.querySelector('.'+pad.queued).classList.remove('queued');
+  if (queued) pad.el.querySelector('.'+queued).classList.add('queued');
+  pad.queued=queued;
+}
 function updatePadCues(pad,i) {
   const p=match.f[i];
+  queueCue(pad,attackFor(p) && strikeKeys.includes(p.buffer) ? p.buffer:'');
   const rooted=p.rootTime>0;
   const follow=p.hookTime>moves.light.wind && (p.action==='special' || p.action==='idle' || p.action==='walk');
   if (follow!==pad.follow) {
@@ -764,7 +793,7 @@ async function launch() {
     ${mode==='storm'?`<div class="trialGoal"><span>${icon('star')}${match.trial.goal}</span><p>${match.trial.hint}</p></div>`:''}
     <div id="pads" class="${mode==='versus'?'double':''}">${pad(0)}${mode==='versus'?pad(1):''}</div>`,arenas[arena].art);
   combatPads=Array.from(screenEl.querySelectorAll('.pad'),el=>({
-    el,special:el.querySelector('.special'),charge:0,rooted:false,beat:0
+    el,special:el.querySelector('.special'),charge:0,rooted:false,beat:0,queued:''
   }));
   adjustResolution(0);
   drawFight();
@@ -820,6 +849,7 @@ function results() {
     ${story ? btn('campaign','К главам'):btn('select','Выбрать бойцов')}${btn('home','Главное меню')}`,false);
 }
 function dismiss() {
+  if (dialog==='attackBuffer') return settings();
   if (dialog==='sparring') {
     if (sparDraft.from==='exercises') return exercises();
     if (sparDraft.from==='pause') return pause();
@@ -859,6 +889,14 @@ function activate(command) {
     case 'sound': save.muted=!save.muted; refreshSound(); break;
     case 'controls': controls(); break;
     case 'settings': settings(); break;
+    case 'attackBuffer': bufferSettings(); break;
+    case 'buffer':
+      if (bufferChoices.has(n)) {
+        save.attackBuffer=n;
+        persist();
+        settings();
+      }
+      break;
     case 'layout': editLayout(); break;
     case 'saveLayout': finishLayout(true); break;
     case 'resetLayout':
@@ -995,6 +1033,7 @@ function keyState(side,action,down) {
   // A release and the next press can fall between two simulation ticks.
   // Only release the latch after the last finger or key has let go.
   if (!down && action==='special') match.f[side].tempoDown=false;
+  if (down && inputs[side][action] && strikeKeys.includes(action)) return;
   inputs[side][action]=down;
   if (down && match.intro<=0 && match.outro<=0) taps[side][action]=true;
   const button=$('[data-side="'+side+'"][data-control="'+action+'"]');
@@ -1202,7 +1241,11 @@ function releaseControl([side,...keys],discardTap) {
   // keyState keeps an action held if another finger or a keyboard key owns it.
   for (const action of keys) {
     keyState(side,action,false);
-    if (discardTap && !inputs[side][action]) delete taps[side][action];
+    if (discardTap && !inputs[side][action]) {
+      delete taps[side][action];
+      const p=match.f[side];
+      if (p.buffer===action && strikeKeys.includes(action)) p.buffer='';
+    }
   }
 }
 function release(event) {
@@ -1334,6 +1377,55 @@ function combatFeedback(prime=false) {
     try { navigator.vibrate(duration); } catch {}
   }
 }
+// Only a new press during an attack can queue a follow-up. Keep movement,
+// hitstun and dash timing in Match.control, along with the actual attack cost.
+const strikeKeys=['light','heavy','special'];
+const stepInputs=[null,null];
+function playerControls(side,attack,withTaps) {
+  const held=inputs[side],fresh=withTaps && taps[side];
+  const input=fresh ? {...held,...fresh}:held;
+  if (!attack) return input;
+  const p=match.f[side];
+  const defend=input.block || (!p.rootTime && (input.jump || input.dash));
+  if (defend && strikeKeys.includes(p.buffer)) p.buffer='';
+  if (!input.light && !input.heavy && !input.special) return input;
+
+  const elapsed=attackTime(p,attack);
+  const opening=fresh && !defend && elapsed>=attack.wind && save.attackBuffer>0 &&
+    attack.end-elapsed<=save.attackBuffer/1000+1e-9;
+  // Sustained attacks still repeat on the first free tick. Releasing early
+  // must not leave a fresh 190 ms buffer on every tick the key was held.
+  const repeat=!defend && !p.buffer && elapsed+1/120>=attack.end;
+  const cast=p.action==='special' && (p.hero.ability==='tempo' || p.hammerLatched);
+  // On normal timing Siv can also call the quick cut during a successful reel.
+  const reel=save.attackBuffer===190 && p.harpoon?.hooked && !defend && fresh.light;
+  const out=fresh ? input:{...held};
+  for (const key of strikeKeys) {
+    // Zar reads the second edge himself. Magn needs the entire hold.
+    if ((key==='special' && cast) || (key==='light' && reel)) continue;
+    if (input[key] && !(opening && fresh[key]) && !(repeat && held[key])) out[key]=false;
+  }
+  return out;
+}
+function fightStep() {
+  const paused=match.freeze>0 || match.intro>0 || match.outro>0;
+  const withTaps=!paused && hasTaps();
+  const [a,b]=match.f;
+  const first=attackFor(a),second=mode==='versus' && attackFor(b);
+  if (paused) match.step(1/120,inputs);
+  else {
+    stepInputs[0]=playerControls(0,first,withTaps);
+    stepInputs[1]=mode==='versus' ? playerControls(1,second,withTaps):inputs[1];
+    match.step(1/120,stepInputs);
+  }
+  // A hit, clash or a change of phase (Zar ×2) invalidates the old recovery.
+  if (first && a.buffer && strikeKeys.includes(a.buffer) && attackFor(a)!==first) a.buffer='';
+  if (second && b.buffer && strikeKeys.includes(b.buffer) && attackFor(b)!==second) b.buffer='';
+  if (withTaps) {
+    taps[0]={};
+    taps[1]={};
+  }
+}
 function hasTaps() {
   for (const side of taps) for (const key in side) if (side[key]) return true;
   return false;
@@ -1350,13 +1442,7 @@ function animate(now) {
     acc+=elapsed;
     while (acc>=1/120 && !match.done) {
       const round=match.round;
-      // Most 120 Hz steps can read the held controls without making copies.
-      if (match.freeze>0 || match.intro>0 || match.outro>0 || !hasTaps()) match.step(1/120,inputs);
-      else {
-        match.step(1/120,[{...inputs[0],...taps[0]},{...inputs[1],...taps[1]}]);
-        taps[0]={};
-        taps[1]={};
-      }
+      fightStep();
       if (round!==match.round) syncMusic();
       acc-=1/120;
     }
