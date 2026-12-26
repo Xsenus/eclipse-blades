@@ -1736,7 +1736,18 @@ function updateConvoy(pad) {
   if (pad.escorts===n) return;
   pad.escorts=n;
   const goal=$('.trialGoal'),done=n===t.required;
-  goal.classList.add('convoy');
+  if (!goal.classList.contains('convoy')) {
+    goal.classList.add('convoy');
+    const track=document.createElement('div');
+    track.className='convoyTrack';
+    track.setAttribute('aria-hidden','true');
+    track.innerHTML='<svg viewBox="0 0 36 28" fill="currentColor"><path d="M1 20L34 18L27 25H8Z M16 1H18V19H16Z M14 5V17H4Z M20 3L31 16H20Z"/></svg>';
+    for(let i=0;i<=t.required;i++) track.append(document.createElement('i'));
+    goal.prepend(track);
+  }
+  const track=goal.querySelector('.convoyTrack');
+  track.style.setProperty('--sail',((n+1)/(t.required+1)*100)+'%');
+  for(let i=1;i<track.children.length;i++) track.children[i].classList.toggle('lit',i<=n+1);
   goal.classList.toggle('delivered',done);
   pad.el.classList.toggle('escort',n>=0 && !done);
   goal.querySelector('span').innerHTML=icon('star')+(done?'Конвой прошёл':
