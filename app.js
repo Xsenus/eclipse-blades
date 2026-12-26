@@ -1705,6 +1705,8 @@ function drawFight() {
 portraitFight.addEventListener('change',()=>{
   if (view!=='fight') return;
   clearInput();
+  // WebKit can fire resize while the media query still has its old value.
+  fitBattleCanvas();
   drawFight();
 });
 function startRun() {

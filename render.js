@@ -4,18 +4,32 @@ const canvas=document.querySelector('#battle');
 const ctx=canvas.getContext('2d',{alpha:false});
 const fullWidth=canvas.width;
 const phoneBattle=matchMedia('(pointer:coarse),(max-width:950px)');
-let slowFrames=0,lateBudget=0,balanced=false;
+// A narrow field and a wide field can have very different GPU costs. Keep
+// their quality choices separate across rotations, only for the current match.
+const fieldTier={wide:0,portrait:0};
+let fieldLayout='wide',slowFrames=0,lateBudget=0;
 function fitBattleCanvas() {
-  const limit=game.classList.contains('reduced') ? 960:
-    balanced && phoneBattle.matches && !portraitFight.matches ? 1120:fullWidth;
+  const portrait=portraitFight.matches;
+  const layout=portrait ? 'portrait':'wide';
+  if (fieldLayout!==layout) {
+    fieldLayout=layout;
+    slowFrames=lateBudget=0;
+  }
+  const tier=save.lightGraphics===true ? 2:fieldTier[layout];
+  game.classList.toggle('reduced',tier===2);
+  const limit=tier===2 ? 960:tier===1 && (phoneBattle.matches || portrait) ? 1120:fullWidth;
   let width=limit,height=width*9/16;
-  if (phoneBattle.matches || portraitFight.matches) {
+  if (phoneBattle.matches || portrait) {
     const rect=canvas.getBoundingClientRect();
-    const ratio=portraitFight.matches ? Math.max(9/16,rect.height/rect.width):9/16;
+    const ratio=portrait ? Math.max(9/16,rect.height/rect.width):9/16;
     // Retain the same pixel budget even when the stage is almost square.
     const maxWidth=Math.floor(limit*Math.sqrt((9/16)/ratio)/16)*16;
     const pixels=Math.min(rect.width,rect.height/ratio)*devicePixelRatio;
-    width=clamp(Math.ceil(pixels/16)*16,portraitFight.matches?720:768,maxWidth);
+    // A 390 CSS px phone at 2× already fits most wide-screen budgets.
+    // Scale its own baseline (784 → 672 → 560), never a previous tier.
+    const baseline=Math.max(portrait ? 720:768,pixels);
+    const scale=!portrait || !tier ? 1:tier===1 ? .85:.7;
+    width=Math.min(maxWidth,Math.ceil(baseline*scale/16)*16);
     height=Math.round(width*ratio);
   }
   if (canvas.width!==width || canvas.height!==height) {
@@ -24,31 +38,31 @@ function fitBattleCanvas() {
   }
 }
 function adjustResolution(elapsed) {
-  // Light graphics starts at the existing 960×540 fallback. Automatic
-  // mode retains the original native, balanced and reduced tiers.
-  slowFrames=elapsed>.05 ? slowFrames+1:0;
-  if (!elapsed || slowFrames===5) {
-    balanced=false;
-    lateBudget=0;
-    game.classList.toggle('reduced',save.lightGraphics===true || slowFrames===5);
+  if (!elapsed) {
+    fieldTier.portrait=fieldTier.wide=slowFrames=lateBudget=0;
     fitBattleCanvas();
     return true;
   }
-  // A few missed refreshes every second can feel uneven without ever hitting
-  // five consecutive 50 ms frames. On wide touch screens, reduce pixel work
-  // in two stages. Single hitches decay, and neither input nor simulation slows.
-  if (canvas.width<=960 || !phoneBattle.matches || portraitFight.matches || save.eco) {
+  if (save.lightGraphics===true || fieldTier[fieldLayout]===2) return false;
+  slowFrames=elapsed>.05 ? slowFrames+1:0;
+  if (slowFrames===5) {
+    fieldTier[fieldLayout]=2;
+    lateBudget=0;
+    fitBattleCanvas();
+    return true;
+  }
+  // Isolated hitches decay. A full 30 Hz interval in eco mode is intentional.
+  const portrait=fieldLayout==='portrait';
+  if ((!portrait && (canvas.width<=960 || !phoneBattle.matches)) || save.eco) {
     lateBudget=0;
     return false;
   }
-  // At 1120 or below, require sustained misses before going to 960.
-  // Reset each tier's debt so that a resize cannot trigger both at once.
-  const lastTier=canvas.width<=1120;
+  // Reset each tier's debt so a resize cannot trigger both at once.
+  const lastTier=portrait ? fieldTier.portrait===1:canvas.width<=1120;
   lateBudget=Math.max(0,lateBudget+(elapsed>=.025 ? (lastTier ? 4:6):-1));
   if (lateBudget>=(lastTier ? 36:18)) {
     lateBudget=0;
-    if (lastTier) game.classList.add('reduced');
-    else balanced=true;
+    fieldTier[fieldLayout]=lastTier ? 2:1;
     fitBattleCanvas();
     return true;
   }
@@ -4034,7 +4048,9 @@ function skyLantern(x,y,scale,tilt,alpha) {
 // preserves both sides and the three colour bands in patterned effects.
 // Never thin out combat warnings, attacks or the interactive HUD.
 function sceneryStep(i=0) {
-  return save.lightGraphics===true ? (i%5===0 ? 3:2):1;
+  const sparse=save.lightGraphics===true ||
+    (fieldTier.portrait===2 && fieldLayout==='portrait' && view==='fight');
+  return sparse ? (i%5===0 ? 3:2):1;
 }
 function wharfBackdrop(bg,match,dx,portrait=false) {
   bg=bg.image || bg;
