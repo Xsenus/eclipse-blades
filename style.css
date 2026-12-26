@@ -168,6 +168,7 @@ kbd{display:block;background:#90afe91f;border:1px solid var(--edge);padding:.23e
 .graphicsOptions label{gap:.35em}
 .graphicsOptions label+label{border-left:1px solid var(--edge);padding-left:.75em}
 .graphicsOptions input{flex:none}
+#fieldSize{display:block;color:#a9d8ff;font-size:max(11px,.8em);line-height:1.2;white-space:nowrap}
 input{accent-color:var(--sun)}
 .preferences input[type=range]{width:60%;margin-left:auto}
 .preferences output{min-width:2em}

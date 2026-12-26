@@ -444,6 +444,10 @@ function padTools() {
       <span>Темп тапа<small><span>${tapIntervals.get(save.tapInterval)} · </span>${save.tapInterval} мс</small></span>${icon('arrow')}
     </button>`;
 }
+function showFieldSize() {
+  const label=$('#fieldSize');
+  if (label) label.textContent=(save.lightGraphics?'Вкл':'Авто')+' · '+canvas.width+'×'+canvas.height;
+}
 function settings() {
   const returnTo=['attackBuffer','stickOptions','tapOptions'].includes(dialog)?dialog:null;
   if (!returnTo && dialog!=='layout') previousDialog=dialog;
@@ -452,7 +456,8 @@ function settings() {
     <label>Звук<input type="checkbox" data-option="muted" ${!save.muted?'checked':''}></label>
     <label>Тряска камеры<input type="checkbox" data-option="shake" ${save.shake?'checked':''}></label>
     <div class="graphicsOptions">
-      <label>Лёгкая графика<input type="checkbox" data-option="lightGraphics" ${save.lightGraphics===true?'checked':''}></label>
+      <label><span>Лёгкая графика${view==='fight'?'<small id="fieldSize" role="status"></small>':''}</span>
+        <input type="checkbox" aria-label="Лёгкая графика" data-option="lightGraphics" ${save.lightGraphics===true?'checked':''}></label>
       <label title="Энергосбережение">30 FPS<input type="checkbox" data-option="eco" aria-label="Энергосбережение · 30 FPS" ${save.eco===true?'checked':''}></label>
     </div>
     ${typeof navigator.vibrate==='function' ? `<label>Вибрация в бою<input type="checkbox" data-option="vibration" ${save.vibration===true?'checked':''}></label>`:''}
@@ -472,6 +477,7 @@ function settings() {
       </button>
       ${btn('close','Готово',true)}
     </div>`);
+  if (view==='fight') showFieldSize();
   if (returnTo) $('.settings [data-do="'+returnTo+'"]')?.focus({preventScroll:true});
 }
 function tapOptions() {

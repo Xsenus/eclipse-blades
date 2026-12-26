@@ -36,6 +36,7 @@ function fitBattleCanvas() {
     canvas.width=width;
     canvas.height=height;
   }
+  if (dialog==='settings') showFieldSize();
 }
 function adjustResolution(elapsed) {
   if (!elapsed) {
@@ -45,7 +46,9 @@ function adjustResolution(elapsed) {
   }
   if (save.lightGraphics===true || fieldTier[fieldLayout]===2) return false;
   slowFrames=elapsed>.05 ? slowFrames+1:0;
-  if (slowFrames===5) {
+  // On phones three consecutive frames below 20 Hz would otherwise rebuild
+  // the canvas twice in quick succession. Skip the intermediate buffer.
+  if (slowFrames===5 || (slowFrames===3 && phoneBattle.matches && !save.eco && !fieldTier[fieldLayout])) {
     fieldTier[fieldLayout]=2;
     lateBudget=0;
     fitBattleCanvas();

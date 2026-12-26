@@ -1,11 +1,11 @@
 {
-  "version": "0a066f1daf38875674c2d3fbe4c6a3f102bb7ad3cc43c18c67449e6c2f829633",
-  "bytes": 59553040,
+  "version": "489b8ba091daa2b6894b7591bd9262f89842151b4ff24e54401f9743712743cf",
+  "bytes": 59553757,
   "files": [
     {
       "url": "app.js",
-      "bytes": 156846,
-      "hash": "6b0ed4b00d7fd0403dba08bbf35cd1afdcd628041c9ad32639a366758f5534e3"
+      "bytes": 157187,
+      "hash": "7e7b8e088da8bd4f097173e1dd9e3cbeaef4cf51af210ee7459b96becf70d372"
     },
     {
       "url": "assets/a0.webp",
@@ -1629,13 +1629,13 @@
     },
     {
       "url": "render.js",
-      "bytes": 250113,
-      "hash": "7e0bc768072bd6627818c08bb584e729f8e50e94137f729e147ebb800cfad481"
+      "bytes": 250389,
+      "hash": "eb0ce9a44af99a5e4920d7dc80a9d20896af5a21c0ef97fb50dfffae4119fc5d"
     },
     {
       "url": "style.css",
-      "bytes": 89151,
-      "hash": "b907d1f6f45241ff5fbab4b901b832b260623dae82b403826013ccaa1a2f51dd"
+      "bytes": 89251,
+      "hash": "64200d56b1fd208a353b0d9745f8851cdd86c5bf2f44dabbaa41aa8230aa004f"
     },
     {
       "url": "wharf.js",
