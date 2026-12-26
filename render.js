@@ -141,8 +141,14 @@ function fighterArt(p,t,mirror) {
     const flash=p.time>=attack.wind-warningTime;
     const [x,y]=hands[p.id][frame];
     ctx.translate(x-75,y-148);
-    glow(0,0,flash?58:27,flash?'#fff397':'#ff772d');
-    if (flash) {
+    const precise=p.time>=attack.wind-parryWindow;
+    glow(0,0,precise?42:flash?66:27,precise?'#fff397':'#ff772d');
+    if (precise) {
+      ctx.beginPath();
+      ctx.arc(0,0,8+18*(attack.wind-p.time)/parryWindow,0,TAU);
+      ctx.strokeStyle='#fff6a4';
+      ctx.lineWidth=2;
+      ctx.stroke();
       line(-41,0,41,0,2,'white');
       line(0,-18,0,18,2,'white');
     }

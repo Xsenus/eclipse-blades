@@ -76,10 +76,28 @@ class Match {
     p.struck=false;
   }
   get goal() {
-    return this.practice ? lessons[this.lesson]?.goal : null;
+    return this.practice ? this.drill || lessons[this.lesson]?.goal : null;
+  }
+  startDrill(name) {
+    this.reset();
+    this.lesson=lessons.length;
+    this.drill=name;
+    this.tries=0;
+    this.successes=0;
+    this.feedback='';
+    this.f[1].x=this.f[0].x+150;
+  }
+  parryResult(message,success) {
+    if (this.goal!=='parry') return;
+    this.say(this.f[0],message);
+    if (this.drill) {
+      this.tries++;
+      if (success) this.successes++;
+      this.feedback=message;
+    }
   }
   complete(goal) {
-    if (goal!==this.goal) return;
+    if (this.drill || goal!==this.goal) return;
     this.lesson++;
     this.drillTime=0;
     this.sound('success');
@@ -130,6 +148,7 @@ class Match {
     if (blocking && o.time<parryWindow) {
       this.say(o,'ПАРИРОВАНИЕ');
       this.stats[o.side].parries++;
+      if (!o.side) this.parryResult('ВОВРЕМЯ',true);
       if (!o.side) this.complete(this.goal==='guard'?'guard':'parry');
       o.energy=Math.min(100,o.energy+22);
       if (attack!==moves.bolt) {
@@ -152,6 +171,9 @@ class Match {
       this.effect('sparks',o,'#88dbff',o.x+o.dir*72);
       this.sound('block');
       return;
+    }
+    if (!o.side && this.goal==='parry') {
+      this.parryResult(!blocking ? 'ПОЗДНО' : o.repeatGuard || o.time>attack.wind ? 'ОТПУСТИ БЛОК' : 'РАНО',false);
     }
     if (attack.quake) {
       this.effect('ice',o,p.hero.color,o.x,0);
@@ -179,7 +201,7 @@ class Match {
       else if (attack.breaker && blocking) this.complete('break');
       else this.complete(p.action);
     }
-    if (blocking) this.say(o,'ПРОБОЙ');
+    if (blocking && this.goal!=='parry') this.say(o,'ПРОБОЙ');
     else if (p.chain>1) this.say(p,p.chain+' × КОМБО');
     this.effect('sparks',o,p.hero.color,o.x+o.dir*32);
     this.effects.push({type:'damage',x:o.x,y:o.y+193,color:p.hero.color,age:0,damage});
@@ -282,6 +304,8 @@ class Match {
       if (p.time<attack.wind && p.action!=='special') p.x+=p.dir*140*dt;
       const signal=attack.wind-warningTime;
       if (attack.breaker && p.time>=signal && p.time-dt<signal) this.sound('warning');
+      const cue=attack.wind-parryWindow;
+      if (attack.breaker && p.time>=cue && p.time-dt<cue) this.sound('guardCue');
       if (p.time<attack.end) return;
     }
     p.dir=Math.sign(o.x-p.x)||p.dir;
@@ -307,7 +331,8 @@ class Match {
     } else if (input.block && !p.y) {
       if (p.action!=='block') {
         this.set(p,'block');
-        if (p.lastBlock>0) p.time=parryWindow;
+        p.repeatGuard=p.lastBlock>0;
+        if (p.repeatGuard) p.time=parryWindow;
         p.lastBlock=.48;
       }
     } else {
@@ -379,7 +404,7 @@ class Match {
     this.zoom+=(target-this.zoom)*dt*4;
     this.shake=Math.max(0,this.shake-52*dt);
     this.effects=this.effects.filter(effect=>(effect.age+=dt)<.52);
-    if (this.done) return;
+    if (this.done || this.tries===5) return;
     if (this.intro>0) {
       this.intro-=dt;
       if (this.intro<=0) this.sound('fight');

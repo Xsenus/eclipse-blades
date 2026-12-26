@@ -23,7 +23,7 @@ const lessons = [
   {goal:'dash', keys:['dash'], text:'Сделай рывок'},
   {goal:'air', keys:['jump','light'], text:'Подпрыгни и ударь в воздухе'},
   {goal:'guard', keys:['block'], text:'Удерживай блок против удара'},
-  {goal:'parry', keys:['block'], text:'Нажми блок в момент вспышки'},
+  {goal:'parry', keys:['block'], text:'Блок на золотой вспышке'},
   {goal:'power', keys:['special'], text:'Попади спецприёмом'}
 ];
 const levels = ['Новичок','Боец','Мастер'];

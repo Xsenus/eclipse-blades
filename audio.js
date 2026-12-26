@@ -60,6 +60,10 @@ function sound(name) {
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
       break;
+    case 'guardCue':
+      tone('triangle',2700,1800,.072,.19);
+      tone('noise',4600,1100,.056,.21);
+      break;
     case 'warning':
       tone('sine',905,1520,.18,.16);
       break;
