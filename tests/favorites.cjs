@@ -6,7 +6,8 @@ const wk=process.env.WEBKIT==='1';
 (async()=>{
   const browser=wk?await webkit.launch():await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'});
   try {
-    const p=await browser.newPage({viewport:{width:320,height:568},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+    const context=await browser.newContext({viewport:{width:320,height:568},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+    const p=await context.newPage();
     p.setDefaultTimeout(10000);
     const cdp=wk?null:await p.context().newCDPSession(p);
     const requests=new Set(),errors=[];
@@ -161,7 +162,7 @@ const wk=process.env.WEBKIT==='1';
     assert.deepEqual(await p.evaluate(()=>save.favorites),{hero:[],stage:['roofs']});
     // Change the campaign and the same favorites list from another tab.
     await tap('versus');
-    const other=await p.context().newPage();
+    const other=await context.newPage();
     await other.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
     const newer=await other.evaluate(()=>{
       save.chapter=3;
