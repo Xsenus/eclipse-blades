@@ -2,7 +2,8 @@
 // node tests/phone-perf.cjs [pairs=3] [report.json]
 // PHONE_BASELINE=1fd1d46 STAGE_HOLD_MS=500 node tests/phone-perf.cjs 1 report.json compares that commit to HEAD.
 // PHONE_CONTROL=844 or 390 repeats just the paired arena at that screen width.
-// Without the variable, compare 98a8a4f to the working tree as before.
+// PHONE_SLOW=1 limits the network for the fight launch only, after browsing the menus.
+// Without PHONE_BASELINE, compare 98a8a4f to the working tree as before.
 // Same-origin in-memory snapshots. No running game server or checkout switch required.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -19,6 +20,7 @@ const compareHead=Boolean(process.env.PHONE_BASELINE);
 // Optional dwell time accounts for a player reading the map list before tapping.
 const dwell=Number(process.env.STAGE_HOLD_MS||0);
 assert.ok(Number.isFinite(dwell)&&dwell>=0);
+const slow=process.env.PHONE_SLOW==='1';
 const control=Number(process.env.PHONE_CONTROL||0);
 const sizes=[[390,844],[844,390]].filter(([w])=>!control || w===control);
 assert.ok([0,390,844].includes(control),'Expected PHONE_CONTROL=390 or 844');
@@ -67,7 +69,14 @@ async function measure(browser,key,viewport,stage='roofs') {
     page.on('pageerror',e=>errors.push(e.message));
     page.on('response',r=>{if(!r.ok() && r.url().includes('/assets/')) errors.push(r.url());});
     await page.goto('http://127.0.0.1:'+server.address().port+'/'+key+'/index.html');
-    const sample=await page.evaluate(async ({stage,dwell,pair,gap,counter,hold})=>{
+    if (slow) {
+      const cdp=await page.context().newCDPSession(page);
+      await cdp.send('Network.enable');
+      await page.exposeFunction('limitNetwork',()=>cdp.send('Network.emulateNetworkConditions',{
+        offline:false,latency:140,downloadThroughput:900000,uploadThroughput:300000,connectionType:'cellular3g'
+      }));
+    }
+    const sample=await page.evaluate(async ({stage,dwell,pair,gap,counter,hold,slow})=>{
       const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
       const ready=async()=>{
         await document.fonts.ready;
@@ -97,9 +106,12 @@ async function measure(browser,key,viewport,stage='roofs') {
       await ready();
       const previewArtBytes=imageAndFontBytes();
       if (dwell) await new Promise(resolve=>setTimeout(resolve,dwell));
+      if (slow) await window.limitNetwork();
       const start=performance.now();
       await launch();
+      const drawn=performance.now();
       await frame();
+      const nextFrame=performance.now()-drawn;
       await frame();
       const readyMs=performance.now(),first=readyMs-start;
       if (match.mode!=='versus' || arenas[match.arena].id!==stage ||
@@ -135,10 +147,10 @@ async function measure(browser,key,viewport,stage='roofs') {
       observer.disconnect();
       const requests=performance.getEntries().filter(r=>
         ['navigation','resource'].includes(r.entryType) && r.transferSize>0 && !r.name.endsWith('/favicon.ico'));
-      return {menuMs,menuArtBytes,previewArtBytes,readyMs,first,draws,spacing:frames.slice(1).map((t,i)=>t-frames[i]),writes,
+      return {nextFrame,menuMs,menuArtBytes,previewArtBytes,readyMs,first,draws,spacing:frames.slice(1).map((t,i)=>t-frames[i]),writes,
         requests:requests.length,bytes:requests.reduce((sum,r)=>sum+r.transferSize,0),
         width:canvas.width,height:canvas.height,damage:100-match.f[1].hp};
-    },{stage,dwell,...scenes[stage]});
+    },{stage,dwell,slow,...scenes[stage]});
     assert.deepEqual(errors,[]);
     assert.ok(sample.damage>0 && sample.spacing.length>2);
     return sample;
@@ -156,7 +168,7 @@ function summary(rows) {
     pixels:percentile(rows.map(row=>row.width*row.height)),
     menuMs:percentile(values('menuMs')),menuArtBytes:percentile(values('menuArtBytes')),
     previewArtBytes:percentile(values('previewArtBytes')),readyMs:percentile(values('readyMs')),
-    writes:percentile(values('writes')),firstMs:percentile(values('first')),
+    writes:percentile(values('writes')),firstMs:percentile(values('first')),nextFrameMs:percentile(values('nextFrame')),
     requests:percentile(values('requests')),bytes:percentile(values('bytes')),drawMs:percentile(values('draws')),
     draw95Ms:percentile(values('draws'),.95),frameMs:percentile(values('spacing')),
     frame95Ms:percentile(values('spacing'),.95),frames:values('draws').length
@@ -167,7 +179,7 @@ function summary(rows) {
   let browser;
   try {
     browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'});
-    const meta={baseline,head,compareHead,dirty:git('status','--porcelain').toString(),chromium:browser.version(),pairs,dwell,control,dpr:2};
+    const meta={baseline,head,compareHead,dirty:git('status','--porcelain').toString(),chromium:browser.version(),pairs,dwell,control,slow,dpr:2};
     const rows={},stats={};
     for (const [width,height] of sizes) {
       for (let i=0;i<pairs;i++) for (const key of (i%2?['after','before']:['before','after'])) {
