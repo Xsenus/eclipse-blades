@@ -181,6 +181,25 @@ function arenaIntro(stage) {
       tone('sine',1373,1365,.582,.075*gain,t+.008,pan,.013);
       tone('sine',3107,3102,.346,.038*gain,t+.014,pan,.009);
     }
+  } else if (stage==='workshop') {
+    // A pendulum moves across the room. The brass escapement ticks at each end.
+    for (const [t,pan,f] of [[.134,-.46,1830],[.512,.42,1320],[.89,-.46,1830]]) {
+      tone('noise',4470,824,.068,.168,t,pan,.003);
+      tone('triangle',f,f*.78,.107,.092,t+.005,pan,.002);
+      tone('sine',503,374,.124,.078,t+.027,pan,.005);
+    }
+    tone('noise',383,1276,.558,.116,.031,-.16,.212);
+    tone('noise',1240,293,.611,.429,.22,.191);
+  } else if (stage==='railway') {
+    // The train passes with an airy, slightly detuned steam whistle.
+    tone('noise',292,1330,.79,.154,.016,-.45,.207);
+    tone('sine',716,631,.579,.074,.218,-.26,.099);
+    tone('sine',729,639,.476,.045,.239,-.25,.078);
+    tone('noise',3350,992,.668,.097,.184,-.28,.094);
+    for (const [t,pan] of [[.334,-.36],[.562,0],[.751,.33],[.909,.51]]) {
+      tone('noise',1753,334,.177,.182,t,pan,.013);
+      tone('triangle',252,114,.149,.074,t+.022,pan,.006);
+    }
   }
 }
 function sound(name) {
@@ -189,6 +208,85 @@ function sound(name) {
     case 'success':
       tone('triangle',523,523,.28,.19);
       tone('sine',784,784,.39,.16,.08);
+      break;
+    case 'bunnyWind':
+      // Two twists of the key, with a ratchet catching on each tooth.
+      tone('triangle',498,1087,.249,.119,0,0,.013);
+      for (const [t,pan] of [[0,-.22],[.139,.22]]) {
+        tone('noise',2790,936,.109,.252,t,pan,.006);
+        tone('sine',1014,1612,.102,.105,t+.006,pan,.014);
+        for (const d of [.014,.054,.085])
+          tone('triangle',2230,872,.037,.128,t+d,pan,.002);
+      }
+      break;
+    case 'bunnyGo':
+    case 'bunnyHop': {
+      // The second leap starts with both feet hitting the floor. A longer
+      // upward squeak follows the higher arc.
+      const high=name==='bunnyHop';
+      if (high) {
+        tone('triangle',414,128,.119,.151,0,0,.004);
+        tone('noise',3170,628,.093,.207,.012,-.28,.004);
+      }
+      tone('noise',1353,3760,.134,.252,.003,.23,.009);
+      tone('sine',high ? 428:357,high ? 1730:1060,high ? .229:.147,.163,.009,0,.018);
+      tone('triangle',285,high ? 684:471,.183,.127,.015,0,.016);
+      tone('sine',high ? 1506:966,high ? 812:584,high ? .175:.132,.093,high ? .141:.096,-.18,.01);
+      break;
+    }
+    case 'bunnyHit':
+    case 'bunnyGold':
+      // A wooden knock and a rubber pop. The long hop also rings the key.
+      tone('triangle',591,187,.129,.164,.008,0,.005);
+      tone('noise',3560,853,.094,.246,.018,.22,.003);
+      tone('sine',518,1276,.112,.114,.043,-.25,.007);
+      if (name==='bunnyGold') {
+        tone('sine',1889,1748,.319,.138,.069,0,.006);
+        tone('triangle',3970,3610,.164,.074,.071,.23,.003);
+        tone('noise',6230,1390,.185,.188,.112,-.31,.012);
+      }
+      break;
+    case 'springWind':
+      // Coil friction gets faster as the glove locks into the cuff.
+      tone('triangle',418,119,.275,.163,0,0,.011);
+      tone('noise',513,2210,.29,.313,.001,-.21,.097);
+      tone('triangle',274,746,.241,.105,.034,0,.118);
+      for (const [t,f] of [[.027,562],[.117,769],[.179,943],[.217,1080]])
+        tone('sine',f,f*.67,.079,.111,t,.23,.005);
+      tone('noise',3540,577,.105,.289,.244,-.13,.004);
+      break;
+    case 'springFire':
+      // An expanding coil has a sharp release and a hollow descending twang.
+      tone('noise',3980,376,.164,.338,0,-.24,.004);
+      tone('sine',195,65,.174,.172,.004,0,.009);
+      tone('triangle',1120,277,.246,.144,.009,0,.009);
+      tone('sine',1738,429,.222,.097,.013,.18,.009);
+      tone('noise',568,3160,.208,.263,.022,.31,.046);
+      break;
+    case 'springReady':
+      tone('triangle',1342,1460,.163,.162,0,0,.004);
+      tone('sine',2379,2398,.153,.11,.008,-.26,.006);
+      tone('noise',4100,1624,.089,.156,.013,.25,.004);
+      break;
+    case 'springHit':
+    case 'springGold':
+      // A padded impact. At full extension the metal stop slams into place.
+      tone('triangle',367,113,.15,.177,.011,0,.007);
+      tone('noise',2239,354,.183,.31,.018,.24,.006);
+      tone('sine',143,52,.247,.149,.049,0,.012);
+      if (name==='springGold') {
+        tone('triangle',868,641,.277,.135,.057,0,.008);
+        tone('noise',3140,387,.197,.287,.062,-.29,.005);
+        tone('sine',224,94,.202,.123,.102,0,.009);
+      }
+      break;
+    case 'springBack':
+      // Reverse the pitch sweep on recoil, ending with the latch clicking shut.
+      tone('noise',2140,467,.176,.229,.004,.21,.023);
+      tone('triangle',213,908,.221,.127,.013,0,.054);
+      tone('sine',349,1407,.198,.081,.018,-.2,.049);
+      tone('noise',3630,916,.082,.182,.164,.18,.003);
+      tone('triangle',832,353,.097,.089,.17,0,.004);
       break;
     case 'flockWind':
       // An inward breath, with a pair of short calls from opposite sides.
