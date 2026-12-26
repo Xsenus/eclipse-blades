@@ -803,6 +803,31 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .panel.offline{padding:1em;gap:.35em}
   .packBody{gap:.4em}
 }
+/* Stick-only gestures share the movement group in both layouts. */
+#game:not([data-stick]) .gestureOption{display:none}
+[data-stick][data-gestures] .joystick i:before{
+  width:22%;height:22%;background:none;border:0;border-top:2px solid;border-left:2px solid;
+  transform:translateY(20%) rotate(45deg);
+}
+.gestureOption small{display:block;margin-top:2px;font-size:12px;color:#a9d8f2}
+.panel.settings{
+  max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 4px);
+  overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;
+}
+.settingsGrid,.settings .bar{flex-shrink:0}
+@media(max-width:479px) and (max-height:665px){
+  .panel.settings{padding:.7em 1em;gap:.35em}
+  .settings .padOptions{padding-top:.35em}
+  .settings label{min-height:clamp(30px,calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 188px)/10),42px)}
+  .settings input[type=range]{height:28px}
+  .gestureOption small{font-size:11px}
+}
+@media(max-height:365px) and (min-width:480px){
+  .panel.settings{font-size:13px;padding:.5em 1em;gap:.35em}
+  .settings label{min-height:9.4dvh}
+  .settings input[type=range]{height:28px}
+  .gestureOption small{font-size:11px}
+}
 .packUpdate [data-do="offline"]::after{
   content:'';position:absolute;right:1px;top:1px;width:.68em;height:.68em;
   background:#ffc647;border:2px solid #071022;border-radius:50%;

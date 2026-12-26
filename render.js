@@ -4,9 +4,10 @@ const canvas=document.querySelector('#battle');
 const ctx=canvas.getContext('2d',{alpha:false});
 const fullWidth=canvas.width;
 const phoneBattle=matchMedia('(pointer:coarse),(max-width:950px)');
-let slowFrames=0;
+let slowFrames=0,lateBudget=0,balanced=false;
 function fitBattleCanvas() {
-  const limit=game.classList.contains('reduced') ? 960:fullWidth;
+  const limit=game.classList.contains('reduced') ? 960:
+    balanced && phoneBattle.matches && !portraitFight.matches ? 1120:fullWidth;
   let width=limit,height=width*9/16;
   if (phoneBattle.matches || portraitFight.matches) {
     const rect=canvas.getBoundingClientRect();
@@ -23,13 +24,32 @@ function fitBattleCanvas() {
   }
 }
 function adjustResolution(elapsed) {
-  // Reset on the first frame of each fight. Ignore isolated slow frames.
+  // Start at native density. The hard fallback still protects very slow devices.
   slowFrames=elapsed>.05 ? slowFrames+1:0;
-  if (elapsed!==0 && slowFrames!==5) return;
-  game.classList.toggle('reduced',slowFrames===5);
-  fitBattleCanvas();
+  if (!elapsed || slowFrames===5) {
+    balanced=false;
+    lateBudget=0;
+    game.classList.toggle('reduced',slowFrames===5);
+    fitBattleCanvas();
+    return true;
+  }
+  // A few missed refreshes every second can feel uneven without ever hitting
+  // five consecutive 50 ms frames. On wide touch screens, reduce pixel work
+  // once per match. Single hitches decay, and neither input nor simulation slows.
+  if (balanced || canvas.width<=1120 || !phoneBattle.matches || portraitFight.matches || save.eco) {
+    lateBudget=0;
+    return false;
+  }
+  lateBudget=Math.max(0,lateBudget+(elapsed>=.025 ? 6:-1));
+  if (lateBudget>=18) {
+    balanced=true;
+    fitBattleCanvas();
+    return true;
+  }
+  return false;
 }
 const art={};
+const fightPortrait=hero=>art[hero.portrait] || art['thumbs/'+hero.portrait];
 function loadArt(name) {
   if (!art[name]) {
     const image=new Image();
@@ -1522,8 +1542,9 @@ function powerBanner(p,compact) {
   ctx.clip();
   ctx.fillStyle='#07101ef2';
   ctx.fillRect(0,0,500,84);
-  const portrait=art[p.hero.portrait];
-  ctx.drawImage(portrait,0,104,500,250,0,0,189,91);
+  const portrait=fightPortrait(p.hero);
+  const crop=portrait.naturalWidth/504;
+  ctx.drawImage(portrait,0,104*crop,500*crop,250*crop,0,0,189,91);
   const fade=ctx.createLinearGradient(100,0,204,0);
   fade.addColorStop(0,'#07101e00');
   fade.addColorStop(1,'#07101e');
@@ -1549,7 +1570,7 @@ const dashMarks=Array.from({length:3},(_,n)=>{
 function drawMeters(match,p,i,digits) {
   const color=i ? '#ff754c':'#40eaff';
   const align=i ? 'right':'left';
-  const portrait=art[p.hero.portrait];
+  const portrait=fightPortrait(p.hero);
   ctx.save();
   if (i) {
     ctx.translate(1280,0);
