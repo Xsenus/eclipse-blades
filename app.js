@@ -408,8 +408,11 @@ game.addEventListener('pointermove',event=>{
 for (const type of ['pointerup','pointercancel','lostpointercapture']) game.addEventListener(type,endDrag);
 window.addEventListener('blur',()=>endDrag());
 displayLayout();
+function padTools() {
+  return btn('layout','Раскладка',false,'controls')+(save.padStick===true ? btn('stickOptions','Отклик'):'');
+}
 function settings() {
-  if (dialog!=='layout' && dialog!=='attackBuffer') previousDialog=dialog;
+  if (!['layout','attackBuffer','stickOptions'].includes(dialog)) previousDialog=dialog;
   panel('settings','Настройки',`<div class="settingsGrid"><div class="preferences">
     ${[['music','Музыка'],['fx','Эффекты']].map(([key,text])=>`<label>${text}<input type="range" data-option="${key}" value="${save[key]}" min="0" max="100"><output>${save[key]}</output></label>`).join('')}
     <label>Звук<input type="checkbox" data-option="muted" ${!save.muted?'checked':''}></label>
@@ -425,13 +428,77 @@ function settings() {
       <input type="checkbox" data-option="padFloating" ${save.padFloating===true?'checked':''}></label>
     <label class="gestureOption"><span>Жесты джойстика<small>↑ Прыжок · ↔ Рывок</small></span>
       <input type="checkbox" data-option="padGestures" ${save.padGestures===true?'checked':''}></label>
-    ${btn('layout','Раскладка',false,'controls')}
+    <div class="padTools">${padTools()}</div>
     </div></div><div class="settingsFooter">
       <button class="bufferSetting" data-do="attackBuffer">
         <span>Атаки и блок<small>Свайп и буфер</small></span>${icon('arrow')}
       </button>
       ${btn('close','Готово',true)}
     </div>`);
+}
+// The middle preset is the original scaled threshold, including both clamps.
+const stickZones=new Map([[.5,'Малая'],[1,'Обычная'],[1.6,'Широкая']]);
+function stickDead(width,factor=save.padZone) {
+  return clamp(width*.075,6,11)*(stickZones.has(factor)?factor:1);
+}
+function stickOptions() {
+  panel('stickOptions','Отклик джойстика',`
+    <p>Чем меньше нейтральная зона, тем короче движение до первого шага.</p>
+    <div class="bufferChoices" role="group" aria-label="Нейтральная зона">
+      ${[...stickZones].map(([factor,label])=>`<button data-zone="${factor}">${label}<small></small></button>`).join('')}
+    </div>
+    <div class="stickDemo">
+      <div class="joystick" role="group" aria-label="Проверка джойстика">
+        <span class="padkey left">${icon('left')}</span><span class="padkey right">${icon('right')}</span><i></i>
+      </div>
+      <output role="status"></output>
+    </div>
+    ${btn('close','Готово',true)}`);
+  const track=$('.stickDemo .joystick'),status=$('.stickDemo output');
+  let sample;
+  const stop=()=>{
+    sample=null;
+    clearTrack(track);
+    for (const key of track.children) key.classList.remove('held');
+    status.textContent='Проведи по джойстику';
+  };
+  const move=event=>{
+    if (sample?.id!==event.pointerId) return;
+    const direction=steerTrack(sample,sample.direction,event.clientX-sample.center);
+    if (direction===sample.direction) return;
+    sample.direction=direction;
+    for (const side of ['left','right']) track.querySelector('.'+side).classList.toggle('held',direction===side);
+    status.textContent=direction==='left'?'← Влево':direction==='right'?'Вправо →':'Нейтраль';
+  };
+  track.onpointerdown=event=>{
+    event.preventDefault();
+    if (sample) return;
+    sample=startTrack(track,event);
+    move(event);
+  };
+  track.onpointermove=move;
+  track.onpointerup=track.onlostpointercapture=track.onpointercancel=event=>{
+    if (sample?.id===event.pointerId) stop();
+  };
+  const refresh=()=>{
+    stop();
+    const width=track.getBoundingClientRect().width;
+    track.style.setProperty('--zone',2*stickDead(width)+'px');
+    for (const el of document.querySelectorAll('[data-zone]')) {
+      const value=Number(el.dataset.zone);
+      el.setAttribute('aria-pressed',String(value===(stickZones.has(save.padZone)?save.padZone:1)));
+      el.querySelector('small').textContent='≈ '+Math.round(stickDead(width,value))+' px';
+    }
+  };
+  $('.stickOptions .bufferChoices').onclick=event=>{
+    const key=event.target.closest('[data-zone]');
+    if (!key) return;
+    save.padZone=Number(key.dataset.zone);
+    persist();
+    refresh();
+  };
+  track.onresize=refresh;
+  refresh();
 }
 function bufferSettings() {
   panel('attackBuffer','Атаки и блок',`
@@ -1131,7 +1198,7 @@ function results() {
     ${story ? btn('campaign','К главам'):btn('select','Выбрать бойцов')}${btn('home','Главное меню')}`,false);
 }
 function dismiss() {
-  if (dialog==='attackBuffer') return settings();
+  if (dialog==='attackBuffer' || dialog==='stickOptions') return settings();
   if (dialog==='sparring') {
     if (sparDraft.from==='exercises') return exercises();
     if (sparDraft.from==='pause') return pause();
@@ -1172,6 +1239,7 @@ function activate(command) {
     case 'controls': controls(); break;
     case 'settings': settings(); break;
     case 'attackBuffer': bufferSettings(); break;
+    case 'stickOptions': stickOptions(); break;
     case 'buffer':
       if (bufferChoices.has(n)) {
         save.attackBuffer=n;
@@ -1317,6 +1385,7 @@ game.addEventListener('input',event=>{
   if (el.type==='range') el.nextElementSibling.value=el.value+(key==='padSize'?'%':'');
   if (['padSize','padMirror','padStick','padFloating','padGestures'].includes(key)) {
     applyPadOptions();
+    if (key==='padStick') $('.padTools').innerHTML=padTools();
     persist();
   } else if (['eco','shake','vibration','padSlide','dashBuffer'].includes(key)) persist();
   else refreshSound();
@@ -1426,11 +1495,29 @@ function keyboard(event) {
 window.addEventListener('keydown',keyboard);
 window.addEventListener('keyup',keyboard);
 // A single captured pointer owns the stick. Other fingers can still attack or pause.
+function clearTrack(track) {
+  track.classList.remove('engaged');
+  for (const prop of ['--offset','--origin-x','--origin-y']) track.style.removeProperty(prop);
+}
 function resetStick() {
   if (!stick) return;
-  stick.track.classList.remove('engaged');
-  for (const prop of ['--offset','--origin-x','--origin-y']) stick.track.style.removeProperty(prop);
+  clearTrack(stick.track);
   stick=null;
+}
+function startTrack(track,event) {
+  const {left,width,height,top}=track.getBoundingClientRect();
+  const floating=save.padFloating===true;
+  const center=floating ? event.clientX:left+width/2;
+  const swipeY=floating ? event.clientY-height*.28:Math.min(top+height*.34,event.clientY-height*.16);
+  const state={track,id:event.pointerId,center,limit:floating?width:(width-height)/2,
+    dead:stickDead(width),swipeY,width,height,floating};
+  if (floating) {
+    track.style.setProperty('--origin-x',event.clientX-left-track.clientLeft+'px');
+    track.style.setProperty('--origin-y',event.clientY-top-track.clientTop+'px');
+  }
+  track.setPointerCapture(event.pointerId);
+  track.classList.add('engaged');
+  return state;
 }
 // Detect the flick at the edge, including after a long walk. A stationary
 // finger emits no move events, so keep the last position as the next origin.
@@ -1490,13 +1577,17 @@ function moveStick(event) {
   if (keys.includes('jump') || keys.includes('dash')) releaseControl([0,keys.pop()],true);
   steerStick(keys,x);
 }
-function steerStick(keys,x) {
-  const {track,limit,dead}=stick;
+function steerTrack({track,limit,dead},held,x) {
   // A smaller release threshold prevents chatter near the edge of the dead zone.
   const side=x<0?'left':'right';
-  const direction=Math.abs(x)<(keys[1]===side ? dead*.6 : dead) ? null : side;
+  const direction=Math.abs(x)<(held===side ? dead*.6 : dead) ? null : side;
   track.style.setProperty('--offset',direction ? clamp(x,-limit,limit)+'px' : '0px');
+  return direction;
+}
+function steerStick(keys,x) {
+  const direction=steerTrack(stick,keys[1],x);
   if (direction===(keys[1]||null)) return;
+  stick.firstStep=!!direction && save.eco===true && match.f[0].action==='idle';
   if (keys[1]) releaseControl([0,keys.pop()],true);
   if (direction) {
     keys.push(direction);
@@ -1516,25 +1607,14 @@ game.addEventListener('pointerdown',event=>{
     event.preventDefault();
     if (stick) return;
     enableSound();
-    const {left,width,height,top}=track.getBoundingClientRect();
-    // Keep the logical origin exactly under the first finger, even on the rim.
-    // The visible cap is clamped separately so it never covers the other controls.
-    const floating=save.padFloating===true;
-    const center=floating ? event.clientX:left+width/2;
-    const swipeY=floating ? event.clientY-height*.28:Math.min(top+height*.34,event.clientY-height*.16);
-    stick={track,id:event.pointerId,center,limit:floating?width:(width-height)/2,dead:clamp(width*.075,6,11),swipeY};
-    if (floating) {
-      track.style.setProperty('--origin-x',event.clientX-left-track.clientLeft+'px');
-      track.style.setProperty('--origin-y',event.clientY-top-track.clientTop+'px');
-    }
+    stick=startTrack(track,event);
+    const {width,height,floating}=stick;
     if (save.padGestures===true && event.pointerType==='touch') {
       stick.swipe={x:event.clientX,y:event.clientY,samples:[],
         lift:clamp(height*.48,22,36),edge:floating?clamp(height*.85,36,64):width/2+3,
         travel:Math.min(width*.2,24)};
     }
     fingers.set(event.pointerId,[0]);
-    track.setPointerCapture(event.pointerId);
-    track.classList.add('engaged');
     moveStick(event);
     return;
   }
@@ -1646,6 +1726,7 @@ document.addEventListener('visibilitychange',()=>{
 const effects=$('#effects'),fx=effects.getContext('2d');
 function resize() {
   if (view==='storm') centerTrialRoute();
+  if (dialog==='stickOptions') $('.stickDemo .joystick').onresize();
   const w=game.clientWidth,h=game.clientHeight;
   if (effects.width!==w) effects.width=w;
   if (effects.height!==h) effects.height=h;
@@ -1711,10 +1792,12 @@ function showLesson() {
 let last=null,acc=0,pendingDraw=null,nextPaint=null;
 // Limit painting only. Keep input, simulation and sound on every animation
 // tick. Anchor to the previous deadline for 60/90/120 Hz and uneven frames.
-function paintDue(now) {
+function paintDue(now,firstStep=false) {
   if (save.eco!==true) return true;
   const interval=1000/30;
-  if (nextPaint!==null && now+.5<nextPaint) return false;
+  // Let the first stride use the next slot up to half a frame early. Keep
+  // the regular deadline below, so repeated presses cannot add extra paints.
+  if (nextPaint!==null && now+.5<nextPaint-(firstStep?interval/2:0)) return false;
   if (nextPaint===null || now-nextPaint>=interval) nextPaint=now;
   nextPaint+=interval;
   return true;
@@ -1867,7 +1950,11 @@ function animate(now) {
     if (arenas[match.arena].id==='wharf' && !match.done && match.outro<=0 && match.intro<=0 &&
         !match.f.some(p=>moves[p.action])) wharfAmbience(previousClock,match.clock);
     combatFeedback();
-    if (paintDue(now) || resized || match.done) drawFight();
+    const firstStep=stick?.firstStep && match.f[0].action==='walk';
+    if (paintDue(now,firstStep) || resized || match.done) {
+      if (firstStep) stick.firstStep=false;
+      drawFight();
+    }
     if (mode==='training') showLesson();
     if (match.done) results();
   } else if (!dialog && (view==='home' || view==='scene') && paintDue(now)) embers(now/1000);

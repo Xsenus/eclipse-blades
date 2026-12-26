@@ -557,7 +557,7 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .panel.controls{width:93%;font-size:.9em}
   .guide{grid-template-columns:1fr;gap:1.2em}
   .tips p{margin-top:.55em}
-  .fight,.layoutStage{
+  .fight,.layoutStage,.stickDemo{
     /* Leave room for a lesson and vertical dragging even at 115% button size. */
     --arena-y:calc(env(safe-area-inset-top) + clamp(110px,16dvh,172px));
     --lesson-space:max(72px,min(20vw,10.5dvh));
@@ -630,7 +630,7 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 .solo .special{order:2}
 .joystick{display:contents}
 @media(any-pointer:coarse),(max-width:950px),(max-aspect-ratio:9/10) {
-  .fight,.layoutStage{
+  .fight,.layoutStage,.stickDemo{
     --pad-foot:max(3dvh,env(safe-area-inset-bottom) + 5px);
     --pad-side:clamp(10px,2.8vw,42px);
     --solo-key:clamp(44px,min(15dvh,10.5vw,78px)*var(--pad-scale),90px);
@@ -739,7 +739,7 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
   .settings .bar{width:100%}
 }
 @media(max-aspect-ratio:9/10),(max-width:470px) {
-  .fight,.layoutStage{
+  .fight,.layoutStage,.stickDemo{
     --solo-gap:var(--pad-gap,5px);
     --solo-key:clamp(44px,min(16.4vw,9.2dvh,76px)*var(--pad-scale),87px);
   }
@@ -798,6 +798,34 @@ header [data-do^="shuffle:"] + .tools{margin-left:0}
 }
 @media(max-aspect-ratio:9/10) {
   .fight,.layoutStage{--ceiling:calc(var(--arena-y) + var(--arena-h) + var(--lesson-space))}
+}
+/* The sample uses the actual stick size, including the player's scale. */
+.padTools{display:grid;gap:.4em}
+[data-stick] .padTools{grid-template-columns:1.16fr 1fr}
+[data-stick] .settings .padTools .bar{justify-content:center;letter-spacing:0;padding:.3em .1em;gap:0}
+[data-stick] .padTools .bar svg{display:none}
+[data-stick] .padTools .bar span{margin:0}
+.panel.stickOptions{
+  width:min(92%,420px);text-align:center;padding:1em;gap:.8em;
+  font-size:clamp(14px,2.1dvh,17px);margin-block:env(safe-area-inset-top) env(safe-area-inset-bottom);
+  max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 6px);
+  overflow:auto;touch-action:pan-y;
+}
+.stickOptions h2{font-size:1.16em;line-height:44px;margin:0}
+.panel.stickOptions .round{width:44px;height:44px;right:.36em;top:.46em}
+.stickOptions .bar{min-height:44px;padding:.35em}
+.stickDemo{width:calc(2*var(--solo-key) + var(--solo-gap));margin-top:10px}
+.stickDemo .padkey{display:flex;align-items:center}
+.stickDemo output{display:block;margin-top:.55em;color:#acfcff;white-space:nowrap;width:230px;position:relative;left:50%;transform:translateX(-50%)}
+.stickDemo .joystick:before{
+  content:'';position:absolute;left:var(--origin-x,50%);top:-9px;transform:translateX(-50%);
+  width:var(--zone);height:5px;border-radius:4px;background:#77f5ff;box-shadow:0 0 8px #74f6ff;
+}
+@media(max-height:420px),(max-width:365px){
+  .panel.stickOptions{font-size:13px;gap:.3em;padding:.4em .9em}
+  .stickOptions h2{font-size:1.02em}
+  .stickOptions .bufferChoices button{min-height:46px}
+  .stickDemo output{margin-top:.22em}
 }
 .settings .padOptions .bar{padding:.3em .85em;color:var(--blue);font-size:.92em}
 .panel.layout{
