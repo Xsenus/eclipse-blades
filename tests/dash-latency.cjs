@@ -21,6 +21,11 @@ async function check(browser,width,height,eco) {
       match.intro=0;
       const draw=drawFight;
       let direction,release;
+      // Capture both tap durations and the gap on failure. An overloaded
+      // browser can deliver a hold instead of a short Playwright tap.
+      for (const type of ['pointerdown','pointerup','pointercancel']) {
+        game.addEventListener(type,event=>window.contacts?.push([type,event.timeStamp]),true);
+      }
       game.addEventListener('pointerup',event=>{
         if (event.isTrusted && event.pointerType==='touch' && arrowTap?.repeat) release=event.timeStamp;
       },true);
@@ -37,6 +42,7 @@ async function check(browser,width,height,eco) {
         match.reset(false);
         match.intro=0;
         direction=sign;
+        window.contacts=[];
         release=window.elapsed=null;
       };
     },eco);
@@ -47,7 +53,15 @@ async function check(browser,width,height,eco) {
       const r=keys[i%2];
       await page.evaluate(sign=>{prepare(sign);return new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));},i%2?-1:1);
       for (let j=0;j<2;j++) await page.touchscreen.tap(r.x+r.width/2,r.y+r.height/2);
-      await page.waitForFunction(()=>window.elapsed!=null,null,{timeout:2500});
+      try {
+        await page.waitForFunction(()=>window.elapsed!=null,null,{timeout:2500});
+      } catch (error) {
+        console.error(width,height,eco,i,await page.evaluate(()=>{
+          const {action,heading,x}=match.f[0];
+          return {contacts:window.contacts,action,heading,x};
+        }));
+        throw error;
+      }
       const elapsed=await page.evaluate(()=>window.elapsed);
       assert.ok(Number.isFinite(elapsed) && elapsed>=0,'Monotonic touch timestamp');
       if (i>=2) times.push(elapsed);
