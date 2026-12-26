@@ -1118,9 +1118,8 @@ class Match {
     // Ignore movement presses during a bind, including the final buffer window.
     const keys=p.rootTime ? ['special','heavy','light']:['special','heavy','light','dash','jump'];
     const skipTempo=p.hero.ability==='tempo' && !this.tempoPress(p,input.special);
-    const castingHook=p.action==='special' && p.hero.ability==='harpoon';
     const pressed=keys.find(key=>input[key] && !(key==='special' &&
-      (castingHook || skipTempo || p.hammerLatched || rootedSpecial(p))));
+      (p.harpoon || skipTempo || p.hammerLatched || rootedSpecial(p))));
     if (pressed) {
       p.buffer=pressed;
       p.bufferHeading=pressed==='dash' ? input.dashDirection||0:0;

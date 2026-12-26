@@ -199,6 +199,37 @@ const assert=require('node:assert/strict');
           press('light',hold);steps(65);
           check(match.stats[0].hookHits-before===expect,'Siv follow-up '+ms+' hold='+hold);
         }
+        for (const ms of [0,120,190]) {
+          save.attackBuffer=ms;
+          setup();
+          const [siv,enemy]=match.f;
+          siv.hero=heroes[heroIndex('siv')];
+          enemy.x=siv.x+230;
+          match.startAttack(siv,'special');
+          for (let i=0;i<120 && !siv.hookTime;i++) steps(1);
+          check(siv.hookTime && siv.time<harpoonSpec.end-.19,'Short reel ends before the buffer opens');
+          for (let i=0;i<60;i++) {
+            updatePadCues(combatPads[0],0);
+            const ready=siv.action==='idle' || (ms>0 && harpoonSpec.end-siv.time<=ms/1000+1e-9);
+            check(document.querySelector('.pad0').classList.contains('reeled')===ready,'Prompt timing '+ms);
+            if (ready) break;
+            steps(1);
+          }
+          const hits=match.stats[0].hookHits;
+          press('light');steps(50);
+          check(match.stats[0].hookHits===hits+1,'Tap the first highlighted frame '+ms);
+
+          setup();
+          const caster=match.f[0];
+          caster.hero=heroes[heroIndex('siv')];
+          match.startAttack(caster,'special');
+          steps(89);
+          check(!caster.harpoon && caster.energy<60 && caster.action==='special','Miss with 108 ms remaining');
+          press('special');steps(1);
+          check((caster.buffer==='special')===(ms>0),'Second throw queued '+ms);
+          steps(14);
+          check(caster.action===(ms ? 'special':'idle') && (caster.energy<10)===(ms>0),'Pay on second throw '+ms);
+        }
       }
       setup();
       save.attackBuffer=120;

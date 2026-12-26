@@ -712,7 +712,10 @@ function updatePadCues(pad,i) {
   const p=match.f[i];
   queueCue(pad,attackFor(p) && strikeKeys.includes(p.buffer) ? p.buffer:'');
   const rooted=p.rootTime>0;
-  const follow=p.hookTime>moves.light.wind && (p.action==='special' || p.action==='idle' || p.action==='walk');
+  // A short reel may finish while Siv is still recovering. Show the prompt
+  // only when a single tap will register at the selected buffer length.
+  const follow=p.hookTime>moves.light.wind && (p.action==='idle' || p.action==='walk' ||
+    (attackFor(p)===harpoonSpec && bufferOpen(harpoonSpec,attackTime(p,harpoonSpec))));
   if (follow!==pad.follow) {
     pad.el.classList.toggle('reeled',follow);
     pad.follow=follow;
@@ -1381,6 +1384,9 @@ function combatFeedback(prime=false) {
 // hitstun and dash timing in Match.control, along with the actual attack cost.
 const strikeKeys=['light','heavy','special'];
 const stepInputs=[null,null];
+function bufferOpen(attack,elapsed) {
+  return save.attackBuffer>0 && elapsed>=attack.wind && attack.end-elapsed<=save.attackBuffer/1000+1e-9;
+}
 function playerControls(side,attack,withTaps) {
   const held=inputs[side],fresh=withTaps && taps[side];
   const input=fresh ? {...held,...fresh}:held;
@@ -1391,8 +1397,7 @@ function playerControls(side,attack,withTaps) {
   if (!input.light && !input.heavy && !input.special) return input;
 
   const elapsed=attackTime(p,attack);
-  const opening=fresh && !defend && elapsed>=attack.wind && save.attackBuffer>0 &&
-    attack.end-elapsed<=save.attackBuffer/1000+1e-9;
+  const opening=fresh && !defend && bufferOpen(attack,elapsed);
   // Sustained attacks still repeat on the first free tick. Releasing early
   // must not leave a fresh 190 ms buffer on every tick the key was held.
   const repeat=!defend && !p.buffer && elapsed+1/120>=attack.end;
