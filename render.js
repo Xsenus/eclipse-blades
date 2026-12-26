@@ -1639,12 +1639,11 @@ function depthsWeapon(p,frame,color) {
 }
 // Before the second tap the ring marks the automatic burst. A queued
 // detonation moves it to the first armed position even during wind-up.
+const pearlPending=p=>p.pearl || (p.action==='special' && p.hero.ability==='pearl' && !p.struck);
 function pearlMark(p,o,color) {
   const r=p.pearl;
   const start=r?r.start:p.x;
-  const dir=r?r.dir:Math.sign(o.x-p.x)||p.dir;
-  const range=p.pearlQueued?pearlSpec.arm:pearlSpec.reach;
-  const x=clamp(start+dir*range,35,1245);
+  const x=pearlTarget(p,o);
   const w=pearlSpec.radius;
   const progress=r?clamp(Math.abs(r.x-start)/Math.max(1,Math.abs(x-start)),0,1):0;
   ctx.save();ctx.translate(x,floorY-3);
@@ -3631,8 +3630,13 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
   if (!portrait) {
     // A teleport back to a corner can outrun the smoothed camera.
     const [a,b]=match.f;
-    const low=Math.max(0,Math.min(a.x,b.x,a.recall?.x??1280,b.recall?.x??1280)-117);
-    const high=Math.min(1280,Math.max(a.x,b.x,a.recall?.x??0,b.recall?.x??0)+117);
+    let low=Math.max(0,Math.min(a.x,b.x,a.recall?.x??1280,b.recall?.x??1280)-117);
+    let high=Math.min(1280,Math.max(a.x,b.x,a.recall?.x??0,b.recall?.x??0)+117);
+    for (const p of match.f) if (pearlPending(p)) {
+      const x=pearlTarget(p,match.f[1-p.side]);
+      low=Math.max(0,Math.min(low,Math.min(x,p.pearl?.x??x)-pearlSpec.radius));
+      high=Math.min(1280,Math.max(high,Math.max(x,p.pearl?.x??x)+pearlSpec.radius));
+    }
     const width=Math.max(high-low,1280/match.zoom);
     const left=clamp(match.focus*(1-width/1280),Math.max(0,high-width),Math.min(low,1280-width));
     return {left,zoom:1280/width};
@@ -3670,9 +3674,9 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
     include(p.gear?.x,gearSpec.radius);
     include(p.recall?.x,121);
     if (p.ball) include(p.ball.x,cannonSpec.radius);
-    if (p.pearl) {
-      include(p.pearl.x,pearlSpec.radius);
-      if (!p.pearlQueued) include(p.pearl.end,pearlSpec.radius);
+    if (pearlPending(p)) {
+      include(pearlTarget(p,match.f[1-p.side]),pearlSpec.radius);
+      include(p.pearl?.x,pearlSpec.radius);
     }
     if (p.falcon) {
       include(p.falcon.x,76);
@@ -3853,7 +3857,7 @@ function drawMatch(match,shake,portrait=false) {
   ctx.restore();
   for (const p of match.f) {
     const tint=matchTint(p,match);
-    if (p.pearl || (p.action==='special' && p.hero.ability==='pearl' && !p.struck))
+    if (pearlPending(p))
       pearlMark(p,match.f[1-p.side],tint);
     if (p.falcon) falconMark(p.falcon,tint);
     if (p.action==='special' && p.hero.ability==='claw' && !p.struck) clawRange(p,tint);

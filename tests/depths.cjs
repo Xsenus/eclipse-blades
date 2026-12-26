@@ -62,6 +62,10 @@ const assert=require('node:assert/strict');
               throw Error('Out of view at tick '+ticks+' for x='+x+' in '+[left,zoom]);
           }
           for (const f of match.f) visible(f.x,117);
+          // The warning ring must already be in view during the wind-up,
+          // even with the two fighters almost touching.
+          if (side===0 && ticks<30)
+            visible(Math.min(caster.x+pearlSpec.reach,1245),pearlSpec.radius);
           if (caster.pearl) {
             visible(caster.pearl.x,pearlSpec.radius);
             if (!caster.pearlQueued) visible(caster.pearl.end,pearlSpec.radius);
@@ -74,7 +78,7 @@ const assert=require('node:assert/strict');
         };
       });
       for (const [side,ticks,gap,name,hp,frame,fx] of [
-        [0,7,620,'wind',100,16,'pearlWind'],[0,30,620,'release',100,17,'pearlLaunch'],
+        [0,8,100,'close',100,16,'pearlWind'],[0,7,620,'wind',100,16,'pearlWind'],[0,30,620,'release',100,17,'pearlLaunch'],
         [0,47,620,'prime',100,18,'pearlPrime'],[0,72,620,'signal',100,19],
         [0,90,620,'flight',100,0],[0,101,620,'last',100,0],
         [0,102,620,'burst',76,0,'pearlBurst'],[0,123,620,'light',76,0],
