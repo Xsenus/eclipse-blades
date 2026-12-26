@@ -23,12 +23,12 @@ const windSounds={quake:'iceWind',thunder:'thunderWind',crescent:'windCast',geys
   cannon:'cannonWind',anchor:'anchorWind',falcon:'falconWind',claw:'clawWind',pearl:'pearlWind',surge:'surgeWind',
   rail:'railWind',grapple:'grappleWind',wyrm:'wyrmWind',roar:'roarWind',draw:'drawWind',ram:'ramWind'};
 const drawReady=p=>!!p.draw && !p.draw.released && p.time+1e-9>=drawSpec.open && p.time<=drawSpec.close+1e-9;
-function releaseDraw(p) {
+function releaseDraw(p,step=0) {
   const r=p.draw;
   if (!r || r.released) return;
   r.perfect=drawReady(p);
   r.released=true;
-  r.wind=clamp(p.time,drawSpec.wind,drawSpec.auto);
+  r.wind=clamp(p.time+step,drawSpec.wind,drawSpec.auto);
   r.end=r.wind+drawSpec.recovery;
   if (r.perfect) r.damage=drawSpec.boostDamage;
 }
@@ -2039,7 +2039,12 @@ class Match {
       p.vx=p.vy=0;
     }
     if (!input.special) p.hammerLatched=false;
-    if (!input.special) p.drawLatched=false;
+    // Use the visible phase for the release. The shot itself is resolved
+    // at the end of this tick. During hitstop neither clock advances.
+    if (!input.special) {
+      p.drawLatched=false;
+      if (p.draw && !p.draw.released) releaseDraw(p,dt);
+    }
     if (!p.chainTime) p.chain=0;
     if (!p.bufferTime) p.buffer='';
     p.energy=Math.min(100,p.energy+dt*(this.practice ? 24:2.4*(this.trial?.energyRate||1)));
@@ -2087,7 +2092,7 @@ class Match {
           this.effect('drawReady',p,p.hero.color,p.x,drawSpec.y);
           this.sound('drawReady');
         }
-        if (!input.special || p.time+1e-9>=drawSpec.auto) releaseDraw(p);
+        if (p.time+1e-9>=drawSpec.auto) releaseDraw(p);
       }
       if (p.ram && !p.struck && p.time+1e-9>=ramSpec.start) {
         const r=p.ram;

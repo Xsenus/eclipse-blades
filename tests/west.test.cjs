@@ -15,10 +15,11 @@ function input(m,side,n,a={},b={}) {
 }
 
 test('Дуэль на обеих сторонах. Тап, границы золотого окна и автоматический выстрел',()=>{
-  for (const side of [0,1]) for (const release of [1,26,27,28,38,39,48,64,65,77,78,95]) {
+  for (const side of [0,1]) for (const release of [1,26,27,28,38,39,40,48,64,65,66,77,78,95]) {
     const m=bout(jess,580,0,side),p=m.f[side],o=m.f[1-side];
     const tick=Math.max(27,Math.min(release,78));
-    const gold=release>=39 && release<=64;
+    // The first press starts time at zero. A release observes the last held tick.
+    const gold=release-1>=39 && release-1<=64;
     for (let i=0;i<tick;i++) input(m,side,1,i<release?special:{});
     assert.equal(o.hp,100);
     input(m,side,1,tick<release?special:{});
@@ -29,7 +30,7 @@ test('Дуэль на обеих сторонах. Тап, границы зол
     assert.ok(Math.abs(p.draw.end-p.draw.wind-.4)<1e-9);
     assert.equal(m.stats[side].draws,1);
     assert.equal(m.stats[side].perfectDraws,Number(gold));
-    assert.equal(m.sounds.includes('drawReady'),release>=39);
+    assert.equal(m.sounds.includes('drawReady'),release-1>=39);
     assert.equal(m.sounds.includes('drawGold'),gold);
     assert.equal(m.sounds.includes('drawShot'),!gold);
     step(m,150);

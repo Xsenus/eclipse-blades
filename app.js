@@ -1525,6 +1525,7 @@ function keyState(side,action,down,pointerId) {
   // A release and the next press can fall between two simulation ticks.
   // Only release the latch after the last finger or key has let go.
   if (!down && action==='special') {
+    match.f[side].drawLatched=false;
     match.f[side].tempoDown=false;
     match.f[side].pearlDown=false;
     if (!side) cancelledOpening=false;
@@ -2162,13 +2163,13 @@ function playerControls(side,attack,withTaps) {
   const repeat=!defend && !p.buffer && elapsed+1/120>=attack.end;
   // Keep a held, buffered pearl latched until the physical release. A
   // filtered frame here would turn the hold into a second tap at launch.
-  const cast=p.pearlDown || !!p.pearl || (p.action==='special' &&
-    (p.hero.ability==='tempo' || p.hero.ability==='pearl' || p.hammerLatched || p.drawLatched));
+  const cast=p.drawLatched || p.pearlDown || !!p.pearl || (p.action==='special' &&
+    (p.hero.ability==='tempo' || p.hero.ability==='pearl' || p.hammerLatched));
   // On normal timing Siv can also call the quick cut during a successful reel.
   const reel=save.attackBuffer===190 && p.harpoon?.hooked && !defend && fresh.light;
   const out=fresh ? input:{...held};
   for (const key of strikeKeys) {
-    // Zar and Mari read the second edge themselves. Magn needs the entire hold.
+    // Zar and Mari read the second edge. Jess and Magn need the entire hold.
     if ((key==='special' && cast) || (key==='light' && reel)) continue;
     if (input[key] && !(opening && fresh[key]) && !(repeat && held[key])) out[key]=false;
   }
