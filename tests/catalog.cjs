@@ -35,7 +35,7 @@ const assert=require('node:assert/strict');
       await Promise.all(keys.map(k=>loadArt(k).decode()));
       for(const h of heroes) {
         const sheet=art[h.sheet];
-        const count=['slide','mine','wheel','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram','javelin','stomp','scarab','jaws','graffiti','uppercut','flock','vaultFall','bunny','spring','pepper','wok','prism','shell','pollen','antler'].includes(h.ability)?20:16;
+        const count=['slide','mine','wheel','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram','javelin','stomp','scarab','jaws','graffiti','uppercut','flock','vaultFall','bunny','spring','pepper','wok','prism','shell','pollen','antler','lens'].includes(h.ability)?20:16;
         if(sheet.width!==1536 || sheet.height!==count/4*384 || hands[h.id]?.length!==count) throw Error(h.id);
       }
       for(const c of chapters) if(heroIndex(c.enemy)<0 || arenaIndex(c.stage)<0) throw Error(c.id);
@@ -43,7 +43,7 @@ const assert=require('node:assert/strict');
       window.realArenas=arenas.slice();
     });
     const largest=await p.evaluate(()=>Math.max(realHeroes.length,realArenas.length));
-    assert.ok(await p.evaluate(()=>realHeroes.length>=57 && realArenas.length>=57));
+    assert.ok(await p.evaluate(()=>realHeroes.length>=58 && realArenas.length>=59));
     for(const [width,height] of [[1280,720],[320,568],[568,320],[390,844],[844,390]]) {
       await p.setViewportSize({width,height});
       for(let n=6;n<=largest+1;n++) {

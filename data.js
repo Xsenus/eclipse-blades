@@ -111,6 +111,18 @@ const pollenSpec={wind:.25, end:.75, offset:80, reach:720, speed:600, slow:300, 
   trigger:120, delay:.4, y:100, height:145, damage:18, manualDamage:24, coreDamage:32, push:255, launch:215};
 const antlerSpec={wind:.375, end:1.2, range:245, height:55, duration:.5, peak:215, landing:210,
   breaker:true, damage:26, push:165, stun:.32};
+const lensSpec={wind:.2, end:1.15, sweep:.75, near:110, range:860, radius:118, core:58, height:235,
+  damage:18, boostDamage:29, push:340};
+// The floor mark, button and hit test share one point even near a wall.
+function lensCenter(p,t=p.time) {
+  const s=lensSpec,u=Math.min(1,Math.max(0,(t-s.wind)/s.sweep));
+  return Math.min(1210,Math.max(70,p.x+p.dir*(s.near+(s.range-s.near)*u)));
+}
+function lensZone(p,o,x=lensCenter(p)) {
+  if (o.y>lensSpec.height) return 0;
+  const gap=Math.abs(o.x-x);
+  return gap<=lensSpec.core+1e-9 ? 2:gap<=lensSpec.radius+1e-9 ? 1:0;
+}
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -282,7 +294,10 @@ const heroes = [
     special:'Золотая пыльца', skill:'Облако замедляется у цели и взрывается на 17 урона. Повтори молнию в полёте для 22, в центре — 29. Поставь блок или уйди.' },
   { id:'ruby', portrait:'p56', bannerTop:99, sheet:'f56', ability:'antler', aiRange:antlerSpec.range,
     name:'Рубин', title:'Жук-олень', color:'#ff4539', speed:321, power:.93,
-    special:'Бросок рогами', skill:'Ближний захват пробивает блок. Рубин перебрасывает цель за спину и наносит 24 урона при приземлении. Подпрыгни или парируй.' }
+    special:'Бросок рогами', skill:'Ближний захват пробивает блок. Рубин перебрасывает цель за спину и наносит 24 урона при приземлении. Подпрыгни или парируй.' },
+  { id:'finn', portrait:'p57', bannerTop:86, sheet:'f57', ability:'lens', aiRange:lensSpec.range+lensSpec.radius,
+    name:'Финн', title:'Смотритель маяка', color:'#65f4ff', speed:316, power:1,
+    special:'Луч маяка', skill:'Нажми молнию, чтобы пустить луч. Нажми снова для выстрела. Край луча наносит 18 урона, центр — 29. Блокируй вспышку.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -341,7 +356,9 @@ const arenas = [
   {id:'geode', name:'Аметистовый грот', art:'a53', thumb:'thumbs/a53'},
   {id:'terrace', name:'Нефритовые террасы', art:'a54', thumb:'thumbs/a54'},
   {id:'lotus', name:'Озеро лотосов', art:'a55', thumb:'thumbs/a55'},
-  {id:'hive', name:'Золотой улей', art:'a56', thumb:'thumbs/a56'}
+  {id:'hive', name:'Золотой улей', art:'a56', thumb:'thumbs/a56'},
+  {id:'lighthouse', name:'Маяк в шторме', art:'a57', thumb:'thumbs/a57'},
+  {id:'lantern', name:'Зал линзы', art:'a58', thumb:'thumbs/a58'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
@@ -623,6 +640,17 @@ const bloomLevels=[
     hint:'Жми молнию. У цели нажми ещё раз на ×2.',
     goal:'Взорви пыльцу вручную',report:m=>'Ручные взрывы · '+m.stats[0].manualPollens,earned:m=>m.stats[0].manualPollens>0}
 ];
+const signalLevels=[
+  {id:'fog',title:'Туман над рифом',player:'finn',enemy:'atlas',stage:'lighthouse',startGap:825,openingCast:true,
+    hint:'Жми молнию один раз. Луч дойдёт до Атласа.',
+    goal:'Попади лучом',report:m=>'Попадания лучом · '+m.stats[0].lenses,earned:m=>m.stats[0].lenses>0},
+  {id:'wick',title:'Смена вахты',player:'kira',enemy:'finn',stage:'lantern',startGap:580,openingCast:true,
+    hint:'Обгони луч. Сразу жми молнию для подката.',
+    goal:'Сбей Финна подкатом',report:m=>'Подкаты · '+m.stats[0].slides,earned:m=>m.stats[0].slides>0},
+  {id:'dawn',title:'Первый рассвет',player:'finn',enemy:'golem',stage:'lantern',startGap:510,openingCast:true,
+    hint:'Жми молнию. На золотом ×2 нажми ещё раз.',
+    goal:'Попади центром луча',report:m=>'Точно в центр · '+m.stats[0].lensCores,earned:m=>m.stats[0].lensCores>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
@@ -648,7 +676,8 @@ const trialRoutes=[
   {id:'toybox',title:'Мастерская чудес',short:'Цех',stages:toyboxLevels},
   {id:'kitchen',title:'Битва поваров',short:'Вок',stages:kitchenLevels},
   {id:'prism',title:'Сердце кристалла',short:'Кристалл',stages:prismLevels},
-  {id:'bloom',title:'Сад великанов',short:'Сад',stages:bloomLevels}
+  {id:'bloom',title:'Сад великанов',short:'Сад',stages:bloomLevels},
+  {id:'signal',title:'Последний маяк',short:'Маяк',stages:signalLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},

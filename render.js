@@ -144,6 +144,7 @@ const sheetImage=hero=>battleImage(hero.sheet);
 const TAU=2*Math.PI;
 const floorY=617;
 const hands={
+  finn:[[121,65],[125,73],[117,72],[115,50],[33,83],[138,71],[133,117],[99,11],[96,17],[104,138],[125,94],[137,110],[30,109],[87,142],[117,136],[111,21],[47,103],[115,73],[133,75],[115,97]],
   mira:[[105,56],[105,80],[112,92],[89,51],[107,76],[132,63],[34,143],[95,18],[84,21],[107,144],[129,84],[74,97],[100,52],[76,142],[81,134],[90,14],[130,68],[82,55],[119,59],[122,43]],
   ruby:[[113,66],[120,91],[114,82],[100,54],[40,60],[136,68],[41,141],[108,18],[88,19],[82,139],[134,93],[88,71],[116,66],[68,139],[79,139],[45,12],[127,76],[61,105],[121,32],[26,20]],
   onyx:[[117,77],[115,79],[125,50],[117,84],[43,54],[132,71],[43,139],[106,20],[59,26],[90,135],[132,106],[101,85],[127,71],[71,140],[120,110],[101,24],[117,87],[76,101],[66,123],[70,140]],
@@ -220,6 +221,10 @@ function pose(p,t) {
     case 'third': return n<.1 ? [9,-.2]:n<.24 ? [5,.8-(n-.1)*15]:[7,-1.37];
     case 'air': return n<.08 ? [8,-1.8]:n<.24 ? [5,-1.16+(n-.08)*13]:[6,.47];
     case 'special':
+      if (p.hero.ability==='lens') {
+        if (!p.struck) return [n<.12?16:17,0];
+        return [n<p.lens.wind+.115?18:19,0];
+      }
       if (p.hero.ability==='pollen') {
         const t=n+1e-9;
         return [t<.125?16:t<pollenSpec.wind?17:t<.45?18:19,0];
@@ -1892,6 +1897,122 @@ function lotusBud(c,open,hot) {
   ctx.beginPath();ctx.arc(0,0,9,0,TAU);
   ctx.fillStyle=hot?'#fffde4':'#ffbb2c';ctx.fill();
   ctx.lineWidth=2;ctx.strokeStyle='#80431c';ctx.stroke();
+  ctx.restore();
+}
+// The inner ring and the edge of the beam correspond to the two damage zones.
+function lighthouseAim(p,o,tint) {
+  const s=lensSpec,x=p.lensX??lensCenter(p),zone=lensZone(p,o,x);
+  const hot=zone===2,c=hot?'#ffd14a':tint;
+  const u=clamp(p.time/s.wind,0,1);
+  const r=s.radius,core=s.core;
+  ctx.save();
+  ctx.translate(x,floorY-3);
+  ctx.globalAlpha=.35+.65*u;
+  if (p.time>=.12) {
+    // Frame 17 holds the lantern at (115,73) on the 150-unit sprite.
+    const source=p.x+p.dir*62-x,y=-113-p.y;
+    ctx.beginPath();
+    ctx.moveTo(source,y-5);
+    ctx.lineTo(0,-s.height);
+    ctx.lineTo(0,0);
+    ctx.lineTo(source,y+5);
+    ctx.closePath();
+    ctx.fillStyle=c+'36';ctx.fill();
+    for(let i=0;i<=4;i++) line(source,y,0,-s.height*i/4,i%2?1:2,c+'88');
+  }
+  ctx.fillStyle=c+(hot?'42':'20');
+  ctx.fillRect(-core,-s.height,2*core,s.height);
+  ctx.lineCap='round';
+  for(const dir of [-1,1]) {
+    const edge=dir*r;
+    line(edge,0,edge,-s.height,2,c+'98');
+    line(edge,0,edge,-22,6,c);
+    line(edge,-s.height,edge-dir*22,-s.height,5,c);
+    line(dir*core,-s.height,dir*core,0,2,'#ffe18bad');
+  }
+  ctx.save();ctx.scale(1,.21);
+  for(const radius of [r,core]) {
+    ctx.beginPath();ctx.arc(0,0,radius,0,TAU);
+    ctx.strokeStyle='#041226';ctx.lineWidth=13;ctx.stroke();
+    ctx.strokeStyle=radius===core?'#ffc740':c;
+    ctx.lineWidth=7;ctx.stroke();
+  }
+  ctx.restore();
+  // Compass above the target remains readable when the fighter covers the light.
+  ctx.translate(0,-s.height-18);
+  ctx.beginPath();ctx.arc(0,0,24,0,TAU);
+  ctx.fillStyle='#061f36ee';ctx.fill();
+  ctx.strokeStyle=c;ctx.lineWidth=3;ctx.stroke();
+  const progress=clamp((p.time-s.wind)/s.sweep,0,1);
+  ctx.beginPath();ctx.arc(0,0,29,-Math.PI/2,TAU*(progress-.25));
+  ctx.strokeStyle='#fff5cc';ctx.lineWidth=4;ctx.stroke();
+  ctx.beginPath();
+  for(let i=0;i<8;i++) {
+    const a=i*TAU/8,length=i%2?6:hot?22:16;
+    ctx.lineTo(length*Math.cos(a),length*Math.sin(a));
+  }
+  ctx.closePath();ctx.fillStyle=hot?'#ffed96':zone?c:'#80a7bd';ctx.fill();
+  ctx.restore();
+}
+function lighthouseFlash(type,u,tint) {
+  if (type==='lensWind') {
+    ctx.strokeStyle=tint;ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(0,0,51*(1-u)+8,0,TAU);ctx.stroke();
+    return;
+  }
+  const hot=type==='lensCore';
+  const c=hot?'#ffcd47':tint;
+  if (!hot) {
+    const width=lensSpec.radius*(1-u)**3;
+    ctx.fillStyle=c+'65';ctx.fillRect(-width,-lensSpec.height,width*2,lensSpec.height);
+    line(0,-lensSpec.height,0,0,12*(1-u)+1,'#faffff');
+    for(const sign of [-1,1]) {
+      const x=sign*lensSpec.radius;
+      line(x*(1-u),0,x,-lensSpec.height,6*(1-u)+1,c);
+    }
+  }
+  ctx.translate(0,-116);
+  if (hot) glow(0,0,134,'#ffb526db');
+  const e=1-(1-u)**3;
+  ctx.strokeStyle=c;ctx.lineWidth=4;
+  ctx.beginPath();ctx.arc(0,0,15+e*(hot?173:100),0,TAU);ctx.stroke();
+  for(let i=0;i<12;i+=sceneryStep(i)) {
+    const a=i*TAU/12+(hot?0:TAU/24);
+    const x=Math.cos(a),y=Math.sin(a);
+    const r=e*(hot?170:107),l=(i%3?20:63)*(1-u);
+    line(x*r,y*r,x*(r+l),y*(r+l),i%3?3:6,hot?'#ffe782':'#c2faff');
+  }
+}
+function lighthouseWeather(stage,t,dx) {
+  if (reduceWharfMotion.matches) return;
+  const storm=stage==='lighthouse';
+  ctx.save();ctx.translate(-dx,0);
+  if (storm) {
+    ctx.save();ctx.translate(290,70);
+    ctx.rotate(.13+.19*Math.sin(.87*t));
+    ctx.beginPath();ctx.moveTo(0,-5);ctx.lineTo(1530,-98);
+    ctx.lineTo(1530,98);ctx.lineTo(0,5);ctx.closePath();
+    ctx.fillStyle='#ffe78e29';ctx.fill();
+    stageLight(0,0,88,'#ffce4da8');
+    ctx.restore();
+    ctx.beginPath();
+    for(let i=0;i<62;i+=sceneryStep(i)) {
+      const y=(i*137+t*(740+i%5*30))%756-32;
+      const x=(i*359)%1800-130-y*.22;
+      ctx.moveTo(x,y);ctx.lineTo(x-5,y+22);
+    }
+    ctx.strokeStyle='#a6dcff60';ctx.lineWidth=1.6;ctx.stroke();
+  } else {
+    ctx.globalAlpha=.68+.22*Math.sin(t*2.2);
+    stageLight(1250,255,192,'#ffdb69cf');
+    for(let i=0;i<32;i+=sceneryStep(i)) {
+      const u=(i*.618+t*.10)%1;
+      const x=i*683%1680-190+32*Math.sin(TAU*u+i);
+      const y=550-500*u;
+      ctx.globalAlpha=Math.sin(u*Math.PI)**2;
+      line(x-2,y,x+2,y-3,3,'#fff1a1');
+    }
+  }
   ctx.restore();
 }
 function pollenRange(p,o,tint) {
@@ -3761,6 +3882,14 @@ function blade(p,frame,angle,color) {
     ctx.restore();
   }
   ctx.lineCap='round';
+  if (p.hero.ability==='lens') {
+    if (frame>=16) {
+      glow(0,0,frame===18?47:27,'#ffcf4fe8');
+      glow(0,0,12,'#fffffa');
+    } else if (attackFor(p)) glow(0,0,19,color+'aa');
+    ctx.restore();
+    return;
+  }
   if (p.hero.ability==='pollen' || p.hero.ability==='antler') {
     if (p.hero.ability==='pollen' && frame===17) {
       glow(0,0,38,'#ffe09dcc');
@@ -4057,7 +4186,7 @@ function fighterArt(p,t,mirror) {
   }
   if (p.wheel && frame>=17) wheelFlight(p,color);
   else if (p.piston || p.action==='dash' ||
-      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram','javelin','stomp','scarab','jaws','graffiti','uppercut','flock','vaultFall','bunny','spring','pepper','wok','prism','shell','pollen','antler'].includes(p.hero.ability))) {
+      (p.action==='special' && !['mine','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram','javelin','stomp','scarab','jaws','graffiti','uppercut','flock','vaultFall','bunny','spring','pepper','wok','prism','shell','pollen','antler','lens'].includes(p.hero.ability))) {
     glow(0,-78,123,color+'77');
     for (let i=1;i<=3;i++) {
       ctx.globalAlpha=.21/i;
@@ -4194,6 +4323,8 @@ function particles(effect) {
   ctx.globalAlpha=1-u;
   if (type.startsWith('tempo') || type.startsWith('sand')) {
     sandsEffect(effect,u,color);
+  } else if (type.startsWith('lens')) {
+    lighthouseFlash(type,u,color);
   } else if (type.startsWith('pollen') || type.startsWith('antler')) {
     gardenImpact(effect,u,color);
   } else if (type.startsWith('prism') || type.startsWith('shell')) {
@@ -5478,6 +5609,7 @@ function neonWeather(stage,t,dx) {
   ctx.restore();
 }
 function weather(stage,t,dx) {
+  if (stage==='lighthouse' || stage==='lantern') return lighthouseWeather(stage,t,dx);
   if (stage==='lotus' || stage==='hive') return gardenWeather(stage,t,dx);
   if (stage==='geode' || stage==='terrace') return crystalWeather(stage,t,dx);
   if (stage==='bistro' || stage==='market') return kitchenWeather(stage,t,dx);
@@ -5736,6 +5868,11 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
         low=Math.max(0,Math.min(low,turn-65));
         high=Math.min(1280,Math.max(high,turn+65));
       }
+      if (p.lens) {
+        const aim=p.lensX??lensCenter(p);
+        low=Math.max(0,Math.min(low,aim-lensSpec.radius));
+        high=Math.min(1280,Math.max(high,aim+lensSpec.radius));
+      }
       const x=p.pollen?.x??p.prism?.x??p.pepper?.x??p.spring?.x??p.bunny?.x??p.flock?.x??p.rock?.x??p.javelinX??p.aftershock?.x??p.scarab?.x;
       if (x==null) continue;
       const r=p.pollen?pollenSpec.radius:p.prism?65:p.pepper?47:p.spring?springSpec.radius:p.bunny?bunnySpec.radius:
@@ -5804,6 +5941,7 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
       include(p.prism?.x,65);
       include(p.prism?.turn??clamp(p.x+p.dir*prismSpec.reach,30,1250),65);
     }
+    if (p.lens) include(p.lensX??lensCenter(p),lensSpec.radius);
     include(p.pollen?.x,pollenSpec.radius);
     include(p.bunny?.x,bunnySpec.radius);
     include(p.spring?.x,springSpec.radius);
@@ -5870,7 +6008,7 @@ function fightLens(match,portrait,height=1280*canvas.height/canvas.width) {
   return {left,zoom:1280/width};
 }
 // Source Y where the far edge of the playable floor begins in each panorama.
-const boardEdges={lotus:348,hive:354,geode:360,terrace:381,bistro:387,market:385,workshop:387,railway:376,castle:426,chapel:410,yard:432,rooftop:407,delta:423,crypt:387,summit:426,maze:388,canyon:386,saloon:353,bamboo:450,palace:446,launch:476,lunar:476,reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
+const boardEdges={lighthouse:390,lantern:365,lotus:348,hive:354,geode:360,terrace:381,bistro:387,market:385,workshop:387,railway:376,castle:426,chapel:410,yard:432,rooftop:407,delta:423,crypt:387,summit:426,maze:388,canyon:386,saloon:353,bamboo:450,palace:446,launch:476,lunar:476,reef:457,abyss:458,canopy:475,cenote:465,flagship:463,haven:463,shrine:507,falls:475,depot:492,express:434,ring:479,carnival:434,neon:433,reactor:414,fjord:428,wolfhall:464,sungate:510,clocktower:491};
 function paintPanorama(g,stage,bg,dx) {
   if (boardEdges[stage.id]) {
     const edge=boardEdges[stage.id];
@@ -6020,6 +6158,7 @@ function drawMatch(match,shake,portrait=false) {
   for (const p of match.f) {
     const tint=matchTint(p,match);
     showMissedDash(p,match.clock,tint);
+    if (p.lens && !p.struck) lighthouseAim(p,match.f[1-p.side],tint);
     if (p.pollen) pollenRange(p,match.f[1-p.side],tint);
     if (p.hero.ability==='antler' && p.action==='special' && !p.struck) antlerTell(p,tint);
     if (p.prism || (p.action==='special' && !p.struck && p.hero.ability==='prism')) prismTell(p,tint);
