@@ -15,13 +15,32 @@ const specialTimings={thunder:thunderSpec,geyser:geyserSpec,aegis:aegisSpec,fans
   harpoon:harpoonSpec,icebreaker:icebreakerSpec,slide:slideSpec,mine:mineSpec,wheel:wheelSpec,trump:trumpSpec,
   gear:gearSpec,piston:pistonSpec,recall:recallSpec,chime:chimeSpec,cannon:cannonSpec,anchor:anchorSpec,
   falcon:falconSpec,claw:clawSpec,pearl:pearlSpec,surge:surgeSpec,rail:railSpec,grapple:grappleSpec,
-  wyrm:wyrmSpec,roar:roarSpec};
+  wyrm:wyrmSpec,roar:roarSpec,draw:drawSpec,ram:ramSpec};
 const windSounds={quake:'iceWind',thunder:'thunderWind',crescent:'windCast',geyser:'geyserWind',aegis:'aegisWind',
   fans:'fanWind',ridge:'ridgeWind',dive:'diveLift',phantom:'phantomStep',forgeHammer:'hammerWind',thorn:'thornDraw',
   tempo:'tempoWind',hourglass:'sandWind',harpoon:'harpoonWind',icebreaker:'axeWind',slide:'slideWind',mine:'mineWind',
   wheel:'wheelWind',trump:'trumpWind',gear:'gearWind',piston:'pistonWind',recall:'recallWind',chime:'chimeWind',
   cannon:'cannonWind',anchor:'anchorWind',falcon:'falconWind',claw:'clawWind',pearl:'pearlWind',surge:'surgeWind',
-  rail:'railWind',grapple:'grappleWind',wyrm:'wyrmWind',roar:'roarWind'};
+  rail:'railWind',grapple:'grappleWind',wyrm:'wyrmWind',roar:'roarWind',draw:'drawWind',ram:'ramWind'};
+const drawReady=p=>!!p.draw && !p.draw.released && p.time+1e-9>=drawSpec.open && p.time<=drawSpec.close+1e-9;
+function releaseDraw(p) {
+  const r=p.draw;
+  if (!r || r.released) return;
+  r.perfect=drawReady(p);
+  r.released=true;
+  r.wind=clamp(p.time,drawSpec.wind,drawSpec.auto);
+  r.end=r.wind+drawSpec.recovery;
+  if (r.perfect) r.damage=drawSpec.boostDamage;
+}
+// Estimate contact from the visible run, never from the defender's intended move.
+function ramArrival(p,o) {
+  if (!o.ram || o.struck || p.y>ramSpec.height) return Infinity;
+  const ahead=(p.x-o.x)*o.dir;
+  const left=Math.max(0,ahead-ramSpec.range);
+  if (ahead<=0 || left+o.ram.travel>ramSpec.advance+1e-9) return Infinity;
+  return Math.max(0,ramSpec.start-o.time)+left/ramSpec.speed;
+}
+const strongRam={...ramSpec,damage:ramSpec.boostDamage,push:590,launch:430,breaker:true};
 const roarOpen=p=>p.hero.ability==='roar' && p.action==='special' && !p.roarBoost &&
   p.time+1e-9>=roarSpec.guard && p.time+1e-9<roarSpec.close;
 const lionRoar={...roarSpec,range:roarSpec.boostRange,damage:roarSpec.boostDamage,push:560,launch:365};
@@ -74,9 +93,11 @@ const attackTime=(p,attack)=>attack===tempoSpec || attack===tempoFinish || attac
   attack===recallSpec || attack===chimeSpec || attack===cannonSpec || attack===anchorSpec ||
   attack===falconSpec || attack===clawSpec || attack===boostedClaw || attack===pearlSpec ||
   attack===surgeSpec || attack===surgeWave || attack===surgeCrest ||
-  attack===railSpec || attack===grappleSpec || attack===wyrmSpec || attack===roarSpec ? p.time+1e-9:p.time;
+  attack===railSpec || attack===grappleSpec || attack===wyrmSpec || attack===roarSpec ||
+  attack===p.draw || attack===p.ram ? p.time+1e-9:p.time;
 function attackFor(p) {
   if (p.action!=='special') return moves[p.action];
+  if (p.draw || p.ram) return p.draw || p.ram;
   if (p.hammerCharged) return hotHammerSpec;
   if (p.clawBoost) return boostedClaw;
   if (p.surgePhase) return p.surgeBoost ? surgeCrest:surgeWave;
@@ -131,7 +152,7 @@ function harpoonArrival(p,o) {
   if (o.struck || ahead<0 || ahead>o.hero.aiRange) return Infinity;
   return harpoonSpec.wind-o.time+Math.max(0,ahead-harpoonSpec.offset-harpoonSpec.radius)/harpoonSpec.speed;
 }
-const rootedSpecial=p=>p.rootTime>0 && ['dive','warp','lunge','slide','wheel','recall'].includes(p.hero.ability);
+const rootedSpecial=p=>p.rootTime>0 && ['dive','warp','lunge','slide','wheel','recall','ram'].includes(p.hero.ability);
 function inPhantomReach(p,ghost) {
   const ahead=(p.x-ghost.x)*ghost.dir;
   return ahead>=0 && ahead<=phantomSpec.range && p.y<=phantomSpec.height;
@@ -170,7 +191,8 @@ function fighter(id,side) {
     gear:null, piston:null, recall:null, chimes:[], ball:null, reflected:false,
     falcon:null, clawBoost:false, clawAt:0,
     pearl:null, pearlQueued:false, pearlDown:false, surgePhase:0, surgeBoost:false,
-    grapple:null, grabbed:null, grappleLanded:false, wyrm:null, roarBoost:false
+    grapple:null, grabbed:null, grappleLanded:false, wyrm:null, roarBoost:false,
+    draw:null, drawLatched:false, ram:null
   };
 }
 class Match {
@@ -210,7 +232,8 @@ class Match {
         slides:0, slips:0, mines:0, wheels:0, trumps:0, vaults:0, gears:0, boosts:0, pistons:0, walls:0,
         recalls:0, chimes:0, absorbs:0, resonances:0, cannons:0, bounces:0, anchors:0, reflects:0, returns:0,
         falcons:0,claws:0,swats:0,pounces:0,pearls:0,autoPearls:0,manualPearls:0,thrusts:0,waves:0,surges:0,
-        rails:0,bullseyes:0,longShots:0,grapples:0,wyrms:0,spires:0,roars:0,roarCatches:0,lionHits:0}));
+        rails:0,bullseyes:0,longShots:0,grapples:0,wyrms:0,spires:0,roars:0,roarCatches:0,lionHits:0,
+        draws:0,perfectDraws:0,rams:0,bullRushes:0}));
     }
     this.freeze=0;
     this.shake=0;
@@ -280,6 +303,7 @@ class Match {
       p.surgePhase=0;
       p.surgeBoost=false;
       p.roarBoost=false;
+      p.draw=p.ram=null;
       if (p.wyrm && !p.wyrm.released) p.wyrm=null;
       if (!p.pearl) p.pearlQueued=false;
     }
@@ -372,7 +396,7 @@ class Match {
       if (o.beacon || (o.action==='special' && !o.mine) || Math.abs(p.x-target)<4) return {};
       return p.x>target ? {left:true} : {right:true};
     }
-    if (this.goal==='power' && ['crescent','fans','ridge','dive','phantom','thorn','harpoon','slide','wheel','gear','recall','chime','cannon','falcon','pearl','rail','wyrm'].includes(o.hero.ability)) {
+    if (this.goal==='power' && ['crescent','fans','ridge','dive','phantom','thorn','harpoon','slide','wheel','gear','recall','chime','cannon','falcon','pearl','rail','wyrm','draw','ram'].includes(o.hero.ability)) {
       if (o.crescent || o.ridge || o.gear || o.chimes.length || o.ball || o.falcon || o.pearl || o.phantom || o.thorn || o.action==='special') return {};
       const gap=['fans','phantom'].includes(o.hero.ability) ? 400:560;
       const target=clamp(o.x+Math.sign(p.x-o.x)*gap,70,1210);
@@ -394,6 +418,7 @@ class Match {
     // A cast that places a marker or launches a projectile has no direct hit.
     // Use the actual hazard's clock and position once it exists.
     const guard=aegisSpec.guard;
+    if (ramArrival(p,o)<=guard) return true;
     if (wyrmArrival(p,o)<=guard) return true;
     if (pearlArrival(p,o)<=guard) return true;
     if (o.falcon && falconSpec.turn+falconSpec.dive-o.falcon.elapsed<=guard &&
@@ -457,6 +482,14 @@ class Match {
     p.think-=dt;
     // A tap must stay a tap even when the AI's next decision is far away.
     if (p.hammerHold) return p.chargePlan ? {special:true}:{};
+    if (p.draw) {
+      // Decide once whether to try a timed shot. Never read the other player's buttons.
+      if (p.draw.aimAt==null) {
+        const aim=Math.abs(o.x-p.x)>310 && random()<[.18,.46,.72][this.level];
+        p.draw.aimAt=aim ? .35+.14*random():0;
+      }
+      return {special:!p.draw.released && p.time<p.draw.aimAt};
+    }
     if (p.hero.ability==='pearl' && ((p.action==='special' && !p.struck) || p.pearl)) {
       // Pick a reaction time once. Judge the gap from the visible orb, and
       // leave it alone if the opponent is still in the automatic blast zone.
@@ -511,6 +544,8 @@ class Match {
     const specialChance=p.hero.ability==='thunder' && o.action==='block' ? .85 :
       p.hero.ability==='aegis' ? (d<=aegisSpec.range && !attackFor(o) && !o.beacon &&
         !o.crescent && !o.ridge && !o.gear && !o.ball && !o.falcon && !o.pearl && !o.wyrm && !o.chimes.length && !o.phantom && !o.thorn && !o.harpoon && !o.mine && !this.bolts.length ? .16:0) :
+      p.hero.ability==='draw' ? (o.action==='block' || o.y>drawSpec.height || d<=moves.light.range ? 0:.45) :
+      p.hero.ability==='ram' ? (o.y ? 0:d>=ramSpec.range+ramSpec.boostAt ? .68:o.action==='block' ? 0:.27) :
       p.hero.ability==='wyrm' ? (o.action==='block' || d<180 ? 0:d>=400 ? .62:.31) :
       p.hero.ability==='roar' ? (o.action==='block' || o.y>roarSpec.height ? 0:.47) :
       p.hero.ability==='rail' ? (o.action==='block' || d<=moves.light.range || o.y>railSpec.height ? 0:
@@ -572,23 +607,27 @@ class Match {
       (p.x-o.x)*o.dir>0 && d<=swing.range+140*(swing.wind-o.time) &&
       swing.wind-o.time>=roarSpec.guard+dt && swing.wind-o.time<roarSpec.close;
     const pillar=wyrmArrival(p,o);
+    const charge=ramArrival(p,o);
     const endure=ulf && p.energy>=60 && !p.stun && swing && d<=swing.range &&
       swing.wind-o.time>=icebreakerSpec.armorStart && swing.wind-o.time<icebreakerSpec.armorEnd;
     const hammer=o.action==='special' && o.hero.ability==='forgeHammer' && !o.struck &&
       !o.hammerHold && d<=attackFor(o).radius;
     const fans=o.action==='special' && o.hero.ability==='fans' && !o.struck && inFanReach(o,p);
-    const timed=o.action==='special' && ['tempo','hourglass','piston','anchor','claw','surge','rail','grapple','roar','wyrm'].includes(o.hero.ability);
+    const timed=o.action==='special' && ['tempo','hourglass','piston','anchor','claw','surge','rail','grapple','roar','wyrm','draw','ram'].includes(o.hero.ability);
     const rush=o.action==='special' && (o.hero.ability==='slide' || o.hero.ability==='recall');
     const trap=o.mine;
     const mineGap=trap ? Math.abs(trap.x-p.x)-mineSpec.radius:Infinity;
     const duck=p.hero.ability==='slide' && p.energy>=60 && !p.rootTime && d<=p.hero.aiRange &&
-      o.action==='special' && !o.struck && ['volley','thorn','harpoon','rail'].includes(o.hero.ability);
+      o.action==='special' && !o.struck && ['volley','thorn','harpoon','rail','draw'].includes(o.hero.ability);
     // Schedule one decision near expiry without reacting to the player's inputs.
     if (p.sandTime>.12) p.think=Math.min(p.think,p.sandTime-.12);
     if (counter && random()<[.25,.54,.8][level]) {
       intent.special=true;
     } else if (catchSwing && random()<[.31,.6,.86][level]) {
       intent.special=true;
+    } else if (charge<=.5 && !p.y && random()<[.2,.49,.78][level]) {
+      if (charge>.15 && !p.rootTime) intent.jump=true;
+      else intent.block=true;
     } else if (pillar<=.42 && !p.y && random()<[.21,.51,.8][level]) {
       if (pillar>.18 && level>0 && !p.rootTime) intent.jump=true;
       else intent.block=true;
@@ -645,12 +684,12 @@ class Match {
         this.ability(o,p).hit && random()<[.19,.48,.8][level]) {
       if (roarSpec.wind-o.time>.21 && level>0 && !p.rootTime) intent.jump=true;
       else intent.block=true;
-    } else if (timed && o.hero.ability!=='roar' && !o.struck && this.ability(o,p).hit && random()<[.19,.48,.78][level]) {
-      const left=attackFor(o).wind-o.time;
+    } else if (timed && !o.ram && o.hero.ability!=='roar' && !o.struck && this.ability(o,p).hit && random()<[.19,.48,.78][level]) {
+      const left=(o.draw ? drawSpec.wind:attackFor(o).wind)-o.time;
       if (level===2 && d<=moves.light.range && left>moves.light.wind+p.stun)
         intent.light=true;
       else if (o.hero.ability==='grapple' && !p.rootTime && left>.09) intent.jump=true;
-      else if (o.hero.ability==='rail' && !p.rootTime && left>.19 && level>0) intent.jump=true;
+      else if ((o.hero.ability==='rail' || o.draw) && !p.rootTime && left>.19 && level>0) intent.jump=true;
       else intent.block=true;
     } else if (arrow<=.46 && !p.y && random()<[.2,.51,.78][level]) {
       if (arrow>.15 && level>0 && !p.rootTime) intent.jump=true;
@@ -695,7 +734,7 @@ class Match {
     } else if (p.hero.ability==='grapple' && d<=moves.light.range && !aegisOpen(o) &&
         o.action!=='block' && (o.stun || p.comboTime || attackFor(o)) && random()<[.4,.66,.87][level]) {
       intent.light=true;
-    } else if ((tempo || ulf || o.recall || ['slide','trump','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','wyrm','roar'].includes(p.hero.ability)) &&
+    } else if ((tempo || ulf || o.recall || ['slide','trump','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','wyrm','roar','draw','ram'].includes(p.hero.ability)) &&
         d<=moves.light.range && !aegisOpen(o) &&
         (o.stun || (o.struck && attackFor(o)) || p.comboTime || o.action==='block') &&
         random()<[.36,.57,.79][level]) {
@@ -761,7 +800,7 @@ class Match {
     const gear=attack===gearSpec || attack===fastGear;
     const pearl=attack===pearlSpec || attack===earlyPearl;
     const rail=attack===railSpec || attack===focusedRail || attack===distantRail;
-    const remote=attack.wyrm || rail || pearl || gear || attack.chime || attack.ball || attack===falconSpec || attack===trumpSpec || attack===mineSpec || attack===crescentSpec || attack===geyserSpec || attack===ridgeSpec ||
+    const remote=attack===p.draw || attack.wyrm || rail || pearl || gear || attack.chime || attack.ball || attack===falconSpec || attack===trumpSpec || attack===mineSpec || attack===crescentSpec || attack===geyserSpec || attack===ridgeSpec ||
       attack===phantomSpec || attack===thornSpec || attack===sandBurst;
     const detached=attack===moves.bolt || attack===beaconSpec || remote;
     // A parry travels up the attached cable, unlike a free projectile.
@@ -856,6 +895,19 @@ class Match {
     p.chainTime=.84;
     const stats=this.stats[p.side];
     stats.hits++;
+    if (attack===p.draw) {
+      stats.draws++;
+      if (attack.perfect) stats.perfectDraws++;
+      this.effect('drawHit',p,p.hero.color,o.x,drawSpec.y,direction);
+      this.sound('drawHit');
+    }
+    if (attack===ramSpec || attack===strongRam) {
+      stats.rams++;
+      if (attack===strongRam) stats.bullRushes++;
+      const name=attack===strongRam ? 'ramBreak':'ramHit';
+      this.effect(name,p,p.hero.color,o.x,o.y+90,direction);
+      this.sound(name);
+    }
     if (attack.wyrm) {
       stats.wyrms++;
       if (attack.index===2) stats.spires++;
@@ -1002,6 +1054,18 @@ class Match {
     const strike={...moves.special};
     const plan={};
     switch (p.hero.ability) {
+      case 'draw':
+        plan.draw=true;
+        if ((o.x-p.x)*p.dir>0 && distance<=drawSpec.range && o.y<=drawSpec.height) {
+          if (isSliding(o)) plan.slip=true;
+          else plan.hit=p.draw;
+        }
+        return plan;
+      case 'ram':
+        plan.ram=true;
+        if ((o.x-p.x)*p.dir>0 && distance<=ramSpec.range+1e-9 && o.y<=ramSpec.height)
+          plan.hit=p.ram.boosted ? strongRam:ramSpec;
+        return plan;
       case 'wyrm':
         return {wyrm:true};
       case 'roar': {
@@ -1178,7 +1242,15 @@ class Match {
     return plan;
   }
   cast(p,plan) {
-    if (plan.wyrm) {
+    if (plan.draw) {
+      const name=p.draw.perfect ? 'drawGold':'drawShot';
+      this.effect(name,p,p.hero.color,p.x,drawSpec.y);
+      this.sound(name);
+      if (plan.slip) this.slipUnder(this.f[1-p.side],{y:drawSpec.y});
+    } else if (plan.ram) {
+      p.ram.wind=p.time;
+      p.ram.end=p.time+ramSpec.recovery;
+    } else if (plan.wyrm) {
       p.wyrm.released=true;
     } else if (plan.roar) {
       const name=p.roarBoost ? 'roarBoost':'roarWave';
@@ -1838,7 +1910,7 @@ class Match {
       else if (p.hero.ability==='phantom') this.effect('phantomStep',p,p.hero.color,p.x,100);
       else if (p.hero.ability==='forgeHammer') this.effect('hammerWind',p);
       else if (p.hero.ability==='thorn') this.effect('thornDraw',p);
-      else if (['tempo','hourglass','harpoon','icebreaker','slide','mine','wheel','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar'].includes(p.hero.ability)) this.effect(windSounds[p.hero.ability],p);
+      else if (['tempo','hourglass','harpoon','icebreaker','slide','mine','wheel','trump','gear','piston','recall','chime','cannon','anchor','falcon','claw','pearl','surge','rail','grapple','wyrm','roar','draw','ram'].includes(p.hero.ability)) this.effect(windSounds[p.hero.ability],p);
       else this.effect('charge',p);
     } else {
       if (p.y>0) key='air';
@@ -1856,6 +1928,17 @@ class Match {
     }
     if (p.side && key==='heavy' && this.goal==='parry') p.parryAttempt={timedBlock:false};
     this.set(p,key);
+    if (key==='special' && p.hero.ability==='draw') {
+      p.draw={...drawSpec,wind:drawSpec.auto,released:false,perfect:false};
+      p.drawLatched=true;
+      p.vx=0;
+      p.vy=Math.min(p.vy,-p.y/drawSpec.wind);
+    }
+    if (key==='special' && p.hero.ability==='ram') {
+      p.ram={...ramSpec,startX:p.x,travel:0,boosted:false};
+      p.vx=0;
+      p.vy=Math.min(p.vy,-p.y/ramSpec.start);
+    }
     if (key==='special' && p.hero.ability==='forgeHammer') {
       p.hammerHold=p.hammerLatched=true;
     }
@@ -1944,7 +2027,7 @@ class Match {
     }
     return false;
   }
-  control(p,o,input,dt,targetX=o.x) {
+  control(p,o,input,dt,targetX=o.x,targetY=o.y) {
     for (const field of ['cooldown','stun','flash','shield','comboTime','chainTime','invincible','labelTime','bufferTime','lastBlock']) {
       p[field]=Math.max(0,p[field]-dt);
     }
@@ -1956,6 +2039,7 @@ class Match {
       p.vx=p.vy=0;
     }
     if (!input.special) p.hammerLatched=false;
+    if (!input.special) p.drawLatched=false;
     if (!p.chainTime) p.chain=0;
     if (!p.bufferTime) p.buffer='';
     p.energy=Math.min(100,p.energy+dt*(this.practice ? 24:2.4*(this.trial?.energyRate||1)));
@@ -1975,7 +2059,7 @@ class Match {
     const skipTempo=p.hero.ability==='tempo' && !this.tempoPress(p,input.special);
     const skipPearl=p.hero.ability==='pearl' && !this.pearlPress(p,input.special);
     const pressed=keys.find(key=>input[key] && !(key==='special' &&
-      (p.harpoon || skipTempo || skipPearl || p.hammerLatched || rootedSpecial(p))));
+      (p.harpoon || skipTempo || skipPearl || p.hammerLatched || p.drawLatched || rootedSpecial(p))));
     if (pressed) {
       p.buffer=pressed;
       p.bufferHeading=pressed==='dash' ? input.dashDirection||0:0;
@@ -1998,6 +2082,32 @@ class Match {
     }
     const attack=attackFor(p);
     if (attack) {
+      if (p.draw && !p.draw.released) {
+        if (drawReady(p) && p.time-dt+1e-9<drawSpec.open) {
+          this.effect('drawReady',p,p.hero.color,p.x,drawSpec.y);
+          this.sound('drawReady');
+        }
+        if (!input.special || p.time+1e-9>=drawSpec.auto) releaseDraw(p);
+      }
+      if (p.ram && !p.struck && p.time+1e-9>=ramSpec.start) {
+        const r=p.ram;
+        if (p.time-dt+1e-9<r.start) {
+          this.effect('ramRush',p,p.hero.color,p.x,0);
+          this.sound('ramRush');
+        }
+        // Stop at the first contact, including a partial step at the boost threshold.
+        // An airborne opponent can be passed without turning the charge around.
+        const ahead=(targetX-p.x)*p.dir;
+        const room=targetY<=r.height && ahead>0 ? Math.max(0,ahead-r.range):Infinity;
+        const distance=Math.min(r.speed*dt,r.speed*(p.time-r.start),r.advance-r.travel,room);
+        p.x=clamp(p.x+p.dir*Math.max(0,distance),70,1210);
+        r.travel=Math.max(0,(p.x-r.startX)*p.dir);
+        if (!r.boosted && r.travel+1e-9>=r.boostAt) {
+          r.boosted=true;
+          this.effect('ramReady',p,p.hero.color,p.x,0);
+          this.sound('ramReady');
+        }
+      }
       if (attack===roarSpec && p.time+1e-9>=roarSpec.guard && p.time-dt+1e-9<roarSpec.guard) {
         this.effect('roarGuard',p);
         this.sound('roarGuard');
@@ -2121,6 +2231,7 @@ class Match {
     const [a,b]=this.f;
     const active=p=>{
       const attack=attackFor(p);
+      if (p.ram && !p.struck && ramArrival(this.f[1-p.side],p)<=1e-9) return true;
       return attack && attackTime(p,attack)>=attack.wind && !p.struck;
     };
     if (!active(a) && !active(b)) return;
@@ -2231,6 +2342,9 @@ class Match {
       return;
     }
     if (this.freeze>0) {
+      // Releasing during hitstop locks the visible phase, even if pressed again before the freeze ends.
+      if (a.draw && !inputs[0].special) releaseDraw(a);
+      if (this.mode==='versus' && b.draw && !inputs[1].special) releaseDraw(b);
       if (a.hero.ability==='pearl' && (a.action==='special' || a.pearl)) this.pearlPress(a,inputs[0].special);
       if (this.mode==='versus' && b.hero.ability==='pearl' && (b.action==='special' || b.pearl)) this.pearlPress(b,inputs[1].special);
       if (a.action==='special' && a.hero.ability==='tempo') this.tempoPress(a,inputs[0].special);
@@ -2241,9 +2355,9 @@ class Match {
     if (!this.practice) this.time=Math.max(0,this.time-dt);
     const opponent=this.mode==='versus' ? inputs[1]:this.ai(b,a,dt);
     // Both geysers lock the position at the start of this step, before either player moves.
-    const ax=a.x,bx=b.x;
-    this.control(a,b,inputs[0],dt,bx);
-    this.control(b,a,opponent,dt,ax);
+    const ax=a.x,bx=b.x,ay=a.y,by=b.y;
+    this.control(a,b,inputs[0],dt,bx,by);
+    this.control(b,a,opponent,dt,ax,ay);
     if (a.recall) this.recall(a,b);
     if (b.recall) this.recall(b,a);
     this.separate();

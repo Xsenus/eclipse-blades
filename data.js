@@ -74,6 +74,10 @@ function wyrmCenters(x,dir) {
 }
 const roarSpec={guard:.075, close:.425, wind:.55, end:1, range:300, boostRange:385, height:132,
   damage:21, boostDamage:29, push:420, launch:250};
+const drawSpec={wind:.225, open:.32, close:.54, auto:.65, end:1.05, recovery:.4,
+  range:1080, height:110, y:120, damage:16, boostDamage:27, push:315};
+const ramSpec={start:.25, wind:.75, end:1.15, recovery:.4, advance:600, speed:1200,
+  range:160, height:105, boostAt:320, damage:18, boostDamage:27, push:445, launch:325};
 const heroes = [
   { id:'reina', portrait:'p0', sheet:'f0', ability:'lunge', aiRange:790,
     name:'Рэйна', title:'Проводница', color:'#35eaff', speed:335, power:1,
@@ -191,7 +195,13 @@ const heroes = [
     special:'Змей', skill:'Три столба огня бьют по очереди. Попадает только один, дальний сильнее всех. Прыгни или поставь блок.' },
   { id:'shen', portrait:'p38', sheet:'f38', ability:'roar', aiRange:roarSpec.range,
     name:'Шэнь', title:'Белый лев', color:'#ff9b44', speed:338, power:1,
-    special:'Рык', skill:'Во время замаха поглощает один обычный удар и усиливает волну. Подожди в блоке или сбей замах спецприёмом.' }
+    special:'Рык', skill:'Во время замаха поглощает один обычный удар и усиливает волну. Подожди в блоке или сбей замах спецприёмом.' },
+  { id:'jess', portrait:'p39', sheet:'f39', ability:'draw', aiRange:drawSpec.range,
+    name:'Джесси', title:'Стрелок', color:'#ffb63d', speed:332, power:1,
+    special:'Дуэль', skill:'Отпусти молнию на золотой вспышке, чтобы нанести 27 урона. Касание и передержка дают 16. Пулю можно блокировать.' },
+  { id:'hank', portrait:'p40', sheet:'f40', ability:'ram', aiRange:ramSpec.advance+ramSpec.range,
+    name:'Хэнк', title:'Бронированный бизон', color:'#43edff', speed:316, power:1,
+    special:'Таран', skill:'Вблизи бьёт рогами, а с разбега пробивает блок. Перепрыгни Таран или парируй на подлёте.' }
 ];
 const arenas = [
   {id:'roofs', name:'Крыши Ориса', art:'a0', thumb:'thumbs/a0'},
@@ -232,7 +242,9 @@ const arenas = [
   {id:'launch', name:'Космодром', art:'a35', thumb:'thumbs/a35'},
   {id:'lunar', name:'Лунная база', art:'a36', thumb:'thumbs/a36'},
   {id:'bamboo', name:'Бамбуковая роща', art:'a37', thumb:'thumbs/a37'},
-  {id:'palace', name:'Дворец дракона', art:'a38', thumb:'thumbs/a38'}
+  {id:'palace', name:'Дворец дракона', art:'a38', thumb:'thumbs/a38'},
+  {id:'canyon', name:'Красный каньон', art:'a39', thumb:'thumbs/a39'},
+  {id:'saloon', name:'Золотой салун', art:'a40', thumb:'thumbs/a40'}
 ];
 const heroIndex=id=>heroes.findIndex(h=>h.id===id);
 const arenaIndex=id=>arenas.findIndex(a=>a.id===id);
@@ -415,6 +427,17 @@ const dragonLevels=[
     hint:'Вызови Змея издали, пока Атлас у третьей метки.',
     goal:'Попади третьим столбом',report:m=>'Дальние попадания · '+m.stats[0].spires,earned:m=>m.stats[0].spires>0}
 ];
+const westLevels=[
+  {id:'quick',title:'Первый выстрел',player:'jess',enemy:'golem',stage:'canyon',startGap:580,
+    hint:'Коснись молнии на сигнале «БОЙ!», чтобы выстрелить.',
+    goal:'Попади из револьвера',report:m=>'Попадания · '+m.stats[0].draws,earned:m=>m.stats[0].draws>0},
+  {id:'charge',title:'Удар рогами',player:'hank',enemy:'tar',stage:'saloon',startGap:210,
+    hint:'Нажми молнию, пока Тар вблизи.',
+    goal:'Попади Тараном',report:m=>'Попадания Тараном · '+m.stats[0].rams,earned:m=>m.stats[0].rams>0},
+  {id:'stampede',title:'Во весь опор',player:'hank',enemy:'atlas',stage:'canyon',startGap:730,
+    hint:'Начни Таран издалека, чтобы Хэнк успел разогнаться.',
+    goal:'Попади с разбега',report:m=>'Удары с разбега · '+m.stats[0].bullRushes,earned:m=>m.stats[0].bullRushes>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',short:'Буря',stages:stormLevels},
   {id:'tide',title:'Солнечный прилив',short:'Прилив',stages:tideLevels},
@@ -431,7 +454,8 @@ const trialRoutes=[
   {id:'hunt',title:'Дикая охота',short:'Охота',stages:huntLevels},
   {id:'depths',title:'Тайны глубин',short:'Бездна',stages:depthsLevels},
   {id:'orbit',title:'Звёздный рубеж',short:'Орбита',stages:orbitLevels},
-  {id:'dragon',title:'Сердце дракона',short:'Дракон',stages:dragonLevels}
+  {id:'dragon',title:'Сердце дракона',short:'Дракон',stages:dragonLevels},
+  {id:'west',title:'Дикий Запад',short:'Запад',stages:westLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},
