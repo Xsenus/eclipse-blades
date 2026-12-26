@@ -464,7 +464,9 @@ function stickOptions() {
   };
   const move=event=>{
     if (sample?.id!==event.pointerId) return;
-    const direction=steerTrack(sample,sample.direction,event.clientX-sample.center);
+    const intent=stickIntent(sample,event);
+    if (!intent) return;
+    const direction=steerTrack(sample,sample.direction,intent.x);
     if (direction===sample.direction) return;
     sample.direction=direction;
     for (const side of ['left','right']) track.querySelector('.'+side).classList.toggle('held',direction===side);
@@ -1530,6 +1532,11 @@ function startTrack(track,event) {
     track.style.setProperty('--origin-x',event.clientX-left-track.clientLeft+'px');
     track.style.setProperty('--origin-y',event.clientY-top-track.clientTop+'px');
   }
+  if (save.padGestures===true && event.pointerType==='touch') {
+    state.swipe={x:event.clientX,y:event.clientY,samples:[],
+      lift:clamp(height*.48,22,36),edge:floating?clamp(height*.85,36,64):width/2+3,
+      travel:Math.min(width*.2,24)};
+  }
   track.setPointerCapture(event.pointerId);
   track.classList.add('engaged');
   return state;
@@ -1552,36 +1559,47 @@ function dashFlick(swipe,x,y,time) {
   points.push({x,y,time});
   return flick;
 }
-function moveStick(event) {
-  const {id,center,swipeY,swipe}=stick;
-  const keys=fingers.get(id);
-  const x=event.clientX-center;
-  if (swipe) {
+// Both the sample and the real stick lock steering above the slide
+// threshold. The first sample that triggers a gesture also carries its aim.
+function stickIntent(state,event) {
+  const x=event.clientX-state.center,swipe=state.swipe;
+  if (swipe && !swipe.action) {
     const dx=event.clientX-swipe.x,up=swipe.y-event.clientY;
-    const distance=Math.abs(dx);
-    const jump=up>=swipe.lift && up>=distance*.55;
-    const dash=!swipe.action && dashFlick(swipe,x,event.clientY,event.timeStamp);
-    if (!swipe.action && (jump || dash)) {
+    const jump=up>=swipe.lift && up>=Math.abs(dx)*.55;
+    if (jump || dashFlick(swipe,x,event.clientY,event.timeStamp)) {
+      swipe.action=jump?'jump':'dash';
+      return {x,action:swipe.action};
+    }
+  }
+  return event.clientY<state.swipeY ? null:{x};
+}
+function moveStick(event) {
+  const keys=fingers.get(stick.id);
+  const intent=stickIntent(stick,event);
+  if (stick.swipe) {
+    if (!intent) return;
+    const {x,action}=intent;
+    if (action) {
+      const jump=action==='jump';
       // A diagonal can cross the full threshold in one touch sample.
       // Submit the direction first, then queue one tap for the next step.
       steerStick(keys,x);
       if (canPrimeSpecial()) cancelPrime();
-      swipe.action=jump?'jump':'dash';
       if (match.intro<=0 && match.outro<=0) {
         if (!jump && dashBufferOn()) return requestDash(Math.sign(x),event.pointerId);
         if (jump && match.f[0].nextDash) match.f[0].nextDash=0;
-        taps[0][swipe.action]=true;
+        taps[0][action]=true;
         // A finger can lift or recenter before the buffered action executes.
         if (!jump) taps[0].dashDirection=Math.sign(x);
         else if (keys[1]) taps[0][keys[1]]=true;
       }
       return;
     }
-    if (event.clientY>=swipeY) steerStick(keys,x);
+    steerStick(keys,x);
     return;
   }
   // Lock the horizontal direction early on an upward swipe, even on a diagonal.
-  if (event.clientY<swipeY) {
+  if (!intent) {
     const button=document.elementFromPoint(event.clientX,event.clientY)?.closest('.solo .jump,.solo .dash');
     if (button && !keys.includes('jump') && !keys.includes('dash')) {
       keys.push(button.dataset.control);
@@ -1590,7 +1608,7 @@ function moveStick(event) {
     return;
   }
   if (keys.includes('jump') || keys.includes('dash')) releaseControl([0,keys.pop()],true);
-  steerStick(keys,x);
+  steerStick(keys,intent.x);
 }
 function steerTrack({track,limit,dead},held,x) {
   // A smaller release threshold prevents chatter near the edge of the dead zone.
@@ -1623,12 +1641,6 @@ game.addEventListener('pointerdown',event=>{
     if (stick) return;
     enableSound();
     stick=startTrack(track,event);
-    const {width,height,floating}=stick;
-    if (save.padGestures===true && event.pointerType==='touch') {
-      stick.swipe={x:event.clientX,y:event.clientY,samples:[],
-        lift:clamp(height*.48,22,36),edge:floating?clamp(height*.85,36,64):width/2+3,
-        travel:Math.min(width*.2,24)};
-    }
     fingers.set(event.pointerId,[0]);
     moveStick(event);
     return;

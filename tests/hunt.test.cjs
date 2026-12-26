@@ -12,6 +12,19 @@ function start(hero,gap,reply={},enemy=0,side=0) {
   return m;
 }
 
+test('Сокол толкает по направлению пикирования и при попадании, и при блоке',()=>{
+  for (const side of [0,1]) for (const defend of [false,true]) {
+    const guard=defend?block:{};
+    const m=start(yara,320,guard,0,side);
+    const target=m.f[1-side];
+    step(m,74,...(side?[guard,{}]:[{},guard]));
+    const dir=m.f[side].falcon.dir;
+    step(m,1,...(side?[guard,{}]:[{},guard]));
+    assert.equal(target.hp,defend?100:77);
+    assert.equal(target.vx,dir*(defend?155:260));
+  }
+});
+
 test('Сокол вылетает на +21, перелетает цель, разворачивается на +51 и бьёт на +75',()=>{
   for (const side of [0,1]) {
     const m=start(yara,320,{},0,side);

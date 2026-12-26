@@ -58,6 +58,12 @@ const assert=require('node:assert/strict');
       await resize(screen);await safe(screen[2]);
       const r=await sample.boundingBox();
       previewWidths.push(r.width);
+      // A diagonal slide above the steering area must not preview a step.
+      const center={id:1,x:r.x+r.width/2,y:r.y+r.height/2};
+      await touch('touchStart',center);
+      await touch('touchMove',{...center,x:center.x+20,y:center.y-r.height*.4});
+      assert.equal(await p.locator('.stickDemo .right.held').count(),0);
+      await touch('touchCancel');
       const base=Math.min(11,Math.max(6,r.width*.075));
       for(const factor of [1,.5,1.6]) {
         await zone(factor).tap();
