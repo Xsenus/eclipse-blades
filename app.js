@@ -1634,7 +1634,8 @@ function dashFlick(swipe,x,y,time) {
 // after resting at the anchor, even when a stationary finger sends no events.
 function repeatGesture(state,x,event) {
   const {swipe,track,status}=state;
-  if (Math.abs(x)>Math.max(state.dead,7) || Math.abs(event.clientY-swipe.centerY)>state.height*.22) {
+  const held=state===stick?fingers.get(state.id)?.[1]:state.direction;
+  if (stickDirection(state.dead,held,x) || Math.abs(event.clientY-swipe.centerY)>state.height*.22) {
     if (swipe.timer) {
       clearTimeout(swipe.timer);
       swipe.timer=null;
@@ -1722,10 +1723,13 @@ function moveStick(event) {
   if (keys.includes('jump') || keys.includes('dash')) releaseControl([0,keys.pop()],true);
   steerStick(keys,intent.x);
 }
-function steerTrack({track,limit,dead},held,x) {
+function stickDirection(dead,held,x) {
   // A smaller release threshold prevents chatter near the edge of the dead zone.
   const side=x<0?'left':'right';
-  const direction=Math.abs(x)<(held===side ? dead*.6 : dead) ? null : side;
+  return Math.abs(x)<(held===side ? dead*.6 : dead) ? null : side;
+}
+function steerTrack({track,limit,dead},held,x) {
+  const direction=stickDirection(dead,held,x);
   track.style.setProperty('--offset',direction ? clamp(x,-limit,limit)+'px' : '0px');
   return direction;
 }

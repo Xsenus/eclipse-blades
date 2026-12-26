@@ -97,6 +97,18 @@ const {chromium}=require('playwright');
       const sign=i%2?-1:1;
       const center=await centerOf(track,1,i<2 ? .5 : .5-sign*.18);
       const {width,height}=await track.boundingBox();
+      if (i<2) {
+        // At the small setting, 6 px is enough to aim a diagonal jump.
+        // The repeat timer must respect the same threshold as steering.
+        await p.evaluate(()=>save.padZone=.5);
+        await touch('touchStart',{...center,y:center.y+height*.4});
+        await touch('touchMove',{...center,x:center.x+sign*6,y:center.y-height*.16});
+        await p.waitForFunction(()=>taps[0].jump);
+        assert.equal(await p.evaluate(sign=>taps[0][sign>0?'right':'left'],sign),true);
+        assert.equal(await track.getAttribute('data-repeat'),'spent');
+        await touch('touchEnd');
+        await p.evaluate(()=>{clearInput();save.padZone=1;});
+      }
       const up={...center,y:center.y-height*.75};
       const side={...center,x:center.x+sign*(width/2+10)};
       const block=await centerOf(p.locator('.solo .block'),2);
