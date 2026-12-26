@@ -43,8 +43,9 @@ const assert=require('node:assert/strict');
         const [a,b]=match.f;
         a.x=440;
         b.x=a.x+[300,600,200][i];
-        b.hp=[32,15,22][i];
-        match.ai=()=>({});
+        b.hp=[32,15,34][i];
+        // A bound opponent can still guard. Test the suggested guard break.
+        match.ai=()=>({block:i===2 && b.rootTime>0});
       },i);
       const special=p.locator('.solo .special');
       if (i===0) {
@@ -57,8 +58,8 @@ const assert=require('node:assert/strict');
       } else {
         await special.tap();
         if (i===2) {
-          await p.waitForFunction(()=>match.f[1].rootTime>0 && match.f[0].action!=='special');
-          await p.locator('.solo .light').tap();
+          await p.waitForFunction(()=>match.f[1].action==='block' && match.f[0].action!=='special');
+          await p.locator('.solo .heavy').tap();
         }
       }
       await p.waitForFunction(()=>match.outro>0 && save.storm[match.trial.id]===2);

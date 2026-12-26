@@ -140,7 +140,7 @@ const emberLevels=[
     hint:'Стреляй, пока Астра на земле.',
     goal:'Свяжи врага лозами',report:m=>'Захваты лозами · '+m.stats[0].roots,earned:m=>m.stats[0].roots>0},
   {id:'wild',title:'В упор',player:'iva',enemy:'magn',stage:'grove',
-    hint:'Выстрели вблизи и удерживай удар.',
+    hint:'Вблизи выстрели и зажми тяжёлый удар.',
     goal:'Ударь врага в лозах',report:m=>'Удары по связанной цели · '+m.stats[0].boundHits,earned:m=>m.stats[0].boundHits>0}
 ];
 const trialRoutes=[

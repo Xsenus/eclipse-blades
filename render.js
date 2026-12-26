@@ -526,10 +526,24 @@ function hammerZone(p,color) {
   ctx.save();
   ctx.translate(p.x,floorY);
   ctx.fillStyle=color+'33';
-  ctx.fillRect(-r,-11,r*2,14);
-  line(-r*progress,-5,r*progress,-5,5,c);
+  // The warning must also be visible when a defender stands on the edge.
+  ctx.fillRect(-r,-11,r*2,28);
+  line(-r,13,r,13,9,'#191424cc');
+  line(-r,13,r,13,3,c+'88');
+  line(-r*progress,13,r*progress,13,5,c);
   for (const d of [-1,1]) {
     const x=d*r;
+    ctx.fillStyle='#28192c';
+    ctx.strokeStyle=c;
+    ctx.lineWidth=3;
+    ctx.beginPath();
+    ctx.moveTo(x,3);
+    ctx.lineTo(x-9,13);
+    ctx.lineTo(x,23);
+    ctx.lineTo(x+9,13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
     line(x,1,x,-a.height,3,c);
     for(let k=0;k<(heated?3:1);k++) {
       const y=-a.height+k*18;
