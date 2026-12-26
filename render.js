@@ -406,11 +406,17 @@ function stoneShard(x,y,w,h,color) {
   ctx.fillStyle='#36ab87';ctx.fill();
   line(x+w*.2,y-h*.42,x+w*.5,y-h,3,'#d8fff2');
 }
-function jadeRidge(r,color) {
+function jadeRidge(r,color,target) {
   const {height,radius}=ridgeSpec;
   ctx.save();
   ctx.translate(r.x,floorY);ctx.scale(r.dir,1);
   glow(0,-18,103,color+'99');
+  if (!target.y && ridgeArrival(target,r)<parryWindow) {
+    color='#ffda62';
+    glow(0,-48,104,'#ffcf50cb');
+    line(-24,-99,24,-99,3,'#fffde2');
+    line(0,-117,0,-81,3,'#fffde2');
+  }
   const beat=r.elapsed*26;
   line(-radius,1,radius,1,5,'#ffffff');
   for (let i=0;i<4;i++) {
@@ -1239,7 +1245,7 @@ function drawMatch(match,shake,portrait=false) {
   for (const p of match.f) {
     if (p.hero.ability==='aegis' && p.action==='special' && !p.struck)
       sunShield(p,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
-    if (p.ridge) jadeRidge(p.ridge,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
+    if (p.ridge) jadeRidge(p.ridge,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color,match.f[1-p.side]);
     if (p.crescent) flyingCrescent(p.crescent,p.side && match.ids[0]===match.ids[1]?'#ff6845':p.hero.color);
     if (p.beacon) drawBeacon(p,p.side && match.ids[0]===match.ids[1]);
   }

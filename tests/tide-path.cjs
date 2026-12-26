@@ -14,7 +14,7 @@ const assert=require('node:assert/strict');
     };
     await p.goto(process.env.GAME_URL||'http://127.0.0.1:4173/');
     await tap('storm');
-    assert.equal(await p.evaluate(()=>route.id),'tide');
+    assert.equal(await p.evaluate(()=>route.id),'masks');
     await p.evaluate(()=>localStorage.setItem('eclipse-v1',JSON.stringify({storm:{spark:2,breeze:1},padStick:true,level:0})));
     await p.reload();await tap('storm');
     assert.equal(await p.evaluate(()=>route.id),'storm');

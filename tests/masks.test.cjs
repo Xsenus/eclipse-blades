@@ -310,3 +310,20 @@ test('Баст перехватывает вал при подходе, а не 
   assert.equal(m.stats[0].ridges,0);
   assert.equal(p.hp,100);
 });
+
+test('Снять маску — только точный блок восстанавливает полную энергию обеим сторонам',()=>{
+  for(const side of [0,1]) for(const parryCharge of [true,false]) {
+    const m=duel([rin,gran],170);
+    m.trial={parryCharge};
+    const defender=m.f[side],attacker=m.f[1-side];
+    defender.energy=0;
+    m.set(defender,'block');
+    defender.time=.4;
+    m.hit(attacker,defender,{damage:8,push:100});
+    assert.equal(defender.energy,6);
+    defender.time=.1;
+    m.hit(attacker,defender,{damage:8,push:100});
+    assert.equal(defender.energy,parryCharge?100:28);
+    assert.equal(m.stats[side].parries,1);
+  }
+});

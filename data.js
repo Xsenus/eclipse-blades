@@ -89,9 +89,21 @@ const tideLevels=[
     hint:'Энергия растёт вдвое быстрее. Обмани щит.',
     goal:'Гейзер · 2 попадания',report:m=>'Попадания · '+m.stats[0].geysers,earned:m=>m.stats[0].geysers>=2}
 ];
+const maskLevels=[
+  {id:'silk',title:'Шёлковый след',player:'rin',enemy:'tai',stage:'festival',
+    hint:'Подойди на пару шагов и раскрой веер.',
+    goal:'Веер · 2 попадания',report:m=>'Попадания · '+m.stats[0].fans,earned:m=>m.stats[0].fans>=2},
+  {id:'stone',title:'Зов камня',player:'golem',enemy:'raik',stage:'jade',
+    hint:'Пусти вал, пока Райк стоит на земле.',
+    goal:'Попади валом',report:m=>'Попадания · '+m.stats[0].ridges,earned:m=>m.stats[0].ridges>0},
+  {id:'unmask',title:'Снять маску',player:'rin',enemy:'golem',stage:'festival',parryCharge:true,
+    hint:'Нажми блок на вспышке вала. Награда — 100 энергии.',
+    goal:'Парируй удар',report:m=>'Парирования · '+m.stats[0].parries,earned:m=>m.stats[0].parries>0}
+];
 const trialRoutes=[
   {id:'storm',title:'Путь бури',stages:stormLevels},
-  {id:'tide',title:'Солнечный прилив',stages:tideLevels}
+  {id:'tide',title:'Солнечный прилив',stages:tideLevels},
+  {id:'masks',title:'Бал масок',stages:maskLevels}
 ];
 const lessons = [
   {goal:'walk', keys:['left','right'], text:'Подойди к сопернику'},

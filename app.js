@@ -265,9 +265,10 @@ function difficulty() {
 }
 let trialIndex=0;
 const grade=trial=>save.storm[trial.id]||0;
-// Existing players resume their unfinished path. Either route is open from the start.
-const initialRoute=stormLevels.some(grade) && !stormLevels.every(grade)?'storm':'tide';
-let route=trialRoutes.find(r=>r.id===save.trialRoute) || trialRoutes.find(r=>r.id===initialRoute);
+// Prefer an explicit choice, then unfinished levels from a legacy save.
+let route=trialRoutes.find(r=>r.id===save.trialRoute) ||
+  trialRoutes.find(r=>r.stages.some(grade) && !r.stages.every(grade)) ||
+  trialRoutes[trialRoutes.length-1];
 const canPlay=i=>!!route.stages[i] && (i===0 || grade(route.stages[i-1])>0);
 const arenaPreview=stage=>stage.thumb || stage.art;
 function stormMenu() {
@@ -290,8 +291,9 @@ function stormMenu() {
   const tabs=trialRoutes.map(r=>`<button data-do="route:${r.id}" aria-pressed="${route===r}">${r.title}</button>`).join('');
   change('storm',`<header>${roundBtn('home','Главное меню','back')}
     <div role="group" aria-label="Испытания" class="routeTabs">${tabs}</div>
-    <div class="starCount">${icon('star')}${route.stages.filter(t=>grade(t)===2).length} / ${route.stages.length}</div></header>
-    <div class="trialRules">Один раунд · ${stormRules.time} с · ${stormRules.energy} энергии на старте</div>
+    </header>
+    <div class="trialRules">1 раунд · ${stormRules.time} с · ${stormRules.energy} энергии
+    <div class="starCount">${icon('star')}${route.stages.filter(t=>grade(t)===2).length} / ${route.stages.length}</div></div>
     <div class="trials">${cards}</div>
     <footer>${difficulty()}${helpBtn}</footer>`,arenaPreview(arenas[arenaIndex(route.stages[0].stage)]));
 }
@@ -453,6 +455,10 @@ function updateBanner() {
 function drawFight() {
   const portrait=portraitFight.matches;
   if (portrait) updateBanner();
+  // Project the wave from its current position, including either direction.
+  const [player,enemy]=match.f;
+  game.classList.toggle('ridgeCue',!!enemy.ridge && mode!=='versus' && !player.y &&
+    !player.stun && !player.invincible && ridgeArrival(player,enemy.ridge)<parryWindow);
   drawMatch(match,save.shake,portrait);
 }
 portraitFight.addEventListener('change',()=>{

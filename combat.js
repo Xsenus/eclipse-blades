@@ -329,7 +329,7 @@ class Match {
       this.stats[o.side].parries++;
       if (!o.side) this.parryResult('ВОВРЕМЯ',true);
       if (!o.side) this.complete(this.goal==='guard'?'guard':'parry');
-      o.energy=Math.min(100,o.energy+22);
+      o.energy=this.trial?.parryCharge ? 100:Math.min(100,o.energy+22);
       if (!detached) {
         this.set(p,'hurt');
         p.stun=.56;
