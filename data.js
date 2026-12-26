@@ -475,7 +475,7 @@ const olympusLevels=[
     goal:'Попади второй волной',report:m=>'Попадания волной · '+m.stats[0].aftershocks,earned:m=>m.stats[0].aftershocks>0}
 ];
 const nileLevels=[
-  {id:'beetle',title:'Золотой жук',player:'nefra',enemy:'golem',stage:'delta',startGap:300,
+  {id:'beetle',title:'Золотой жук',player:'nefra',enemy:'golem',stage:'delta',startGap:255,
     hint:'Нажми молнию на сигнале «БОЙ!», чтобы выпустить жука.',
     goal:'Попади скарабеем',report:m=>'Попадания жуком · '+m.stats[0].scarabs,earned:m=>m.stats[0].scarabs>0},
   {id:'bite',title:'Страж храма',player:'sebek',enemy:'tar',stage:'crypt',startGap:350,
