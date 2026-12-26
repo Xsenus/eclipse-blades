@@ -1239,12 +1239,17 @@ function updatePadCues(pad,i) {
   }
   const ability=p.hero.ability;
   if (ability==='rail' || ability==='grapple' || ability==='wyrm' || ability==='roar' || ability==='ram' ||
-      ability==='javelin' || ability==='stomp' || ability==='scarab' || ability==='jaws') {
+      ability==='javelin' || ability==='stomp' || ability==='scarab' || ability==='jaws' ||
+      ability==='graffiti' || ability==='uppercut') {
     // These hints use the current positions. The enemy can still dodge or defend.
     const o=match.f[1-i],gap=Math.abs(o.x-p.x);
     let cue='';
     if (!match.outro && p.energy>=60 && !p.y && !p.stun &&
         (p.action==='idle' || p.action==='walk')) {
+      if (ability==='graffiti' && !p.paint && gap<=graffitiSpec.reach && o.y<=graffitiSpec.height)
+        cue=' · в зоне краски';
+      if (ability==='uppercut' && !p.rootTime && gap<=uppercutSpec.advance+uppercutSpec.range && o.y<=uppercutSpec.height)
+        cue=rising(o) ? ' · на подъёме':' · в зоне удара';
       if (ability==='scarab' && !p.scarab && gap<=scarabSpec.reach+scarabSpec.radius) {
         const impact=gap-scarabSpec.radius;
         cue=impact>=scarabSpec.rise && impact<=scarabSpec.peak ? ' · на взлёте':' · в полёте';
@@ -2218,7 +2223,8 @@ function showLesson() {
   if (match.drill==='sparring') lesson.innerHTML=sparBar();
   else if (step) {
     const keys=step.keys.map(key=>`<kbd>${icon(key)}${labels[0][actions.indexOf(key)]}</kbd>`).join('');
-    const powers={scarab:'Брось скарабея издали',jaws:'Подойди на дистанцию наскока',
+    const powers={graffiti:'Накрой соперника краской',uppercut:'Подбрось соперника вблизи',
+      scarab:'Брось скарабея издали',jaws:'Подойди на дистанцию наскока',
       javelin:'Попади молнией по метке',stomp:'Нажми ещё раз на ×2',
       draw:'Отпусти молнию на золотой вспышке',ram:'Начни разбег издалека',
       wyrm:'Наведи одну из трёх печатей',roar:'Подойди ближе и прими удар',
