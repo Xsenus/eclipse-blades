@@ -1,0 +1,17 @@
+{
+  "repo": "Xsenus/eclipse-blades",
+  "base": "main",
+  "game": "eclipse",
+  "version": "1.0.0",
+  "inputs": {
+    "web": "xsen-ci-output/xsenplay.zip",
+    "yandex": "xsen-ci-output/yandex.zip",
+    "vk": "xsen-ci-output/vk.zip",
+    "android": "xsen-ci-output/android.zip"
+  },
+  "pending": [
+    "xsenplay-integration",
+    "staging",
+    "rustore"
+  ]
+}
