@@ -2,7 +2,7 @@
   "repo": "Xsenus/eclipse-blades",
   "base": "main",
   "game": "eclipse",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "inputs": {
     "web": "xsen-ci-output/xsenplay.zip",
     "yandex": "xsen-ci-output/yandex.zip",
