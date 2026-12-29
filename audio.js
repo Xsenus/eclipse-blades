@@ -38,8 +38,9 @@ function enableSound() {
     syncMusic();
   } else wharfScore.retryBlocked();
 }
+let pageAway=false;
 function syncMusic() {
-  const audible=unlocked && !document.hidden && !save.muted;
+  const audible=unlocked && !document.hidden && !pageAway && !save.muted;
   const volume=audible ? save.music*(dialog ? .0012:.003):0;
   if (mixer) {
     mixer.music.gain.value=volume;
