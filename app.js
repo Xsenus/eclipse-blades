@@ -2866,6 +2866,21 @@ function blurGame() {
   if (view==='fight' && !dialog) pause();
 }
 window.addEventListener('blur',blurGame);
+window.addEventListener('pagehide',()=>{
+  pageAway=true;
+  document.documentElement.inert=true;
+  blurGame();
+  cancelAnimationFrame(pendingDraw);
+  pendingDraw=null;
+  syncMusic();
+});
+window.addEventListener('pageshow',()=>{
+  if (!pageAway) return;
+  pageAway=false;
+  document.documentElement.inert=false;
+  syncMusic();
+  requestDraw();
+});
 document.addEventListener('visibilitychange',()=>{
   if (document.hidden) {
     blurGame();
@@ -2992,7 +3007,7 @@ function syncEmbers() {
 if (reduceWharfMotion.addEventListener) reduceWharfMotion.addEventListener('change',syncEmbers);
 else reduceWharfMotion.addListener?.(syncEmbers);
 function requestDraw() {
-  if (document.hidden || pendingDraw!==null) return;
+  if (pageAway || document.hidden || pendingDraw!==null) return;
   if (!dialog && (view==='fight' || animateEmbers())) {
     pendingDraw=requestAnimationFrame(animate);
   }

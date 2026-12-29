@@ -43,11 +43,11 @@ def adapt_portal(script, platform):
     script = script.replace(persist, """portal.storage.capture(JSON.stringify({...save,chapterId:chapters[save.chapter].id}));
 function persist() {""")
     script = script.replace(favorite, "portal.storage.setItem(slot,JSON.stringify({...current,favorites}),true)")
-    sound = "const audible=unlocked && !document.hidden && !save.muted;"
+    sound = "const audible=unlocked && !document.hidden && !pageAway && !save.muted;"
     if script.count(sound) != 1:
         raise ValueError("Review audio and pause transitions")
-    script = script.replace(sound, """portal.gameplay(view==='fight' && !dialog && !match?.done);
-  const audible=unlocked && !document.hidden && !save.muted && !portal.suspended;""")
+    script = script.replace(sound, """portal.gameplay(!pageAway && view==='fight' && !dialog && !match?.done);
+  const audible=unlocked && !document.hidden && !pageAway && !save.muted && !portal.suspended;""")
     script = script.replace("if (document.hidden) pause();", "if (document.hidden || portal.suspended) pause();")
     startup = source("tools/portal/save.js") + "\n" + source(f"tools/portal/{platform}.js")
     return startup + "\nconst portal = await connectPortal();\n" + script + """
