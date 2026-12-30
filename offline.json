@@ -1,6 +1,6 @@
 {
-  "version": "b4039e62533b73f5eef0e728fd5a7529e4c200649a876a67c1b0ada378d1aa14",
-  "bytes": 59559762,
+  "version": "3724fde71b3cbf4487a8ee8ffe7f7f671469146fcfd758205934e0931a312098",
+  "bytes": 59559820,
   "files": [
     {
       "url": "app.js",
@@ -1614,8 +1614,8 @@
     },
     {
       "url": "index.html",
-      "bytes": 2581,
-      "hash": "73402172f1490479e1c12b3cf61090e77a4769283f4f504c65c9f1e8bd757e3e"
+      "bytes": 2639,
+      "hash": "ff1f206ad1b7b34cf69d5d9ee6559b737540acdeb270c1d8228ba23bb2c7f7f0"
     },
     {
       "url": "manifest.webmanifest",
